@@ -1,6 +1,6 @@
-"""P4G companion manifest'i (1240x1080). Gorseller ve font calisirken oyundan okunur; pakette yok."""
+"""Writes the companion's manifest (1240x1080). Art and font are read from the game at runtime, never shipped."""
 import json,os,re
-G='eden-duo-companions/packages/Persona4Golden/dualscreen/'
+G='overlay/packages/Persona4Golden/dualscreen/'
 Y,K,B='#FFFFD800','#FF1A1A1A','#FFFFFFFF'
 OR,GR,RED,DIM='#FFFF9628','#FF5ADC78','#FFFF5A3C','#FF8C8C8C'
 FILL='module:p4g:fill'
@@ -73,7 +73,7 @@ for i in range(5):
 fight+=[lab(40,576,56,7,K,560,bind_text='act.title'),lab(780,576,56,5,K,text='Tap an enemy',align='center',need_bind='mode.target'),
  lab(620,820,80,7,B,text='Choose on the top screen',align='center',need_bind='mode.other'),
  *press(980,582,230,62,'Back','mode.back','back'),*press(720,582,230,62,'Rush','mode.rush','rush')]
-# cemberin sirasi oyunda yukaridan asagi; burada en cok kullanilanlar ustte
+# the game's ring runs top to bottom; here the most used commands come first
 for j,(c,t) in enumerate(((3,'Attack'),(4,'Skill'),(5,'Persona'),(6,'Item'),(2,'Guard'),(1,'Tactics'),(0,'Analysis'),(7,'Escape'))):
     x=40+(j%2)*600; y=678+(j//2)*98; n=f'cmd.{c}'
     fight+=[box(x,y,570,86,Y,need_bind=n+'.on'),box(x,y,570,86,OR,need_bind=n+'.sel'),lab(x+285,y,86,8,K,text=t,align='center',need_bind=n+'.on'),
@@ -99,7 +99,7 @@ choose=[bg('page'),lab(60,30,80,9,K,text='What will you do?'),
  {**box(60,176,1120,92,'#00000000',need_bind='opt.{i}.on',on_tap='choice',payload='{i}'),**ro}]
 MX,MY=60,158
 def mark(n,x,y,s,**k): return {'type':'image','rect':[x,y,s,s],'src':f'module:p4g:mark/{n}','tint':B,**k}
-harita=[bg('page'),lab(60,30,80,9,K,1120,bind_text='place'),
+floor=[bg('page'),lab(60,30,80,9,K,1120,bind_text='place'),
  {'type':'image','rect':[MX,MY,560,792],'src_bind':'map','tint':B},
  *[mark(6,MX-28,MY-28,56,need_bind=f'foe.{i}.on',x_bind=f'foe.{i}.x',y_bind=f'foe.{i}.y') for i in range(15)],
  mark(5,MX-36,MY-36,72,x_bind='me.x',y_bind='me.y',rotate_bind='me.turn'),
@@ -111,15 +111,15 @@ harita=[bg('page'),lab(60,30,80,9,K,1120,bind_text='place'),
  *[dict(w,text='Map') if w.get('text')=='Today' else w for w in nav(0)]]
 wait=[bg('page'),lab(620,470,90,10,B,text='Load a save to begin',align='center'),
  lab(620,600,40,4,B,bind_text='module_error_message',need_bind='module_error',align='center')]
-pages=[('wait',wait),('home',home),('forecast',fc),('persona',per),('battle',fight),('choice',choose),('map',harita)]
-# modulun yazdigi butun anahtarlar, bilesenlerin okuduklarindan toplanir
+pages=[('wait',wait),('home',home),('forecast',fc),('persona',per),('battle',fight),('choice',choose),('map',floor)]
+# every key the module publishes, collected from what the widgets read
 binds=set()
-def topla(w):
+def collect(w):
     n=w.get('repeat',0)
     for k in('bind','bind_text','src_bind','need_bind','hide_bind','x_bind','y_bind','rotate_bind'):
         v=w.get(k)
         if v and not v.startswith('module_error'): binds.update(v.replace('{i}',str(i)) for i in range(n)) if '{i}' in v else binds.add(v)
-for _,W in pages: [topla(w) for w in W]
+for _,W in pages: [collect(w) for w in W]
 BTN={'a':'A','b':'B','x':'X','up':'DUp','down':'DDown','right':'DRight'}
 SCROLL={'forecast':(DAY,[40,222,1160,700],'day.count',108),'choice':('choice',[40,164,1160,780],'opt.count',104)}
 M={'format':1,'title_id':'010062B01525C000','name':'Persona 4 Golden live companion','min_runtime':22,'requires_module':True,'poll_hz':60,
@@ -135,7 +135,5 @@ M={'format':1,'title_id':'010062B01525C000','name':'Persona 4 Golden live compan
  'haptics':{'enabled':True,'respect_system':True,'tap':'click'},
  'pages':[{'id':n,'title':n.upper(),'widgets':W,**({'scrolls':[{'id':SCROLL[n][0],'rect':SCROLL[n][1],'count_bind':SCROLL[n][2],'row_h':SCROLL[n][3],'bar':Y,'bar_track':'#33FFFFFF','bar_w':8}]} if n in SCROLL else {})} for n,W in pages],
  'page_binds':[{'point':'ui.page','equals':i,'when_equal':{'page':n}} for i,(n,_) in enumerate(pages)]}
-if os.environ.get('YAMASIZ'): del M['load_plan'] # yamali paket oyun acikken yenilenemiyor
+if os.environ.get('NO_LOAD_PLAN'): del M['load_plan'] # a package with a load plan cannot be hot-reloaded
 json.dump(M,open(G+'manifest.json','w'),indent=1); open(G+'p4g_font.txt','w').write('P4GFONT\n')
-eski=G+'66B2B6D53549A636.json'  # v0.1 adres dosyasi: artik modul okuyor
-if os.path.exists(eski): os.remove(eski)

@@ -1,8 +1,7 @@
-indir/
+downloads/
 build-*/
 out/
 /eden-duo-companions/
-/ndk-indir
 /dump
 *.nsp
 *.keys

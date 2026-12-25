@@ -1,53 +1,75 @@
 # Persona 4 Golden Dual
 
-Persona 4 Golden için ikinci ekran eklentisi. [Eden Duo](https://github.com/igawa6/eden-duo) emülatöründe,
-AYN Thor gibi iki ekranlı cihazlarda oyunu DS oyunu gibi oynatır (alt ekran 1240x1080).
+A second-screen companion for **Persona 4 Golden** on [Eden Duo](https://github.com/igawa6/eden-duo).
+On dual-screen handhelds such as the AYN Thor it makes the game play like a DS game (bottom screen 1240x1080).
 
-*A second-screen companion for Persona 4 Golden on Eden Duo.*
+| | |
+|---|---|
+| Title ID | `010062B01525C000` |
+| Game version | update v0.2.0, build `66B2B6D53549A636` (the only build it accepts) |
+| Companion | 0.3.1, `min_runtime` 22, native module (`android-arm64-v8a`, `linux-x86_64`) |
+| Status | early; see [Testing](#testing) |
 
-## Alt ekranda neler var
+## What the bottom screen shows
 
-- **Today:** tarih, hava, seviye, HP/SP, para, bulunduğun yer
-- **Weather:** sonraki günlerin hava tahmini
-- **Persona:** Persona listesi ve becerileri
-- **Zindan haritası:** gezdikçe büyür; düşman, sandık ve merdivenleri gösterir
-- **Savaş:** sıra, düşman zayıflıkları, saldırı önerisi; komut, beceri, Persona ve hedef dokunarak seçilir
-- **Seçimler:** diyalog seçenekleri ve hızlı yolculuk menüsü, dokunarak
+- **Today:** date, weather, level, HP/SP, money and where you are
+- **Weather:** the forecast for the coming days
+- **Persona:** your Personas and their skills
+- **Dungeon map:** grows as you explore, with enemies, chests and stairs
+- **Battle:** turn order, the enemy affinities you have discovered and which skill to use; tap to pick commands,
+  skills, Personas and targets
+- **Choices:** tap conversation options and the quick travel menu
 
-Altta görünen bilgi üst ekranda çizilmez. İkinci ekran yoksa oyun her şeyi eskisi gibi üstte gösterir.
+What the bottom screen shows is no longer drawn on the top screen. Without a second screen the game draws everything
+on top as usual.
 
-## Kurulum
+## Install
 
-1. [`paket/010062B01525C000.dsmod.zip`](paket/010062B01525C000.dsmod.zip) dosyasını cihaza indir.
-2. Oyunu kapat. Eden Duo'da oyuna uzun bas → Add-ons → Install → Dual screen mods → dosyayı seç.
-3. Oyunu aç.
+1. Download [`package/010062B01525C000.dsmod.zip`](package/010062B01525C000.dsmod.zip) to your device.
+2. Close the game. In Eden Duo, long-press it → **Add-ons** → **Install** → **Dual screen mods** → pick the file.
+3. Start the game.
 
-Gerekenler: oyunun kendi kopyan (`010062B01525C000`), **v0.2.0 güncellemesi** ve Eden Duo.
-Başka oyun sürümlerinde çalışmaz.
+You need your own copy of the game with the v0.2.0 update.
 
-## Bilinen eksikler
+## How it works
 
-- Savaşta eşya listesi, taktikler ve takım arkadaşını hedefleyen beceriler üst ekrandan seçilir.
-- O an kullanılamayan komut ve beceriler altta soluk görünmez.
-- Hikâye günlerinde hava tahminden farklı olabilir.
+- A native module reads the game's memory. It writes only to its own mailbox, never to game data or saves.
+- A tap becomes the game's own button presses: the module walks the game's cursor to the entry and confirms it.
+- A load plan (24 hooks) stops the top screen from drawing what the bottom screen shows. If the module stops, a
+  countdown runs out and the game draws everything again.
 
-## Derleme
+## Testing
 
-Linux'ta `git cmake ninja python3` ve bir C++20 derleyicisi gerekir. Thor (Android) modülü için NDK r28c:
+- **PC (Eden Duo, Linux):** conversation choices, quick travel, dungeon map and full battle turns by touch.
+- **AYN Thor:** 0.3.0 runs at 60 FPS outside battle, with the date and choices on the bottom screen. 0.3.1 fixes the
+  choice box flashing on the top screen and has not been run on the Thor yet; neither have battles and dungeons.
+
+## Known limits
+
+- In battle, the item list, tactics and skills aimed at an ally are still chosen on the top screen.
+- Commands and skills you cannot use right now are not greyed out.
+- On story days the weather may differ from the forecast.
+- Made for the English game text; other languages fall back to generic names.
+
+## Build
+
+On Linux you need `git cmake ninja python3` and a C++20 compiler, and NDK r28c for the Android module:
 
 ```bash
-NDK=/yol/android-ndk-r28c ./derle.sh
+NDK=/path/to/android-ndk-r28c ./build.sh
 ```
 
-- `ek/`: eden-duo-companions üzerine eklenen kaynaklar ve küçük bir yama
-- `tool/uret.py`: alt ekranın yerleşimini (`manifest.json`) üretir
-- `tool/yama.py`: üst ekrandaki göstergeleri gizleyen `load-plan.json` dosyasını üretir; oyunun açılmış
-  çalıştırılabilir dosyasını `dump/update/main.img`, NDK'yı `ndk-indir/` altında arar
+- `overlay/`: the sources added on top of eden-duo-companions, and a small patch to it
+- `tools/make_manifest.py`: writes the page layout (`manifest.json`)
+- `tools/make_load_plan.py`: writes the top screen hooks (`load-plan.json`); needs the game's decompressed `main` at
+  `dump/update/main.img` and `$NDK`
 
-İki aracın çıktısı da `ek/packages/` içinde hazır; aracı yeniden çalıştırırsan çıktıyı oraya kopyala.
+The output of both tools is already in `overlay/packages/`.
 
-## Lisans
+## License and credits
 
-GPL-3.0-or-later. [igawa6/eden-duo-companions](https://github.com/igawa6/eden-duo-companions) projesine dayanır
-ve onun kodunu kullanır. Depoda oyuna ait görsel, yazı tipi, ses, anahtar veya kayıt yoktur; görseller ve yazı tipi
-çalışırken senin oyun kopyandan okunur. Atlus/SEGA ile bağlantısı yoktur.
+GPL-3.0-or-later. Built on [igawa6/eden-duo-companions](https://github.com/igawa6/eden-duo-companions) and reuses its
+Persona 3 Portable and Persona 5 Royal code. Made with AI assistance (Claude Code).
+
+The repository contains no game art, fonts, audio, keys or saves: art and the font are read from your own copy of the
+game at runtime. Not affiliated with Atlus or SEGA.
