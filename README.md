@@ -23,6 +23,21 @@ On dual-screen handhelds such as the AYN Thor it makes the game play like a DS g
 What the bottom screen shows is no longer drawn on the top screen. Without a second screen the game draws everything
 on top as usual.
 
+## Screenshots
+
+Top screen on the left, bottom screen on the right. Taken on PC from 0.4.0, which is still being tested on the
+AYN Thor; the download below is 0.3.1 and looks flatter, without the title and loading pages.
+
+| Title menu | Loading |
+|---|---|
+| ![Title menu on the bottom screen](docs/screenshots/title.jpg) | ![Loading page](docs/screenshots/loading.jpg) |
+| **Today** | **Weather** |
+| ![Date, weather, level, HP, SP, money and place](docs/screenshots/today.jpg) | ![Weather forecast](docs/screenshots/weather.jpg) |
+
+Battle commands (lower half of the bottom screen):
+
+<img src="docs/screenshots/battle-commands.jpg" alt="Battle command buttons" width="560">
+
 ## Install
 
 1. Download [`package/010062B01525C000.dsmod.zip`](package/010062B01525C000.dsmod.zip) to your device.
@@ -71,5 +86,5 @@ The output of both tools is already in `overlay/packages/`.
 GPL-3.0-or-later. Built on [igawa6/eden-duo-companions](https://github.com/igawa6/eden-duo-companions) and reuses its
 Persona 3 Portable and Persona 5 Royal code. Made with AI assistance (Claude Code).
 
-The repository contains no game art, fonts, audio, keys or saves: art and the font are read from your own copy of the
+Apart from the screenshots, the repository contains no game art, and no fonts, audio, keys or saves: art and the font are read from your own copy of the
 game at runtime. Not affiliated with Atlus or SEGA.
