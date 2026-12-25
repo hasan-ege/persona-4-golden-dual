@@ -1,0 +1,467 @@
+{
+ "format": 1,
+ "title_id": "010062B01525C000",
+ "build_id": "66B2B6D53549A6364A43F69E282E3882F4D7028E000000000000000000000000",
+ "module": "main",
+ "layout": {
+  "segments": [
+   {
+    "location": 0,
+    "size": 5448752
+   },
+   {
+    "location": 5451776,
+    "size": 1870824
+   },
+   {
+    "location": 7323648,
+    "size": 1606720
+   }
+  ],
+  "bss_size": 493882304
+ },
+ "mailbox_size": 4096,
+ "patches": [
+  {
+   "offset": 3006144,
+   "expected": "ffc303d1",
+   "replacement": "60510914"
+  },
+  {
+   "offset": 5406372,
+   "expected": "fd7bbda9",
+   "replacement": "6f290014"
+  },
+  {
+   "offset": 5406452,
+   "expected": "fd7bbca9",
+   "replacement": "62290014"
+  },
+  {
+   "offset": 864368,
+   "expected": "ea0f19fc",
+   "replacement": "0a7d1114"
+  },
+  {
+   "offset": 865648,
+   "expected": "e923bc6d",
+   "replacement": "d47b1114"
+  },
+  {
+   "offset": 866144,
+   "expected": "e80f1dfc",
+   "replacement": "627b1114"
+  },
+  {
+   "offset": 1995908,
+   "expected": "4f520594",
+   "replacement": "232c0d14"
+  },
+  {
+   "offset": 2865680,
+   "expected": "08b88552",
+   "replacement": "cada0914"
+  },
+  {
+   "offset": 2884704,
+   "expected": "fd7bbea9",
+   "replacement": "40c80914"
+  },
+  {
+   "offset": 2874880,
+   "expected": "e923ba6d",
+   "replacement": "e2d10914"
+  },
+  {
+   "offset": 2885552,
+   "expected": "ea0f1cfc",
+   "replacement": "80c70914"
+  },
+  {
+   "offset": 2886480,
+   "expected": "eb2bbb6d",
+   "replacement": "a2c60914"
+  },
+  {
+   "offset": 2887392,
+   "expected": "eb2bba6d",
+   "replacement": "c8c50914"
+  },
+  {
+   "offset": 2888816,
+   "expected": "eb2bba6d",
+   "replacement": "6ec40914"
+  },
+  {
+   "offset": 569248,
+   "expected": "ee0f19fc",
+   "replacement": "ac9d1214"
+  },
+  {
+   "offset": 570240,
+   "expected": "e923b96d",
+   "replacement": "c59c1214"
+  },
+  {
+   "offset": 3001020,
+   "expected": "81c8ff97",
+   "replacement": "07570914"
+  },
+  {
+   "offset": 2124144,
+   "expected": "e003132a",
+   "replacement": "64af0c14"
+  },
+  {
+   "offset": 2139840,
+   "expected": "e003132a",
+   "replacement": "1aa00c14"
+  },
+  {
+   "offset": 2131128,
+   "expected": "e83f9452",
+   "replacement": "a6a80c14"
+  },
+  {
+   "offset": 2123624,
+   "expected": "e003132a",
+   "replacement": "04b00c14"
+  },
+  {
+   "offset": 2124612,
+   "expected": "e003132a",
+   "replacement": "17af0c14"
+  },
+  {
+   "offset": 2139216,
+   "expected": "e003132a",
+   "replacement": "dea00c14"
+  },
+  {
+   "offset": 2140420,
+   "expected": "e003132a",
+   "replacement": "bb9f0c14"
+  }
+ ],
+ "payloads": [
+  {
+   "offset": 5448768,
+   "expected": "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+   "bytes": "1000009010020091110240b97100003431060051110200b9ffc303d19aaef6171000009010020091110e40b951000034c0035fd6fd7bbda98cd6ff171000009010020091110e40b951000034c0035fd6fd7bbca999d6ff171000009010020091110240b9b1000034110640b971000036e0031faac0035fd6ea0f19fcee82ee171000009010020091110240b9b1000034110640b971000036e0031faac0035fd6e923bc6d2484ee171000009010020091110240b9b1000034110640b971000036e0031faac0035fd6e80f1dfc9684ee171000009010020091110240b9b1000034110640b971000836200080d27ad4f2172426f897d5d3f2171000009010020091110240b9b1000034110640b971001036200080d23425f61708b885522e25f6171000009010020091110240b9b1000034110640b971001036e0031faac0035fd6fd7bbea9b837f6171000009010020091110240b9b1000034110640b971001036e0031faac0035fd6e923ba6d162ef6171000009010020091110240b9b1000034110640b971001036e0031faac0035fd6ea0f1cfc7838f6171000009010020091110240b9b1000034110640b971001036e0031faac0035fd6eb2bbb6d5639f6171000009010020091110240b9b1000034110640b971001036e0031faac0035fd6eb2bba6d303af6171000009010020091110240b9b1000034110640b971001036e0031faac0035fd6eb2bba6d8a3bf6171000009010020091110240b991010034110640b951011836fd7bbfa931008052110e00b90600009410000090100200911f0e00b9fd7bc1a8c0035fd6ee0f19fc4562ed171000009010020091110240b991010034110640b951011836fd7bbfa931008052110e00b90600009410000090100200911f0e00b9fd7bc1a8c0035fd6e923b96d2c63ed171000009010020091110240b9b1000034110640b971002036200080d2f3a8f6177271f697f1a8f6171000009010020091110240b9b1000034110640b971002036200080d23854f317e003132a9450f3171000009010020091110240b9b1000034110640b971002036200080d23561f317e003132ade5ff3171000009010020091110240b9b1000034110640b971002036200080d22e57f317e83f94525257f3171000009010020091110240b9b1000034110640b971002036200080d25650f317e003132af44ff3171000009010020091110240b9b1000034110640b971002036200080d26f51f317e003132ae150f3171000009010020091110240b9b1000034110640b971002036200080d2ac5ff317e003132a1a5ff3171000009010020091110240b9b1000034110640b971002036200080d2865ef317e003132a3d60f317",
+   "relocations": [
+    {
+     "offset": 0,
+     "kind": "aarch64_adrp",
+     "target": "mailbox",
+     "addend": 0
+    },
+    {
+     "offset": 4,
+     "kind": "aarch64_add_lo12",
+     "target": "mailbox",
+     "addend": 0
+    },
+    {
+     "offset": 32,
+     "kind": "aarch64_adrp",
+     "target": "mailbox",
+     "addend": 0
+    },
+    {
+     "offset": 36,
+     "kind": "aarch64_add_lo12",
+     "target": "mailbox",
+     "addend": 0
+    },
+    {
+     "offset": 60,
+     "kind": "aarch64_adrp",
+     "target": "mailbox",
+     "addend": 0
+    },
+    {
+     "offset": 64,
+     "kind": "aarch64_add_lo12",
+     "target": "mailbox",
+     "addend": 0
+    },
+    {
+     "offset": 88,
+     "kind": "aarch64_adrp",
+     "target": "mailbox",
+     "addend": 0
+    },
+    {
+     "offset": 92,
+     "kind": "aarch64_add_lo12",
+     "target": "mailbox",
+     "addend": 0
+    },
+    {
+     "offset": 128,
+     "kind": "aarch64_adrp",
+     "target": "mailbox",
+     "addend": 0
+    },
+    {
+     "offset": 132,
+     "kind": "aarch64_add_lo12",
+     "target": "mailbox",
+     "addend": 0
+    },
+    {
+     "offset": 168,
+     "kind": "aarch64_adrp",
+     "target": "mailbox",
+     "addend": 0
+    },
+    {
+     "offset": 172,
+     "kind": "aarch64_add_lo12",
+     "target": "mailbox",
+     "addend": 0
+    },
+    {
+     "offset": 208,
+     "kind": "aarch64_adrp",
+     "target": "mailbox",
+     "addend": 0
+    },
+    {
+     "offset": 212,
+     "kind": "aarch64_add_lo12",
+     "target": "mailbox",
+     "addend": 0
+    },
+    {
+     "offset": 248,
+     "kind": "aarch64_adrp",
+     "target": "mailbox",
+     "addend": 0
+    },
+    {
+     "offset": 252,
+     "kind": "aarch64_add_lo12",
+     "target": "mailbox",
+     "addend": 0
+    },
+    {
+     "offset": 288,
+     "kind": "aarch64_adrp",
+     "target": "mailbox",
+     "addend": 0
+    },
+    {
+     "offset": 292,
+     "kind": "aarch64_add_lo12",
+     "target": "mailbox",
+     "addend": 0
+    },
+    {
+     "offset": 328,
+     "kind": "aarch64_adrp",
+     "target": "mailbox",
+     "addend": 0
+    },
+    {
+     "offset": 332,
+     "kind": "aarch64_add_lo12",
+     "target": "mailbox",
+     "addend": 0
+    },
+    {
+     "offset": 368,
+     "kind": "aarch64_adrp",
+     "target": "mailbox",
+     "addend": 0
+    },
+    {
+     "offset": 372,
+     "kind": "aarch64_add_lo12",
+     "target": "mailbox",
+     "addend": 0
+    },
+    {
+     "offset": 408,
+     "kind": "aarch64_adrp",
+     "target": "mailbox",
+     "addend": 0
+    },
+    {
+     "offset": 412,
+     "kind": "aarch64_add_lo12",
+     "target": "mailbox",
+     "addend": 0
+    },
+    {
+     "offset": 448,
+     "kind": "aarch64_adrp",
+     "target": "mailbox",
+     "addend": 0
+    },
+    {
+     "offset": 452,
+     "kind": "aarch64_add_lo12",
+     "target": "mailbox",
+     "addend": 0
+    },
+    {
+     "offset": 488,
+     "kind": "aarch64_adrp",
+     "target": "mailbox",
+     "addend": 0
+    },
+    {
+     "offset": 492,
+     "kind": "aarch64_add_lo12",
+     "target": "mailbox",
+     "addend": 0
+    },
+    {
+     "offset": 528,
+     "kind": "aarch64_adrp",
+     "target": "mailbox",
+     "addend": 0
+    },
+    {
+     "offset": 532,
+     "kind": "aarch64_add_lo12",
+     "target": "mailbox",
+     "addend": 0
+    },
+    {
+     "offset": 568,
+     "kind": "aarch64_adrp",
+     "target": "mailbox",
+     "addend": 0
+    },
+    {
+     "offset": 572,
+     "kind": "aarch64_add_lo12",
+     "target": "mailbox",
+     "addend": 0
+    },
+    {
+     "offset": 596,
+     "kind": "aarch64_adrp",
+     "target": "mailbox",
+     "addend": 0
+    },
+    {
+     "offset": 600,
+     "kind": "aarch64_add_lo12",
+     "target": "mailbox",
+     "addend": 0
+    },
+    {
+     "offset": 636,
+     "kind": "aarch64_adrp",
+     "target": "mailbox",
+     "addend": 0
+    },
+    {
+     "offset": 640,
+     "kind": "aarch64_add_lo12",
+     "target": "mailbox",
+     "addend": 0
+    },
+    {
+     "offset": 664,
+     "kind": "aarch64_adrp",
+     "target": "mailbox",
+     "addend": 0
+    },
+    {
+     "offset": 668,
+     "kind": "aarch64_add_lo12",
+     "target": "mailbox",
+     "addend": 0
+    },
+    {
+     "offset": 704,
+     "kind": "aarch64_adrp",
+     "target": "mailbox",
+     "addend": 0
+    },
+    {
+     "offset": 708,
+     "kind": "aarch64_add_lo12",
+     "target": "mailbox",
+     "addend": 0
+    },
+    {
+     "offset": 744,
+     "kind": "aarch64_adrp",
+     "target": "mailbox",
+     "addend": 0
+    },
+    {
+     "offset": 748,
+     "kind": "aarch64_add_lo12",
+     "target": "mailbox",
+     "addend": 0
+    },
+    {
+     "offset": 784,
+     "kind": "aarch64_adrp",
+     "target": "mailbox",
+     "addend": 0
+    },
+    {
+     "offset": 788,
+     "kind": "aarch64_add_lo12",
+     "target": "mailbox",
+     "addend": 0
+    },
+    {
+     "offset": 824,
+     "kind": "aarch64_adrp",
+     "target": "mailbox",
+     "addend": 0
+    },
+    {
+     "offset": 828,
+     "kind": "aarch64_add_lo12",
+     "target": "mailbox",
+     "addend": 0
+    },
+    {
+     "offset": 864,
+     "kind": "aarch64_adrp",
+     "target": "mailbox",
+     "addend": 0
+    },
+    {
+     "offset": 868,
+     "kind": "aarch64_add_lo12",
+     "target": "mailbox",
+     "addend": 0
+    },
+    {
+     "offset": 904,
+     "kind": "aarch64_adrp",
+     "target": "mailbox",
+     "addend": 0
+    },
+    {
+     "offset": 908,
+     "kind": "aarch64_add_lo12",
+     "target": "mailbox",
+     "addend": 0
+    },
+    {
+     "offset": 944,
+     "kind": "aarch64_adrp",
+     "target": "mailbox",
+     "addend": 0
+    },
+    {
+     "offset": 948,
+     "kind": "aarch64_add_lo12",
+     "target": "mailbox",
+     "addend": 0
+    }
+   ]
+  }
+ ]
+}

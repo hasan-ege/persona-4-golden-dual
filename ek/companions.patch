@@ -1,0 +1,46 @@
+diff --git a/native/modules/CMakeLists.txt b/native/modules/CMakeLists.txt
+index 378ead1..f7a7248 100644
+--- a/native/modules/CMakeLists.txt
++++ b/native/modules/CMakeLists.txt
+@@ -119,6 +119,13 @@ if(NOT ANDROID)
+     target_include_directories(p3p-module-test PRIVATE "${EDEN_SOURCE_ROOT}/src")
+     target_link_libraries(p3p-module-test PRIVATE dsmod-p3p)
+ endif()
++# Persona 4 Golden (update v0.2.0): date, weather forecast, personas and battle order / attacks.
++dsmod_add_module(dsmod-p4g EXCLUDE_FROM_ALL
++    TITLE 010062B01525C000
++    SOURCES 010062B01525C000.cpp p4g_reader.h p4g_drive.h p3p_talk.h p4g_art.h p3p_art.h p5r_font.h p5r_romfs_assets.cpp p5r_romfs_assets.h
++    EXPORTS eden_dsmod_get_module eden_dsmod_get_extensions eden_dsmod_get_font_extensions
++    INCLUDE_DIRECTORIES "${EDEN_FMT_INCLUDE_DIR}" "${EDEN_NLOHMANN_JSON_INCLUDE_DIR}"
++    COMPILE_DEFINITIONS FMT_HEADER_ONLY=1)
+ if(EDEN_P3P_STANDALONE)
+     return()
+ endif()
+diff --git a/native/modules/p3p_art.h b/native/modules/p3p_art.h
+index 8309880..9978315 100644
+--- a/native/modules/p3p_art.h
++++ b/native/modules/p3p_art.h
+@@ -110,8 +110,8 @@ inline bool ParseSpr(std::span<const uint8_t> d, std::vector<size_t>& textures,
+     return true;
+ }
+ 
+-/// Sprite n of a sheet, cropped out of its texture.
+-inline bool SpriteImage(std::span<const uint8_t> sheet, uint32_t n, Image& out) {
++/// Sprite n of a sheet, cropped out of its texture; scale is texture pixels per record unit.
++inline bool SpriteImage(std::span<const uint8_t> sheet, uint32_t n, Image& out, uint32_t scale = SpriteScale) {
+     std::vector<size_t> textures;
+     std::vector<Sprite> sprites;
+     if (!ParseSpr(sheet, textures, sprites) || n >= sprites.size()) return false;
+@@ -119,9 +119,9 @@ inline bool SpriteImage(std::span<const uint8_t> sheet, uint32_t n, Image& out)
+     Image tex;
+     if (s.texture >= textures.size() || s.x2 <= s.x1 || s.y2 <= s.y1 || !DecodeTmx(sheet, textures[s.texture], tex))
+         return false;
+-    const uint32_t x = s.x1 * SpriteScale, y = s.y1 * SpriteScale;
+-    const uint32_t w = std::min(s.x2 * SpriteScale, tex.w) - std::min(x, tex.w);
+-    const uint32_t h = std::min(s.y2 * SpriteScale, tex.h) - std::min(y, tex.h);
++    const uint32_t x = s.x1 * scale, y = s.y1 * scale;
++    const uint32_t w = std::min(s.x2 * scale, tex.w) - std::min(x, tex.w);
++    const uint32_t h = std::min(s.y2 * scale, tex.h) - std::min(y, tex.h);
+     if (!w || !h) return false;
+     out.w = w; out.h = h; out.rgba.resize(size_t(w) * h * 4);
+     for (uint32_t r = 0; r < h; ++r)
