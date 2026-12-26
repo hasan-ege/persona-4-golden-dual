@@ -239,11 +239,12 @@ def magaza(ad,susler,tabela,yazi,secim,vurgu,plaka,pano,kenar):
     # how many
     n=dict(need_bind='sh.number')
     W+=[lab(620,250,90,9,B,1100,bind_text='sh.name',align='center',**n),lab(620,360,170,20,secim,bind_text='sh.n',align='center',**n),lab(620,530,50,5,vurgu,bind_text='sh.most',align='center',**n),
-        lab(560,600,70,7,vurgu,text='Total',align='right',**n),lab(600,600,70,8,B,bind_text='sh.sum',**n)]
-    for i,(x,t) in enumerate(((60,'-10'),(220,'-1'),(860,'+1'),(1020,'+10'))): W+=dugme(x,390,150,110,{'text':t},'sh.adjust',f'amount.{i}')
+        lab(560,600,70,7,vurgu,text='Total',align='right',need_bind='sh.total'),lab(600,600,70,8,B,bind_text='sh.sum',need_bind='sh.total'),
+        *[lab(50+k*590,900,50,5,B,560,bind_text=f'sh.need.{k}',need_bind='sh.need.on',color_markup=True) for k in(0,1)]]
+    for i,(x,t) in enumerate(((270,'-1'),(790,'+1'))): W+=dugme(x,390,180,110,{'text':t},'sh.adjust',f'amount.{i}')
     # the ware at the cursor: the game's line about it; for equipment its values and who can wear it
     W+=[lab(50,716,54,7,secim,860,bind_text='sh.name',need_bind='sh.info'),lab(1190,716,54,6,vurgu,bind_text='sh.owned',align='right',need_bind='sh.info'),
-        {**lab(50,792,80,6,B,bind_text='sh.about',need_bind='sh.info'),'wrap_width':1140,'max_lines':2,'line_gap':12},
+        {**lab(50,778,48,5,B,bind_text='sh.about',need_bind='sh.info'),'wrap_width':1140,'max_lines':2,'line_gap':6},
         lab(50,856,50,6,B,560,bind_text='sh.v.0',need_bind='sh.v.on',color_markup=True),lab(640,856,50,6,B,550,bind_text='sh.v.1',need_bind='sh.v.on',color_markup=True),
         lab(50,906,44,5,vurgu,560,bind_text='sh.worn',need_bind='sh.worn.on'),lab(1190,906,44,5,vurgu,560,bind_text='sh.fits',need_bind='sh.fits.on',align='right')]
     W+=[*dugme(24,980,300,78,{'text':'Back'},'sh.back','back'),*dugme(916,980,300,78,{'text':'OK'},'sh.fine','fine')]
@@ -270,9 +271,40 @@ SAL=dict(x_bind='sway') # sways like the stripes of the other pages
 silah=magaza('armory',[{**spr(660,30,600,484,'3035','#FF8A4200'),**SAL}],[spr(800,560,400,240,'3001',B,'c'),spr(800,800,260,80,'3002','#FFFFC82A'),spr(960,860,260,80,'3003','#FFFFC82A')],K,'#FFFFC82A','#FFFFB450','#FFFFA014','#C80C0A0A','#FFFF9600')
 eczane=magaza('pharmacy',[{**spr(860,60,380,460,'4003',a='c'),**SAL},{**spr(-60,700,360,420,'4003',a='c'),**SAL}],[spr(790,330,400,400,'4001',a='c')],K,'#FFFFF05A','#FFFFC46E','#FFFFB41E','#F0680000','#FF960E0A')
 kitap=magaza('books',[{**spr(1080,112,110,108,'5003','#FF684420','c'),**SAL},{**spr(1080,112,110,108,'5002',B,'c'),**SAL}],[spr(820,260,360,360,'5001','#FFFFF03C','c'),spr(890,660,220,280,'5003','#FF9A6A28','c'),spr(890,660,220,280,'5002',B,'c')],K,'#FFFFC800','#FFFFE08C','#FFFFC800','#F04A2E14','#FF684420')
+manav=magaza('market',[{**spr(1020,-40,300,300,'6001','#FF7FB000','c'),**SAL},{**spr(-70,860,260,260,'6004',a='c'),**SAL},{**spr(700,930,230,230,'6003',a='c'),**SAL}],[spr(830,250,340,110,'6008','#FFEBFF00','c'),spr(800,620,260,300,'6003',a='c'),spr(960,640,260,300,'6004',a='c'),spr(1010,420,170,190,'6005',a='c')],K,'#FFFFC800','#FFFFC800','#FFFFC800','#F05A3200','#FF8C6E00')
+takas=magaza('trade',[{**spr(700,20,420,560,'7008','#FF6428FF','c'),**SAL},{**spr(-60,640,420,560,'7009','#FF6428FF','c'),**SAL}],[spr(850,260,280,280,'7002',a='c'),spr(790,480,220,220,'7003',a='c'),spr(980,560,220,220,'7004',a='c'),spr(800,740,320,200,'7006','#FFB478FF','c')],K,'#FFE6FF00','#FFDCB4FF','#FFE6FF00','#F0500AA0','#FFC814DC')
+kiyafet=magaza('costume',[{**spr(1000,60,260,520,'8004',a='c'),**SAL},{**spr(-60,700,700,300,'8005',a='c'),**SAL}],[spr(790,300,400,130,'8001',a='c'),spr(860,480,260,440,'8004',a='c')],B,'#FFFF96DC','#FFFFB4E6','#FF7D1464','#F0500F46','#FFC83CA0')
+# the list of saved games: a yellow backdrop as in the game, the chosen one on a black band
+r=dict(repeat=16,repeat_dy=150,scroll='slot'); g=dict(color_markup=True)
+kayitlar=[bg('menu'),{**box(0,114,1240,142,'#F0141414',need_bind='slot.{i}.sel'),**r},{**card(26,122,126,126,'#FFFFE632',need_bind='slot.{i}.sel'),**r},{**card(36,132,106,106,'#A0FFF08C',need_bind='slot.{i}.off'),**r},
+ {**lab(89,132,106,14,K,bind_text='slot.{i}.n',align='center'),**r},{**lab(190,120,64,8,B,460,bind_text='slot.{i}.date',**g),**r},{**lab(1204,120,64,6,B,560,bind_text='slot.{i}.time',align='right',**g),**r},
+ {**lab(190,184,60,7,B,640,bind_text='slot.{i}.place',**g),**r},{**lab(1204,184,60,6,B,360,bind_text='slot.{i}.who',align='right',**g),**r},
+ {**box(0,110,1240,150,'#00000000',on_tap='slot',payload='{i}'),**r},card(-14,18,760,78,'#FF2A2A2E'),lab(40,18,78,8,Y,680,text='Saved data'),card(940,18,280,78,'#FF2A2A2E'),lab(1080,18,78,7,B,align='center',text='Back'),box(920,0,320,108,'#00000000',on_tap='back')]
+# the page of the Persona chosen in the list, or on the card, on the top screen
+def kisi(vurgu,plaka,cizgi,bar):
+    g=dict(need_bind='pk.on')
+    W=[box(150,34,1066,96,plaka,**g),box(150,130,1066,4,cizgi,**g),lab(176,34,96,12,vurgu,760,bind_text='pk.name',**g),lab(1194,34,96,9,B,bind_text='pk.lv',align='right',**g),pic(150,146,440,440,'pk.pic',need_bind='pk.pic.on')]
+    g=dict(need_bind='pk.pic.on')
+    for k,t in enumerate(STAT):
+        y=176+k*76
+        W+=[lab(640,y,56,8,vurgu,text=t,**g),lab(810,y,56,8,B,bind_text=f'pk.st.{k}',align='right',**g),{'type':'bar','rect':[840,y+18,370,20],'bind':f'pk.bar.{k}','max':99,'color':bar,'bg':'#40FFFFFF',**g}]
+    W+=[box(150,594,1066,130,plaka,**g)]
+    for k,s_ in enumerate(AFF):
+        x=226+k*152; h=dict(align='center',bind_text=f'pk.a.{k}')
+        W+=[spr(x-28,602,56,56,str(s_),B,'c',**g),box(x-52,666,104,50,OR,need_bind=f'pk.wk.{k}'),lab(x,666,50,7,K,need_bind=f'pk.wk.{k}',**h),
+         lab(x,666,50,7,vurgu,need_bind=f'pk.good.{k}',**h),lab(x,666,50,7,B,hide_bind=f'pk.any.{k}',hide_eq=1,**g,**h)]
+    for i in range(8):
+        x=150+(i//4)*538; y=740+(i%4)*82; n=f'sk.{i}'; g=dict(need_bind=n+'.on')
+        W+=[card(x,y,528,72,plaka,**g),icons(x+10,y+8,n+'.icon',vurgu,**g),lab(x+76,y,72,7,B,320,bind_text=n+'.name',**g),lab(x+514,y,72,5,vurgu,bind_text=n+'.cost',align='right',**g)]
+    return W
+# Velvet Room: the game's own cogwheel, vine and lettering
+VM='#FF3C64FF'
+velvet=[bg('velvet'),*({**spr(x,y,s,s,'9038','#48285AFF','c'),'spin':r} for x,y,s,r in((-170,-190,620,6),(840,690,620,-6),(860,-260,460,-6))),
+ spr(-6,0,150,1080,'9037',VM,'c'),{**spr(250,440,740,152,'9039',VM,'c'),'need_bind':'study.idle'},*kisi('#FFD2FF1E','#E0141E8C',VM,'#FFB4DCFF')]
+kartlar=[bg('menu'),box(126,146,1114,440,'#E6141414'),box(0,0,126,1080,'#30FFFFFF'),*kisi(Y,'#FF141414',OR,Y)]
 wait=[*load,
  lab(620,1030,40,4,B,bind_text='module_error_message',need_bind='module_error',align='center')]
-pages=[('wait',wait),('home',home),('forecast',fc),('persona',per),('battle',fight),('choice',choose),('map',harita),('title',title),('start',start),('film',film),('loading',load),('camp',kamp),('talk',talk),('idle',idle),('calendar',cal),('rush',hucum),('tunnel',tunel),('result',sonuc),('armory',silah),('pharmacy',eczane),('books',kitap)]
+pages=[('wait',wait),('home',home),('forecast',fc),('persona',per),('battle',fight),('choice',choose),('map',harita),('title',title),('start',start),('film',film),('loading',load),('camp',kamp),('talk',talk),('idle',idle),('calendar',cal),('rush',hucum),('tunnel',tunel),('result',sonuc),('saves',kayitlar),('velvet',velvet),('cards',kartlar),('armory',silah),('pharmacy',eczane),('books',kitap),('market',manav),('trade',takas),('costume',kiyafet)]
 # 60 Hz: the runtime draws every sample only while a group slides, so an invisible 1 px group never arrives
 for _,W in pages: W.append(box(0,0,1,1,'#01000000',anim={'group':'hz','bind':'hz','from':'fade','ms':5000,'easing':'linear','box':[0,0,1,1]}))
 # the closing circle stands on every page as an invisible dot: Eden Duo drops pictures not drawn for long, and it cannot wait for its
@@ -302,16 +334,16 @@ def topla(w):
         if v and not v.startswith('module_error'): binds.update(v.replace('{i}',str(i)) for i in range(n)) if '{i}' in v else binds.add(v)
 for _,W in pages: [topla(w) for w in W]
 BTN={'a':'A','b':'B','x':'X','y':'Y','l':'L','r':'R'}
-SCROLL={'forecast':(DAY,[40,222,1160,700],'day.count',108),'choice':('choice',[0,384,720,660],'opt.count',110,'opt.at'),'battle':('item',[40,660,1160,400],'item.count',80,'item.at'),**{n:('ware',[30,228,1180,462],'sh.count',76,'sh.at') for n in('armory','pharmacy','books')}}
+SCROLL={'saves':('slot',[0,110,1240,970],'slot.count',150,'slot.at'),'forecast':(DAY,[40,222,1160,700],'day.count',108),'choice':('choice',[0,384,720,660],'opt.count',110,'opt.at'),'battle':('item',[40,660,1160,400],'item.count',80,'item.at'),**{n:('ware',[30,228,1180,462],'sh.count',76,'sh.at') for n in('armory','pharmacy','books','market','trade','costume')}}
 assert not [w for _,W in pages for w in W if w['type'] in('label','value','button') and any(k in w for k in('tint','tint_bind','scale_bind'))] # min_runtime 22 ignores them
 M={'format':1,'title_id':'010062B01525C000','name':'Persona 4 Golden Dual','min_runtime':22,'requires_module':True,'poll_hz':60,'anim_hz':60,
  'canvas_w':1240,'canvas_h':1080,'background':Y,'font':'file:p4g_font.txt','font_atlas':'module:p4g_font',
  'module':{'abi':1,'build_ids':['66B2B6D53549A6364A43F69E282E3882F4D7028E'+'0'*24],'libraries':{}},
  'load_plan':'guest/66B2B6D53549A6364A43F69E282E3882F4D7028E'+'0'*24+'/load-plan.json',
- 'module_outputs':sorted(binds|{'ui.page','hz','day.count','per.count','opt.count','opt.at','sh.count','sh.at','item.count','item.at','drv.pending',*('drv.'+b for b in BTN)}),
+ 'module_outputs':sorted(binds|{'ui.page','hz','day.count','per.count','opt.count','opt.at','sh.count','sh.at','slot.count','slot.at','item.count','item.at','drv.pending',*('drv.'+b for b in BTN)}),
  'actions':{**{f'page.{i}':{'kind':'module','action':'page','argument':i} for i in(1,2,3)},'persona':{'kind':'module','action':'persona','argument':'$payload'},
-  'choice':{'kind':'module','action':'choice','argument':'$payload'},'ware':{'kind':'module','action':'ware','argument':'$payload'},'fine':{'kind':'module','action':'fine'},
-  **{f'amount.{i}':{'kind':'module','action':'amount','argument':v} for i,v in enumerate((-10,-1,1,10))},**{f'turn.{i}':{'kind':'module','action':'turn','argument':v} for i,v in enumerate((-1,1))},'row':{'kind':'module','action':'row','argument':'$payload'},'back':{'kind':'module','action':'back'},
+  'choice':{'kind':'module','action':'choice','argument':'$payload'},'slot':{'kind':'module','action':'slot','argument':'$payload'},'ware':{'kind':'module','action':'ware','argument':'$payload'},'fine':{'kind':'module','action':'fine'},
+  **{f'amount.{i}':{'kind':'module','action':'amount','argument':v} for i,v in enumerate((-1,1))},**{f'turn.{i}':{'kind':'module','action':'turn','argument':v} for i,v in enumerate((-1,1))},'row':{'kind':'module','action':'row','argument':'$payload'},'back':{'kind':'module','action':'back'},
   **{f'{a}.{i}':{'kind':'module','action':a,'argument':i} for a,c in(('command',8),('attack',8),('switch',12),('target',5),('ally',4),('title',5),('key',len(KEYS)),('camp',8),('shop',6),('member',8),('tab',5)) for i in range(c)},
   **{'press.'+b:{'kind':'button','button':v,'frames':5,'enabled_bind':'drv.'+b} for b,v in BTN.items()}},
  'enforce':[{'action':'press.'+b,'every_ms':1} for b in BTN],'enforce_gate':{'point':'drv.pending','max':1},

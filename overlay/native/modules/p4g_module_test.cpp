@@ -23,6 +23,14 @@ int main() {
     CHECK((Skill{0, 0, 10, 1, "a", 1}).Beyond(11, 100, 0) && !(Skill{0, 0, 10, 1, "a", 1}).Beyond(12, 100, 0) && (Skill{0, 0, 9, 2, "a"}).Beyond(1, 1, 8) && !(Skill{0, 0, 9, 2, "a"}).Beyond(1, 1, 9));
     CHECK(StatEffect(1, 0) == 1 && StatEffect(0x0F, 1) == 5 && StatEffect(0x5A, 4) == 10 && StatEffect(0x41, 2) == 3 && StatEffect(0x8B, 3) == 10 && StatEffect(26, 0) == 0);
     CHECK((Skill{0, 0, 14, 1, "a"}).Cost(99).find('%') == std::string::npos && (Skill{0, 0, 4, 2, "a"}).Cost(408) == "4 SP");
+    const auto filled = [](std::vector<u8> raw) {
+        raw.push_back(0);
+        const auto out = Filled(raw, [](u32 n) { return n == 0x14 ? std::string("120") : std::string{}; }, [](u32 n, bool meant) { return (meant ? "M" : "I") + std::to_string(n); });
+        return std::string(out.begin(), out.end() - 1);
+    };
+    CHECK(filled({'a', 0xF2, 0x44, 0x15, 0x01, 'b'}) == "a120b" && filled({0xF4, 0x45, 4, 1, 0, 0, 0x0F, 1}) == "M14" && filled({0xF4, 0x84, 4, 1, 2, 1, 0x1A, 5, '.'}) == "I1049.");
+    CHECK(filled({0xF2, 0x44, 0x02, 0x01}) == "\xF2\x44\x02\x01" && filled({0xF1, 0x21, 'x', 0x82, 0xC3}) == "\xF1\x21x*"); // an unset word stays: the line is then left to the top screen
+    CHECK(Plain("\x82\x6D\x82\x81 \x82\x50\x81\x40x\x81") == "Na 1 x?");
     // A tap puts the cursor on the row and confirms it only once the game has kept it there.
     const auto run = [](int from, int goal, int kept, int closes, int& presses) {
         Drive d; d.Start(Mode::Ring, goal); int cursor = from, writes = 0; presses = 0;

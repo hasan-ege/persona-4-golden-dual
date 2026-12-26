@@ -10,9 +10,9 @@ namespace {
 using namespace p4g;
 constexpr char Build[] = "66B2B6D53549A6364A43F69E282E3882F4D7028E000000000000000000000000";
 constexpr u64 Title = UINT64_C(0x010062B01525C000);
-enum Page { Wait, Home, Forecast, Personas, Fight, Choose, Map, Title_, Start, Film, Loading, Camp, Talking, Idle, Calendar, AllOut, Falling, Result, Trading }; // the manifest's page order, Trading and on: the shops by kind
+enum Page { Wait, Home, Forecast, Personas, Fight, Choose, Map, Title_, Start, Film, Loading, Camp, Talking, Idle, Calendar, AllOut, Falling, Result, Saves, Velvet, Cards, Trading }; // the manifest's page order, Trading and on: the shops by kind
 constexpr int ForecastDays = 14;
-enum Hidden : u32 { HideDate = 1, HidePlace = 2, HideMap = 4, HideCommands = 8, HideChoice = 16, HideTitle = 32, HideCamp = 64, HideTalk = 128, HideShop = 256 }; // bits tested by the load plan's hooks
+enum Hidden : u32 { HideDate = 1, HidePlace = 2, HideMap = 4, HideCommands = 8, HideChoice = 16, HideTitle = 32, HideCamp = 64, HideTalk = 128, HideShop = 256, HideSaves = 512 }; // bits tested by the load plan's hooks
 
 // Sprites of the game's menu sheet (c_main01x2.spr).
 int WeatherIcon(int w) { static constexpr int icon[8]{260, 262, 261, 264, 261, 263, 263, 258}; return icon[w]; }
@@ -57,7 +57,9 @@ struct Module {
     bool unread{}; // a choice is open that could not be read: the top screen must show it
     Choice choice;
     Drive drive;
+    int slotted{-1};           // the saved game pointed at while their list is up
     Shop shop;                 // the one being visited
+    Study study;               // the Persona the Velvet Room's list or a won card points at
     int reach{-1}, amount{-1}, tab{-1}; // a tap in it: the row to put the cursor on, the number to buy, the kind of goods to turn to
     unsigned turned_to{};      // when L or R was last pressed for that
     Button once{Button::None}; // a button drawn here: Back, Rush, go on, Skip
@@ -121,6 +123,8 @@ struct Module {
         if (action == "target") return walk(Mode::Target, menu.count);
         if (action == "ally") return walk(Mode::Ally, menu.count);
         if (action == "row" && Rows(menu.mode)) return walk(menu.mode, menu.count);
+        if (action == "slot") return walk(Mode::Slots, menu.count);
+        if (action == "back" && shown == Saves) { drive = {}; once = Button::B; return true; }
         if (action == "shop") return walk(Mode::ShopMenu, menu.count);
         if (action == "member") return walk(Mode::ShopWho, menu.count);
         if (action == "ware" && menu.mode == Mode::ShopList && arg >= 0 && arg < menu.count) { // the first tap shows it, the second takes it
@@ -130,7 +134,7 @@ struct Module {
         }
         if (action == "amount" && menu.mode == Mode::ShopCount) { amount = std::clamp(shop.amount + int(arg), 1, Most()); return true; }
         if (action == "tab" && menu.mode == Mode::ShopList && shop.selling && arg >= 0 && arg < 5) { tab = int(arg); return true; }
-        if (action == "turn" && menu.mode == Mode::ShopList && !shop.selling && shop.kind == Shop::Armory) { once = arg < 0 ? Button::L : Button::R; return true; }
+        if (action == "turn" && menu.mode == Mode::ShopList && !shop.selling && (shop.kind == Shop::Armory || shop.kind == Shop::Tailor)) { once = arg < 0 ? Button::L : Button::R; return true; }
         if (action == "fine" && Counter() && (menu.mode == Mode::ShopCount || shop.step == Shop::Confirm || shop.News())) { once = Button::A; return true; }
         if (action == "back" && Counter() && menu.mode != Mode::None && menu.mode != Mode::Choice) { drive = {}; once = Button::B; return true; }
         if (action == "back" && view == Fight && menu.mode != Mode::None) {
@@ -397,7 +401,7 @@ struct Module {
         waited = wait ? waited + 1 : 0;
         linger = waited > 90 || (wait && linger) ? 20 : talk.key ? 0 : std::max(0, linger - 1); // the curtain is enough for a short wait
         if (s.movie) scene = Film;
-        else if (s.saves || s.naming) scene = Idle;
+        else if (s.saves || s.naming) { scene = Idle; waited = linger = 0; }
         else if (s.title >= 0) {
             scene = s.title == Scene::TitleMenu || s.title == Scene::TitleMenu - 1 ? Title_ : s.title <= Scene::PressAny ? Start : s.black ? Loading : Idle;
             if (s.title == Scene::TitleMenu) menu = {Mode::Title, s.cursor, 5, s.at};
@@ -432,7 +436,7 @@ struct Module {
         // Only what this screen shows right now is taken off the top one.
         const bool mirrored = menu.mode == Mode::Ring || menu.mode == Mode::Skills || menu.mode == Mode::Personas || Rows(menu.mode) || menu.mode == Mode::Target || menu.mode == Mode::Ally;
         Hide((view == Home ? HideDate | HidePlace : view == Map ? HideDate | HidePlace | HideMap : view == Fight && mirrored ? HideCommands : 0) |
-             (shop.kind >= 0 ? HideShop : 0) | (stage.title >= 24 ? HideTitle : 0) | // 24 to 27: the licences, over the menu
+             (shop.kind >= 0 ? HideShop : 0) | (slotted >= 0 ? HideSaves : 0) | (stage.title >= 24 ? HideTitle : 0) | // 24 to 27: the licences, over the menu
              (Told() ? HideTalk : 0) | (!unread ? HideChoice : 0) | HideCamp); // the last two armed beforehand, or they would flash while they open
         const auto live = [&](const std::string& key, int64_t v) { host.publish_i64(host.userdata, key.c_str(), v); };
         // From the cut-in until the blow lands and nobody is down any more.
@@ -440,7 +444,7 @@ struct Module {
         if (view != Fight || menu.mode != Mode::None || clock - charged > 900 || std::ranges::none_of(foes, [](const Enemy& e) { return e.state.down; })) rush = 0;
         // The owner's words come first; the shop's own question about a purchase stays on the top screen, its answers belong to the goods.
         const bool trading = shop.kind >= 0 && !Said() && !(scene == Talking && quiet < 10) && scene != Loading && scene != Falling && (asked.options.empty() || shop.step == Shop::Confirm);
-        const int now = trading ? int(Trading) + shop.kind : !asked.options.empty() ? int(Choose) : scene >= 0 ? scene : stripes.First(shown == Camp) ? int(Camp) : rush > 1 && rush <= int(fighters.size()) ? int(AllOut) : view;
+        const int now = slotted >= 0 && !Said() ? int(Saves) : trading ? int(Trading) + shop.kind : study.open && asked.options.empty() && !Said() && scene != Talking && scene != Loading && scene != Falling ? int(Velvet) : !asked.options.empty() ? int(Choose) : scene >= 0 ? scene : study.card ? int(Cards) : stripes.First(shown == Camp) ? int(Camp) : rush > 1 && rush <= int(fighters.size()) ? int(AllOut) : view;
         if (now != shown) plain = shown == Falling || now == Camp || stripes.Between() || !stripes.Over().empty() || (fade.white && cover > 0); // a page fades in from black: not under a white screen
         live("ui.page", now + (plain ? 32 : 0));
         Animate(now);
@@ -495,7 +499,9 @@ struct Module {
         menu = {};
         choice = {};
         unread = true;
+        slotted = -1;
         try {
+            study = reader.ReadStudy();
             choice = reader.ReadChoice();
             unread = false;
             Menu counter;
@@ -504,7 +510,7 @@ struct Module {
             if (!choice.options.empty()) menu = {Mode::Choice, choice.cursor, int(choice.options.size()), choice.at};
             else if (view == Fight) menu = reader.ReadMenu(foes, friends);
             else if (shop.kind >= 0) menu = counter;
-            else menu = reader.ReadCamp();
+            else if (menu = reader.ReadSlots(slotted); slotted < 0) menu = reader.ReadCamp();
             // The game's screen shows them two frames after its memory.
             stripes = std::exchange(nearly, std::exchange(coming, view == Fight || shop.kind >= 0 ? Reader::Stripes{} : reader.ReadStripes()));
             // A list that is not the one shown here stays the game's own.
@@ -527,12 +533,12 @@ struct Module {
     template <class I, class T, class N> void ShowShop(I&& on, T&& text, N&& number) {
         const Shop& s = shop;
         const auto tint = [](const char* rgb, const std::string& t) { return "{c:#FF" + std::string(rgb) + "}" + t + "{/c}"; };
-        static constexpr const char* entry[]{"Buy Weapon", "Buy Armor", "Buy Accessory", "Buy items", "Buy", "Trade", "Buy books", "Buy", "Sell", "Talk", "Leave"};
+        static constexpr const char* entry[]{"Buy Weapon", "Buy Armor", "Buy Accessory", "Buy items", "Item exchange", "Buy clothes", "Buy books", "Buy", "Sell", "Talk", "Leave", "?", "Talk"};
         static constexpr const char* people[]{"", "You", "Yosuke", "Chie", "Yukiko", "Rise", "Kanji", "Naoto", "Teddie"};
         const auto who = [&](int id) { return id > 0 && id < int(std::size(people)) ? people[id] : ""; };
         const bool rows = s.step == Shop::List, chosen = s.step >= Shop::List && size_t(s.cursor) < s.wares.size();
         const bool news = s.News();
-        text("sh.title", news ? "New books" : s.step == Shop::Menu ? "What will you do?" : s.step == Shop::Who ? "Whose equipment?" : s.step == Shop::Count ? "How many?" : s.step == Shop::Nothing ? "" : s.selling ? "What will you sell?" : "What will you buy?");
+        text("sh.title", news ? "New books" : s.step == Shop::Menu ? "What will you do?" : s.step == Shop::Who ? s.kind == Shop::Tailor ? "Buy for whom?" : "Whose equipment?" : s.step == Shop::Count ? "How many?" : s.step == Shop::Nothing ? "" : s.selling ? "What will you sell?" : s.kind == Shop::Trader ? "Trade Items" : "What will you buy?");
         on("sh.front", s.step <= Shop::Menu); on("sh.whole", s.step < Shop::List); on("sh.split", s.step >= Shop::List);
         on("sh.back", s.step && s.step != Shop::Confirm && !news); on("sh.fine", news || s.step == Shop::Count || (s.step == Shop::Confirm && asked.options.empty()));
         for (size_t i = 0; s.step == Shop::Confirm && i < asked.options.size(); ++i) { on("sh.ask." + std::to_string(i), 1); on("sh.pick." + std::to_string(i), int(i) == asked.cursor); }
@@ -548,9 +554,9 @@ struct Module {
         const auto label = [&](int k) { return std::string(stats[k + (s.category == 1 ? 2 : 0)]); };
         for (size_t i = 0; s.step == Shop::Who && i < std::min<size_t>(s.members.size(), 8); ++i) {
             const auto p = "sh.w." + std::to_string(i); const bool sel = int(i) == menu.cursor;
-            const int worn = reader.Worn(s.members[i], s.category); const Gear g = reader.ReadGear(worn);
+            const int worn = s.kind == Shop::Tailor ? 0 : reader.Worn(s.members[i], s.category); const Gear g = reader.ReadGear(worn);
             const auto ink = [&](const std::string& t) { return sel ? tint("141414", t) : t; };
-            on(p + ".on", 1); on(p + ".sel", sel); text(p + ".name", ink(who(s.members[i]))); text(p + ".gear", ink(reader.ItemName(worn)));
+            on(p + ".on", 1); on(p + ".sel", sel); text(p + ".name", ink(who(s.members[i]))); text(p + ".gear", worn ? ink(reader.ItemName(worn)) : "");
             text(p + ".values", ink(fight ? label(0) + " " + std::to_string(stat(g, 0)) + "   " + label(1) + " " + std::to_string(stat(g, 1)) : ""));
         }
         on("sh.count", rows ? int64_t(s.wares.size()) : 0); on("sh.at", s.cursor);
@@ -558,20 +564,27 @@ struct Module {
             const auto p = "sh." + std::to_string(i); const Ware& w = s.wares[i]; const bool sel = int(i) == s.cursor;
             const auto ink = [&](const std::string& t) { return !w.left ? tint("82786E", t) : sel ? tint("141414", t) : w.fresh ? tint("FFF03C", t) : t; };
             on(p + ".on", 1); on(p + ".sel", sel);
-            text(p + ".name", ink(w.id == AllMaterials ? "Sell all materials" : reader.ItemName(w.id))); text(p + ".price", ink(number(w.price)));
+            text(p + ".name", ink(w.id == AllMaterials ? "Sell all materials" : reader.ItemName(w.id))); text(p + ".price", s.kind == Shop::Trader ? "" : ink(number(w.price)));
             text(p + ".own", ink(w.id == AllMaterials ? "" : "x" + std::to_string(s.selling ? w.left : reader.Owned(w.id))));
         }
         on("sh.tabs", s.selling && s.step >= Shop::List);
         if (s.selling) on("sh.tab." + std::to_string(s.tab), 1);
         const bool armed = !s.selling && s.kind == Shop::Armory && chosen && size_t(s.who) < s.members.size();
-        on("sh.turn", armed && rows);
-        if (armed) text("sh.who", who(s.members[size_t(s.who)]));
+        const bool personal = armed || (s.kind == Shop::Tailor && chosen && size_t(s.who) < s.members.size());
+        on("sh.turn", personal && rows);
+        if (personal) text("sh.who", who(s.members[size_t(s.who)]));
         if (!chosen) return;
         const Ware& w = s.wares[size_t(s.cursor)];
         on("sh.info", 1);
         text("sh.name", w.id == AllMaterials ? "Sell all materials" : reader.ItemName(w.id));
         text("sh.about", w.id == AllMaterials ? "" : reader.About(w.id));
         text("sh.owned", w.id == AllMaterials ? "" : "Own " + std::to_string(reader.Owned(w.id)));
+        for (size_t k = 0; k < 2; ++k) if (const auto [id, amount] = w.needs[k]; id) {
+            const int need = amount * std::max(1, s.amount), have = reader.Owned(id);
+            on("sh.need.on", 1);
+            text("sh.need." + std::to_string(k), tint(have < need ? "FF78A0" : "FFFFFF", reader.ItemName(id) + "  x" + std::to_string(need) + "   own " + std::to_string(have)));
+        }
+        on("sh.total", s.step >= Shop::Count && s.kind != Shop::Trader);
         on("sh.number", s.step >= Shop::Count); on("sh.adjust", s.step == Shop::Count);
         if (s.step >= Shop::Count) {
             text("sh.n", std::to_string(s.amount)); text("sh.sum", number(uint32_t(w.price * u32(s.amount))));
@@ -609,17 +622,36 @@ struct Module {
         };
         const auto number = [](uint32_t n) { auto t = std::to_string(n); for (int i = int(t.size()) - 3; i > 0; i -= 3) t.insert(size_t(i), ","); return t; };
         // Everything about one Persona; it fights with the player's own HP and SP.
-        const auto about = [&](const Persona& who, const char* box, const Snapshot& s) {
-            I("pk.on", 1); T("pk.name", reader.PersonaName(who.id)); T("pk.lv", "Lv " + std::to_string(who.level));
+        const auto about = [&](const Persona& who, const char* box, const Snapshot& s, bool bare = false) { // bare: without the player's equipment
+            I("pk.on", 1); I("pk.pic.on", 1); T("pk.name", reader.PersonaName(who.id)); T("pk.lv", "Lv " + std::to_string(who.level));
             T("pk.pic", "module:p4g:persona/" + std::to_string(who.id) + "/" + box);
             T("pk.hp", "HP " + std::to_string(s.hp)); T("pk.sp", "SP " + std::to_string(s.sp));
-            const auto stats = reader.Stats(who);
+            const auto stats = bare ? who.stats : reader.Stats(who);
             for (size_t k = 0; k < stats.size(); ++k) { T("pk.st." + std::to_string(k), std::to_string(stats[k])); I("pk.bar." + std::to_string(k), stats[k]); I("pk.own." + std::to_string(k), std::min(who.stats[k], stats[k])); }
             const auto of = reader.PersonaAffinity(who.id);
             for (size_t k = 0; k < of.size(); ++k) { const auto n = std::to_string(k); T("pk.a." + n, of[k]); I("pk.wk." + n, of[k] == "Wk"); I("pk.good." + n, of[k] != "Wk" && of[k] != "-"); I("pk.any." + n, of[k] != "-"); }
             skills("sk.", reader.Skills(who.skills, 1), reader.MaxHp(1, s.hp));
         };
+        if (slotted >= 0) { // also on the title screen, where nothing below can be read
+            const auto slots = reader.Slots();
+            I("slot.count", int64_t(slots.size())); I("slot.at", slotted);
+            for (size_t i = 0; i < slots.size(); ++i) {
+                static constexpr const char* week[]{"SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"}; static constexpr const char* hard[]{"", "VERY EASY", "EASY", "NORMAL", "HARD", "VERY HARD"};
+                const Slot& s = slots[i]; const auto p = "slot." + std::to_string(i); const bool sel = int(i) == slotted;
+                I(p + ".sel", sel); I(p + ".off", !sel);
+                T(p + ".n", std::to_string(i + 1));
+                const auto ink = [&](const std::string& t) { return "{c:#FF" + std::string(sel ? "FFF03C" : "8C4600") + "}" + t + "{/c}"; };
+                T(p + ".date", ink(!s.used ? "NO DATA" : std::to_string(s.month) + " / " + std::to_string(s.day) + "  (" + week[std::clamp(s.weekday, 0, 6)] + ")"));
+                T(p + ".place", s.used ? ink(s.place + " : " + s.time) : "");
+                T(p + ".who", s.used ? ink("PLV " + std::to_string(s.level) + "   " + s.name) : "");
+                T(p + ".time", s.used ? ink(std::string(hard[std::clamp(s.difficulty, 0, 5)]) + "   " + std::to_string(s.hours) + " hr " + std::to_string(s.minutes) + " m") : "");
+            }
+            if (scene >= Title_) return out;
+        }
         const Snapshot s = reader.Read();
+        I("study.idle", !study.who.id);
+        if (study.who.id && study.known) about(study.who, "440x440", s, true);
+        else if (study.who.id) { I("pk.on", 1); T("pk.name", "??"); T("pk.lv", "Lv " + std::to_string(study.who.level)); }
         Battle b = reader.ReadBattle(s);
         if (!b.active) places.clear();
         for (const auto& e : b.enemies) if (menu.mode != Mode::None || !places.contains(e.action)) places[e.action] = e.side;
@@ -794,7 +826,7 @@ struct Module {
                 I(p + ".on", 1); I(p + ".picked", int(i) == shown); I(p + ".used", int(i) == s.selected);
                 T(p + ".name", reader.PersonaName(s.stock[i].id)); T(p + ".lv", "Lv " + std::to_string(s.stock[i].level));
             }
-            if (!s.stock.empty()) about(s.stock[size_t(shown)], "370x370", s);
+            if (!s.stock.empty() && !study.open) about(s.stock[size_t(shown)], "370x370", s);
         }
         return out;
     }

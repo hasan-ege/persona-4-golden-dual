@@ -8,7 +8,8 @@ IMG=Path('dump/update/main.img').read_bytes()
 AT=0x532440; END=0x533000 # the free space at the end of the code
 NDK=next(Path(os.environ['NDK']).glob('toolchains/llvm/prebuilt/*/bin'))
 # (address, mask bit, while hidden: None = return, number = jump there,
-# 'sus' = the function runs but its draws are swallowed: menus animate inside their draw function)
+# 'sus' = the function runs but its draws are swallowed: menus animate inside their draw function;
+# 'ac' ... 'kapa': only what the function draws in between is; 'kapa' runs even if the hiding ended meanwhile)
 GIZLE=[(0xd3070,0,None),(0xd3570,0,None),(0xd3760,0,None),(0x1e7484,1,0x1e7714),
  # dungeon map: frame; mask, pieces, player, stairs, enemy, chest
  (0x2bba10,2,0x2bba24),*((a,2,None) for a in (0x2c0460,0x2bde00,0x2c07b0,0x2c0b50,0x2c0ee0,0x2c1470)),
@@ -22,7 +23,8 @@ GIZLE=[(0xd3070,0,None),(0xd3570,0,None),(0xd3760,0,None),(0x1e7484,1,0x1e7714),
  (0x2c43bc,7,0x2c46f8), # the blink timer keeps running
  *((a,7,a+4) for a in (0x205ca4,0x205cd4,0x206e90,0x206ec0,0x207104,0x207134)), # the ring that waits for a press: closing, waiting, pressed
  (0x26ef10,5,None),(0x104bcc,6,0x104cd8), # title menu entries (logo and stars stay), pause menu entries
- *((a,8,'sus') for a in (0x18beb0,0x1b2900,0x14df40,0x17c540,0x17cc50))] # shops: medicine, weapons, books; the money panel
+ *((a,8,'sus') for a in (0x18beb0,0x1b2900,0x14df40,0x17c540,0x17cc50,0x1926d0,0x1a3e40,0x175830)), # shops: medicine, weapons, books; the money panel; produce, trades, clothes
+ (0x27a5a0,9,'ac'),(0x27b964,9,'kapa')] # the list of saved games; its yellow backdrop stays
 KARE=0x2ddec0; CIZ=(0x527ea4,0x527ef4) # nvn DrawArrays / DrawElementsBaseVertex wrappers
 w=lambda a: struct.unpack_from('<I',IMG,a)[0]
 def ilk(a,geri):
@@ -38,7 +40,7 @@ S+=[kutu,'ldr w17,[x16]','cbz w17,1f','sub w17,w17,#1','str w17,[x16]','1:',ilk(
 for a in CIZ: S+=[f'c{a:x}:',kutu,'ldr w17,[x16,#12]','cbz w17,1f','ret','1:',ilk(a,0),f'b {a+4:#x}-{AT:#x}+taban']; K.append((a,f'c{a:x}'))
 SUS=f'stp x29,x30,[sp,#-16]!\n mov w17,#1\n str w17,[x16,#12]\n bl 1f\n {kutu}\n str wzr,[x16,#12]\n ldp x29,x30,[sp],#16\n ret'
 for n,(a,bit,git) in enumerate(GIZLE,1):
-    S+=[f'k{n}:',kutu,'ldr w17,[x16]','cbz w17,1f',f'ldr w17,[x16,#{4 if bit<16 else 8}]',f'tbz w17,#{bit},1f','mov x0,xzr\n ret' if git is None else SUS if git=='sus' else f'mov x0,#1\n b {git:#x}-{AT:#x}+taban','1:',ilk(a,0),f'b {a+4:#x}-{AT:#x}+taban']; K.append((a,f'k{n}'))
+    S+=[f'k{n}:',kutu,*(['str wzr,[x16,#12]'] if git=='kapa' else []),'ldr w17,[x16]','cbz w17,1f',f'ldr w17,[x16,#{4 if bit<16 else 8}]',f'tbz w17,#{bit},1f','mov x0,xzr\n ret' if git is None else SUS if git=='sus' else 'mov w17,#1\n str w17,[x16,#12]' if git=='ac' else '' if git=='kapa' else f'mov x0,#1\n b {git:#x}-{AT:#x}+taban','1:',ilk(a,0),f'b {a+4:#x}-{AT:#x}+taban']; K.append((a,f'k{n}'))
 # left/right skip a page in the game; down here there are columns, so go to the next column in the same row
 for a in (0x9a67c,): # x19 = list (+2 top row, +4 cursor, +6 visible, +8 count), x20 = buttons (+0xf0 pressed, +0xf8 held/repeat), 0xa0 = left|right
     S+=[f's{a:x}:',kutu,'ldr w17,[x16]','cbz w17,1f','ldr w17,[x16,#16]','cbz w17,1f',

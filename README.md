@@ -7,7 +7,7 @@ On dual-screen handhelds such as the AYN Thor it makes the game play like a DS g
 |---|---|
 | Title ID | `010062B01525C000` |
 | Game version | update v0.2.0, build `66B2B6D53549A636` (the only build it accepts) |
-| Companion | 0.10.0, `min_runtime` 22, native module (`android-arm64-v8a`, `linux-x86_64`) |
+| Companion | 0.11.0, `min_runtime` 22, native module (`android-arm64-v8a`, `linux-x86_64`) |
 | Status | early; see [Testing](#testing) |
 
 ## What the bottom screen shows
@@ -24,7 +24,11 @@ On dual-screen handhelds such as the AYN Thor it makes the game play like a DS g
   Personas, while the top screen shows the Result
 - **All-Out Attack:** a page of its own, with everyone who takes part, while it runs
 - **Conversations:** who speaks, the words and the answers to choose from; tap to go on or to answer
-- **Shops:** the weapon shop, the medicine shop and the bookstore each have a page in the look of their own screen: goods, prices,
+- **Cards after a battle:** when the cursor is on a Persona card, that Persona's level, stats, affinities and skills
+- **Velvet Room:** the Persona you point at in a fusion list, the fusion search or the compendium: picture, stats, affinities and
+  skills. The lists themselves stay on the top screen; Personas the compendium keeps as ?? stay ?? here
+- **Saving and loading:** the list of saved games, by touch; the game still asks before it loads or saves
+- **Shops:** all six (weapons, medicine, books, produce, trades, clothes) have a page in the look of their own screen: goods, prices,
   how many you own, the game's line about the item, and for equipment who can wear it and what changes. Tap a row to see
   it, tap it again to take it; the game still asks before it buys or sells
 - **Quick travel:** its places, by touch
@@ -79,22 +83,25 @@ any other play and is saved the next time you save. Keep a backup of your save.
 - A native module reads the game's memory. It writes to its own mailbox and to the game's menu cursors
   (in a shop also how many you want).
 - A tap puts the game's own cursor on the entry and presses A for you, so the game does the rest itself.
-- A load plan (44 hooks) stops the top screen from drawing what the bottom screen shows. If the module stops, a
+- A load plan (49 hooks) stops the top screen from drawing what the bottom screen shows. If the module stops, a
   countdown runs out and the game draws everything again.
 
 ## Testing
 
-- **PC (Eden Duo, Linux):** 0.10.0 on dungeon floors, in battles and on the Result screen, and in the pages of the pause menu; the
+- **PC (Eden Duo, Linux):** 0.11.0 in the produce, trade and clothes shops, the Velvet Room (fusion search, two and three Persona fusion,
+  compendium), the list of saved games and the card selection. 0.10.0 on dungeon floors, in battles and on the Result screen, and in the pages of the pause menu; the
   Result page with four party members only with their data filled in by hand. 0.9.1 opening and closing the pause menu, compared with the top screen frame by frame. 0.9.0 in
   the three shops. 0.8.0 on the way into a dungeon and in battles with two party
   members, including the All-Out Attack and changing Persona. Conversations, choices and the pause menu were gone through
   in 0.7. A boss conversation has not been seen since 0.8.0 put it on the bottom screen.
 - **AYN Thor:** up to 0.7.2, in conversations and in battles with a party, a boss among them. 0.9.0 on the day page and
-  in the pause menu, with the game at 60 fps. Its shops, 0.9.1 and 0.10.0 have not been tried there yet.
+  in the pause menu, with the game at 60 fps. Its shops, 0.9.1, 0.10.0 and 0.11.0 have not been tried there yet.
 
 ## Known limits
 
-- The other shops (groceries, trades, clothes) have no page yet and stay on the top screen.
+- The settings, the pages behind the pause menu's entries, replacing a skill, Social Link rank-ups, fishing and other minigames
+  are on the top screen only.
+- In the Velvet Room the pages for skill cards and for registering Personas show only its emblem.
 - Of the commands you cannot use right now only Tactics is greyed out.
 - The navigator's comments, 1 MORE and help boxes are on the top screen only.
 - On story days the weather may differ from the forecast.

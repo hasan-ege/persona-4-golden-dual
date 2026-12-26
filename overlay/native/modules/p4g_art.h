@@ -320,7 +320,7 @@ public:
         if (key.starts_with("stripe/")) return Stripe(key.substr(7), out);
         if (key.starts_with("persona/")) return Persona(host, key.substr(8), out);
         if (key.starts_with("rush/")) return Rush(host, key.substr(5), out);
-        if (key == "bg/armory" || key == "bg/pharmacy" || key == "bg/books") { Shopfront(key.substr(3), out); return true; }
+        if (key == "bg/armory" || key == "bg/pharmacy" || key == "bg/books" || key == "bg/market" || key == "bg/trade" || key == "bg/costume" || key == "bg/velvet") { Shopfront(key.substr(3), out); return true; }
         if (key == "bg/title" || key == "fg/load" || key == "bg/film" || key == "fg/idle") {
             Scenery(key.substr(3), out);
             return true;
@@ -675,7 +675,7 @@ private:
         p5r_assets::Cpk::Entry entry;
         std::vector<uint8_t> out;
         if (!data_.IsOpen() && !data_.Open(p5r_assets::HostReader(host), "data.cpk")) return {};
-        if (!data_.Find(path, entry) || entry.extract > (size_t(16) << 20) || !data_.ReadEntry(entry, out)) return {};
+        if (!data_.Find(path, entry) || entry.extract > (size_t(32) << 20) || !data_.ReadEntry(entry, out)) return {};
         return out;
     }
     bool Persona(const EdenDsmodHostApi& host, std::string_view spec, Image& out) {
@@ -908,9 +908,9 @@ private:
                 to[3] = uint8_t(std::lround(sum[3]));
             }
     }
-    /// A shop's sheet of sprites, 3000 and on: weapons, medicine, books.
+    /// A shop's sheet of sprites, 3000 and on: weapons, medicine, books, produce, trades, clothes, the Velvet Room.
     std::vector<uint8_t>& Counter(size_t shop) {
-        static constexpr const char* files[][2]{{"facility/weapon.arc", "shop_daidarax2.spr"}, {"facility/item.arc", "46shopx2.spr"}, {"facility/book.arc", "book_store.spr"}};
+        static constexpr const char* files[][2]{{"facility/weapon.arc", "shop_daidarax2.spr"}, {"facility/item.arc", "46shopx2.spr"}, {"facility/book.arc", "book_store.spr"}, {"facility/market.arc", "vegetable.spr"}, {"facility/trade.arc", "snack_469.spr"}, {"facility/costume.arc", "croco_fur.spr"}, {"facility/cmbroot.arc", "velvet_01x2.spr"}};
         auto& sheet = counters_[shop];
         if (sheet.empty() && host_) {
             const auto arc = Loose(*host_, files[shop][0]);
@@ -921,7 +921,7 @@ private:
     }
     const Image* Sprite(uint32_t n) {
         auto [it, fresh] = sprites_.try_emplace(n);
-        if (fresh && p3p_art::SpriteImage(n < 1000 ? sheet_ : n < 2000 ? title_ : n < 3000 || n >= 6000 ? listings_ : Counter(n / 1000 - 3), n % 1000, it->second, 2)) {
+        if (fresh && p3p_art::SpriteImage(n < 1000 ? sheet_ : n < 2000 ? title_ : n < 3000 ? listings_ : Counter(n / 1000 - 3), n % 1000, it->second, 2)) {
             Trim(it->second);
             // Plain masks are stored black; the game colours them, so make them white to tint.
             auto& px = it->second.rgba;
@@ -971,7 +971,7 @@ private:
     static void Shopfront(std::string_view kind, Image& out) {
         constexpr int W = 1240, H = 1080;
         struct Look { float top[3], low[3]; };
-        const Look look = kind == "armory" ? Look{{70, 24, 8}, {16, 6, 4}} : kind == "pharmacy" ? Look{{255, 242, 90}, {255, 206, 20}} : Look{{255, 232, 120}, {214, 178, 92}};
+        const Look look = kind == "armory" ? Look{{70, 24, 8}, {16, 6, 4}} : kind == "pharmacy" ? Look{{255, 242, 90}, {255, 206, 20}} : kind == "velvet" ? Look{{6, 8, 44}, {0, 0, 10}} : kind == "market" ? Look{{236, 255, 0}, {255, 160, 0}} : kind == "trade" ? Look{{74, 20, 130}, {24, 4, 44}} : kind == "costume" ? Look{{255, 176, 228}, {196, 60, 150}} : Look{{255, 232, 120}, {214, 178, 92}};
         out = {W, H, std::vector<uint8_t>(size_t(W) * H * 4, 255)};
         for (int y = 0; y < H; ++y)
             for (int x = 0; x < W; ++x)
@@ -1080,7 +1080,7 @@ private:
     std::map<std::string, Image, std::less<>> rooms_;
     std::vector<uint8_t> sheet_, marks_, title_, listings_;
     Moves moves_;
-    std::array<std::vector<uint8_t>, 3> counters_;
+    std::array<std::vector<uint8_t>, 7> counters_;
     const EdenDsmodHostApi* host_{}; // of the picture being made
     std::map<std::string, Image> textures_;
     std::map<uint32_t, Image> sprites_;

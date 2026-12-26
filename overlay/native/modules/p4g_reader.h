@@ -147,18 +147,44 @@ struct Battle {
 struct Menu { Mode mode{Mode::None}; int cursor{-1}, count{}; uint64_t at{}, top{}; int seen{}; std::vector<int> targets; bool all{}; std::vector<int> entries; bool ready{true}; }; // where the cursor and the first visible row are kept
 /// One line of a shop's list. left: how many can still be bought, or when selling how many there are; 0 is greyed out.
 constexpr int AllMaterials = 0x500; // "Sell all materials", in the place of an item
-struct Ware { int id{}; u32 price{}; int left{}; bool fresh{}; };
+struct Ware { int id{}; u32 price{}; int left{}; bool fresh{}; std::array<std::array<int, 2>, 2> needs{}; }; // needs: what the trader takes for it, item and number
 /// What all the game's shops have in common: they run on one task, next to one of their own that draws them.
 struct Shop {
-    enum Kind { Armory, Pharmacy, Books, Known }; // shortcut: the three seen at work; the grocer's, the trader's and the tailor's run on the same task, add them once their lists have been looked at
+    enum Kind { Armory, Pharmacy, Books, Market, Trader, Tailor };
     enum Step { Nothing, Menu, Who, List, Count, Confirm };
     int kind{-1}; Step step{Nothing}; bool selling{};
-    std::vector<int> entries; // of its menu: 0 weapons, 1 armour, 2 accessories, 3 to 7 the wares of the other shops, 8 sell, 9 talk, 10 leave
+    std::vector<int> entries; // of its menu: 0 weapons, 1 armour, 2 accessories, 3 to 7 the wares of the other shops, 8 sell, 9 and 12 talk, 10 leave
     std::vector<int> members; // whom the armory sells to
     int category{}, who{}, tab{}, amount{}, cursor{};
     std::vector<Ware> wares;
     bool News() const { return step == Menu && entries.empty(); } // the bookstore announces its new books before its menu
 };
+/// The Persona a list points at: in the Velvet Room the outcome of a fusion, one to fuse, or a page of the compendium (none: it shows a menu or the sheet
+/// itself); after a battle the one on the card at the cursor.
+struct Study { bool open{}, known{}, card{}; Persona who; };
+/// A line of the game's text with what it inserts written out: 0x44 a word or number of the script's, 0x45 the item the script means, 0x84 a certain item
+/// (0x2C9DE0, 0x2C9F90, 0x2CAD80). `word` and `item` give the text for a number. Three marks its font has and this screen's has not become plain ones.
+template <class W, class I> std::vector<u8> Filled(std::span<const u8> raw, W&& word, I&& item) {
+    std::vector<u8> out;
+    for (size_t j = 0; j < raw.size() && raw[j];) {
+        const u8 c = raw[j];
+        if (c < 0x80) { out.push_back(c); ++j; continue; }
+        const size_t n = c < 0xF0 ? 2 : 2 + size_t(std::max(0, (c & 15) - 1)) * 2;
+        if (j + n > raw.size()) break;
+        const auto number = [&](size_t at) { return u32(u8(raw[j + at] - 1)) | (raw[j + at + 1] == 0xFF ? 0 : u32(u8(raw[j + at + 1] - 1)) << 8); };
+        const u8 f = raw[j + 1];
+        std::string text;
+        if (c < 0xF0) text = c != 0x82 ? "" : f == 0xC3 ? "*" : f == 0xC2 ? "O" : f == 0x8A ? "-" : "";
+        else if (f == 0x44 && n >= 4) text = word(number(2));
+        else if (f == 0x45 && n >= 8) text = item(number(6), true);
+        else if (f == 0x84 && n >= 8) text = item(number(6), false);
+        if (text.empty()) out.insert(out.end(), raw.begin() + long(j), raw.begin() + long(j + n)); // left as it is: Decode knows it or gives up
+        else out.insert(out.end(), text.begin(), text.end());
+        j += n;
+    }
+    out.push_back(0);
+    return out;
+}
 /// The step a shop is in, from the state its task counts; -1 for the ones in between.
 inline int ShopStep(int state) {
     switch (state) {
@@ -169,6 +195,24 @@ inline int ShopStep(int state) {
     case 13: case 21: case 22: return Shop::Confirm;
     default: return -1;
     }
+}
+/// One line of the list of saved games.
+struct Slot { bool used{}; int month{}, day{}, weekday{}, level{}, hours{}, minutes{}, difficulty{}; std::string time, name, place; };
+/// The game's double-byte letters as plain ones: names are typed in them.
+inline std::string Plain(std::string_view s) {
+    std::string out;
+    for (size_t i = 0; i < s.size(); ++i) {
+        const u8 c = u8(s[i]), d = i + 1 < s.size() ? u8(s[i + 1]) : 0;
+        if (c < 0x80) out += char(c);
+        else {
+            ++i;
+            if (c == 0x82 && d >= 0x4F && d <= 0x58) out += char('0' + d - 0x4F);
+            else if (c == 0x82 && d >= 0x60 && d <= 0x79) out += char('A' + d - 0x60);
+            else if (c == 0x82 && d >= 0x81 && d <= 0x9A) out += char('a' + d - 0x81);
+            else out += c == 0x81 && d == 0x40 ? ' ' : '?';
+        }
+    }
+    return out;
 }
 /// What a piece of equipment does, and who can use it (bit = member + 4).
 struct Gear { u32 kind{}; std::array<int, 4> values{}; int effect{}; u32 wearers{}; }; // At, Hit, Df, Ev
@@ -594,13 +638,80 @@ public:
         }
         return put(m.at, u16(goal));
     }
+    /// The list of saved games: where its cursor is, and as a menu while one of them is being chosen.
+    Menu ReadSlots(int& cursor) const {
+        const u64 at = Task("mc_panel");
+        const int state = at ? Get<u16>(at + 0x3532) : 0; // 5: choosing; then the game's own questions
+        if (state < 5) return {};
+        cursor = Get<u16>(at + 0x3536);
+        if (state != 5) return {};
+        return {Mode::Slots, Get<u16>(at + 0x3536), 16, at + 0x3536};
+    }
+    std::vector<Slot> Slots() const {
+        const u64 at = Task("mc_panel");
+        if (!at) return {};
+        const auto b = Memory(at + 0x3540, 16 * 0xA4);
+        std::vector<Slot> all;
+        for (size_t i = 0; i < b.size(); i += 0xA4) {
+            const auto n = [&](size_t k) { return int(At<u32>(b, i + k)); };
+            const auto s = [&](size_t k, size_t most) { std::string t; while (t.size() < most && b[i + k + t.size()]) t += char(b[i + k + t.size()]); return Plain(t); };
+            all.push_back({At<u16>(b, i + 2) != 0, n(4), n(8), n(12), n(16), n(20), n(24), n(32), s(0x24, 0x18), s(0x3C, 0x24), s(0x64, 0x40)});
+        }
+        return all;
+    }
+    /// A Persona as it is when it joins: its own level and stats, and the skills it starts with.
+    Persona Newborn(int id) const {
+        if (id < 1 || id > 255) return {};
+        const auto base = Memory(Table(0x880730) + u64(id) * 14, 14), learns = Memory(Table(0x880748) + u64(id) * 0x46, 0x46);
+        Persona p{id, base[3]};
+        for (size_t k = 0; k < 5; ++k) p.stats[k] = base[4 + k];
+        for (size_t at = 6, k = 0; at + 4 <= learns.size() && k < 8; at += 4) // levels to go, a flag, the skill
+            if (const int skill = At<u16>(learns, at + 2); skill && !learns[at]) p.skills[k++] = skill;
+        return p;
+    }
+    Study ReadStudy() const {
+        Study s;
+        u64 fuse = 0, book = 0;
+        EachTask([&](std::string_view task, u64 work) {
+            if (task == "battle_shuffle_panel") s.card = true, book = work;
+            else if (task == "fcl_cmbroot") s.open = true;
+            else if (task == "fcl_combine") fuse = work;
+            else if (task == "fcl_elv_girl") book = work;
+            return true;
+        });
+        if (s.card) {
+            const u64 deck = Get<u64>(book);
+            const u32 at = Get<u32>(book + 0xB0);
+            s.card = Get<u32>(book + 0x17C) & 0x1000 && at < 32 && deck && !Get<u32>(deck + u64(at) * 0x370 + 4); // its text is up, and the card is of the Persona kind
+            if (s.card) s.who = Newborn(int(Get<u32>(deck + u64(at) * 0x370 + 0xB4)));
+            s.card = s.known = s.who.id > 0;
+            return s;
+        }
+        if (!s.open) return s;
+        const auto take = [&](u64 at) { s.who = ParsePersona(Memory(at, 0x30), 0); s.known = true; };
+        if (fuse) {
+            const u32 up = Get<u32>(fuse + 0xE8); // the parts on screen: bits 5 and 6 the full sheet, 13 the search, 1 the choice of ingredients
+            if (up & 0x60) return s;
+            // The row on screen, and how far the list is scrolled.
+            if (up & 0x2000) { if (const int at = Get<u16>(fuse + 0x33AAE) + Get<u16>(fuse + 0x33AB0); at < Get<u16>(fuse + 0x33AAC)) take(fuse + 0x245C + u64(at) * 0x278); }
+            else if (const int at = Get<u16>(fuse + 0x744); up & 2 && at < 12) {
+                take(fuse + 0x354 + u64(at) * 0x50); // with the last ingredient the outcome, before that nothing
+                if (!s.who.id) take(Main(Stock) + 4 + u64(at) * 0x30);
+            }
+        } else if (book) {
+            const u32 up = Get<u32>(book + 0xF0);
+            if (const int at = Get<u16>(book + 0x3ADC) + Get<u16>(book + 0x3ADE); up & 2 && !(up & 0x18) && at < 256) { const u64 row = book + 0x2D8 + u64(at) * 0x38; take(row); s.known = !Get<u16>(row + 0x34); }
+        }
+        if (s.who.id < 1 || s.who.id > 255) s.who = {};
+        return s;
+    }
     /// The shop that is open, and in `menu` what it waits for; kind -1 if there is none.
     Shop ReadShop(Menu& menu) const {
         u64 at = 0;
         Shop s;
         EachTask([&](std::string_view task, u64 work) {
             if (task == "fcl_shop_base") at = work;
-            else for (const auto& [name, kind] : {std::pair{"fcl_shop_weapon", Shop::Armory}, {"fcl_shop_item", Shop::Pharmacy}, {"fcl_book_store", Shop::Books}}) if (task == name) s.kind = kind;
+            else for (const auto& [name, kind] : {std::pair{"fcl_shop_weapon", Shop::Armory}, {"fcl_shop_item", Shop::Pharmacy}, {"fcl_book_store", Shop::Books}, {"fcl_market", Shop::Market}, {"fcl_trade", Shop::Trader}, {"fcl_costume", Shop::Tailor}}) if (task == name) s.kind = kind;
             return !at || s.kind < 0;
         });
         if (!at || s.kind < 0) return {};
@@ -622,7 +733,10 @@ public:
         if (count > 256) throw std::runtime_error("invalid shop list");
         if (count) {
             const auto rows = Memory(At<u64>(b, 0x60), count * 0x14);
-            for (size_t i = 0; i < rows.size(); i += 0x14) s.wares.push_back({At<u16>(rows, i + 4), At<u32>(rows, i), At<u16>(rows, i + 4) == AllMaterials ? 1 : At<u16>(rows, i + 6), (At<u16>(rows, i + 8) & 1) != 0});
+            for (size_t i = 0; i < rows.size(); i += 0x14) {
+                s.wares.push_back({At<u16>(rows, i + 4), At<u32>(rows, i), At<u16>(rows, i + 4) == AllMaterials ? 1 : At<u16>(rows, i + 6), (At<u16>(rows, i + 8) & 1) != 0, {}});
+                for (size_t k = 0; s.kind == Shop::Trader && k < 2; ++k) s.wares.back().needs[k] = {At<u16>(rows, i + 12 + k * 4), At<u16>(rows, i + 14 + k * 4)};
+            }
         }
         if (step == Shop::List) menu = {Mode::ShopList, s.cursor, int(count), at + 0x9E, at + 0x34, std::max<int>(1, At<u16>(b, 0x9A))};
         else if (step == Shop::Count) menu = {Mode::ShopCount, s.amount, 1000, at + (s.selling ? 0x664 : 0x4E2)};
@@ -645,15 +759,16 @@ public:
         for (size_t k = 0; k < 5; ++k) out[k] = std::clamp(out[k] + At<u16>(accessory, field[k]) + StatEffect(weapon, k) + StatEffect(armour, k), 0, 99);
         return out;
     }
-    Gear ReadGear(int id) const {
+    Gear ReadGear(int id) const { // 9: the weapons this version of the game added
         const auto r = GearRecord(id);
-        return {At<u32>(r, 0), {At<u16>(r, 8), At<u16>(r, 0xA), At<u16>(r, 0x10), At<u16>(r, 0x12)}, At<u16>(r, 0x28), At<u16>(r, 0x30)};
+        const u32 kind = At<u32>(r, 0);
+        return {kind == 9 ? 0 : kind, {At<u16>(r, 8), At<u16>(r, 0xA), At<u16>(r, 0x10), At<u16>(r, 0x12)}, At<u16>(r, 0x28), At<u16>(r, 0x30)};
     }
     /// What a member wears: 0 weapon, 1 armour, 2 accessory.
     int Worn(int member, int category) const { return member < 1 || member > 8 || category < 0 || category > 2 ? 0 : Get<u16>(Main(Members) + u64(member - 1) * 0x84 + 0x4C + u64(category) * 2); }
     /// The game's own lines about anything that can be bought or sold; what equipment adds comes first.
     std::string About(int id) const {
-        static constexpr const char* files[]{"weapon_000", "armor_100", "accessory_200", "item_300", "eventitem_400", "material_500", "skill_card_000", "item2__000", "weapon2_000", "dress_000"};
+        static constexpr const char* files[]{"weapon_000", "armor_100", "accessory_200", "item_300", "eventitem_400", "material_500", "skill_card_000", "dress_000", "item2__000", "weapon2_000"};
         const size_t kind = size_t(id) >> 8;
         std::string text = kind < std::size(files) ? Help(files[kind], id & 0xFF) : "";
         if (const Gear gear = ReadGear(id); gear.kind < 3 && gear.effect)
@@ -690,7 +805,7 @@ public:
             if (index < 0 || u32(index) >= Get<u32>(text + 0x18)) return {};
             const u64 message = Get<u64>(text + 0x38 + u64(index) * 16);
             std::string out;
-            if (!p3p_talk::Decode(Memory(Get<u64>(message + 0x20), 128), names, out)) return {};
+            if (!p3p_talk::Decode(Fill(Memory(Get<u64>(message + 0x20), 128)), names, out)) return {};
             std::replace(out.begin(), out.end(), '\n', ' ');
             return out;
         }
@@ -736,7 +851,7 @@ public:
                 if (hidden >> k & 1) continue;
                 const auto raw = Memory(At<u64>(list, 0x20 + size_t(k) * 8), 128);
                 std::string text;
-                if (!p3p_talk::Decode(raw, names, text) || text.empty()) text = "Choice " + std::to_string(c.options.size() + 1);
+                if (!p3p_talk::Decode(Fill(raw), names, text) || text.empty()) text = "Choice " + std::to_string(c.options.size() + 1);
                 std::replace(text.begin(), text.end(), '\n', ' ');
                 c.options.push_back(std::move(text));
             }
@@ -848,12 +963,12 @@ public:
             const u64 next = page + 1 < pages ? Get<u64>(message + 0x28 + u64(page) * 8) : 0;
             const size_t most = next > text && next - text < 1024 ? size_t(next - text) : 1024;
             for (size_t n = most; raw.empty() && n >= (next ? most : 64); n /= 2) try { raw = Memory(text, n); } catch (const std::exception&) {}
-            if (raw.empty() || !p3p_talk::Decode(raw, names, t.text, &t.speaker)) t.text.clear();
+            if (raw.empty() || !p3p_talk::Decode(Fill(raw), names, t.text, &t.speaker)) t.text.clear();
             if (t.speaker.empty() && speaker != 0xFFFF) {
                 const u64 table_at = script + 0x30 + u64(Get<u32>(script + 0x18)) * 16;
                 if (u32(speaker) < Get<u32>(table_at + 8)) {
                     const auto name = Memory(Get<u64>(Get<u64>(table_at) + u64(speaker) * 8), 48);
-                    if (!p3p_talk::Decode(name, names, t.speaker)) t.speaker.clear();
+                    if (!p3p_talk::Decode(Fill(name), names, t.speaker)) t.speaker.clear();
                 }
             }
             t.at = at; t.open = (Get<u32>(at) & 7) >= 3; t.done = At<u16>(w, 0x48) >= pages;
@@ -909,6 +1024,14 @@ private:
             return s;
         };
         names.surname = word(0x9B8A38); names.first = word(0x9B8A4A); names.full = names.surname + " " + names.first; // this game numbers the two the other way round: 0x81 is the given name
+    }
+    Bytes Fill(const Bytes& raw) const {
+        const auto slot = [&](u32 n) { return n < 256 ? Get<u64>(Main(0x4A828A0) + u64(n) * 8) : 0; };
+        return Filled(raw, [&](u32 n) {
+            std::string s;
+            for (const u64 at = slot(n); at && s.size() < 64;) { const u8 c = Get<u8>(at + s.size()); if (!c) break; s += char(c); }
+            return s;
+        }, [&](u32 n, bool meant) { const u64 at = meant ? slot(n) : 0; return meant && !at ? std::string{} : ItemName(int(meant ? Get<u32>(at) : n) & 0xFFFF); });
     }
     p3p_talk::Names names;
     /// Work pointer of the first running task with this name, 0 if there is none.
