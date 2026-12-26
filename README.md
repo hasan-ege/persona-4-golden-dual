@@ -46,14 +46,14 @@ on top as usual.
 Taken on PC with 0.11.1; the conversation is from 0.7.2, the All-Out Attack from 0.8.0. In battle only the bottom screen is shown, to avoid spoilers.
 
 <p align="center">
-  <img src="docs/screenshots/stacked-today.webp" width="49%" alt="Date, weather, level, HP, SP, money and place">
-  <img src="docs/screenshots/stacked-weather.webp" width="49%" alt="Weather forecast">
-  <img src="docs/screenshots/stacked-shop.webp" width="49%" alt="The medicine shop above, its goods and prices below">
-  <img src="docs/screenshots/stacked-velvet-room.webp" width="49%" alt="The compendium above, the chosen Persona's picture, stats, affinities and skills below">
-  <img src="docs/screenshots/stacked-conversation.webp" width="49%" alt="The scene on the top screen; the speaker, the question and its answers on the bottom one">
-  <img src="docs/screenshots/stacked-pause-menu.webp" width="49%" alt="The pause menu's entries on the bottom screen, its stripes on both">
-  <img src="docs/screenshots/stacked-battle.webp" width="49%" alt="Turn order, enemy affinities and the command buttons">
-  <img src="docs/screenshots/stacked-all-out.webp" width="49%" alt="Everyone who takes part in the All-Out Attack">
+  <img src="docs/screenshots/screens-today.webp" width="49%" alt="Date, weather, level, HP, SP, money and place">
+  <img src="docs/screenshots/screens-weather.webp" width="49%" alt="Weather forecast">
+  <img src="docs/screenshots/screens-shop.webp" width="49%" alt="The medicine shop above, its goods and prices below">
+  <img src="docs/screenshots/screens-velvet-room.webp" width="49%" alt="The compendium above, the chosen Persona's picture, stats, affinities and skills below">
+  <img src="docs/screenshots/screens-conversation.webp" width="49%" alt="The scene on the top screen; the speaker, the question and its answers on the bottom one">
+  <img src="docs/screenshots/screens-pause-menu.webp" width="49%" alt="The pause menu's entries on the bottom screen, its stripes on both">
+  <img src="docs/screenshots/screens-battle.webp" width="49%" alt="Turn order, enemy affinities and the command buttons">
+  <img src="docs/screenshots/screens-all-out.webp" width="49%" alt="Everyone who takes part in the All-Out Attack">
 </p>
 
 ## Install
