@@ -43,15 +43,18 @@ on top as usual.
 
 ## Screenshots
 
-Both screens one above the other, in the sizes they have on the AYN Thor. Taken on PC with 0.11.1; the conversation is from 0.7.2 and the All-Out Attack from 0.8.0.
+As on the AYN Thor, both screens one above the other. The device is a drawing; the pictures were taken on PC with 0.11.1, except the conversation (0.7.2) and
+the All-Out Attack (0.8.0). In battle the top screen is left out and the enemies' names are blurred, to avoid spoilers.
 
-| Title menu | Pause menu | Today |
-|---|---|---|
-| ![Title menu on the bottom screen](docs/screenshots/thor-title.jpg) | ![The pause menu's entries on the bottom screen, its stripes on both](docs/screenshots/thor-pause-menu.jpg) | ![Date, weather, level, HP, SP, money and place](docs/screenshots/thor-today.jpg) |
-| **Weather** | **Shop** | **Velvet Room** |
-| ![Weather forecast](docs/screenshots/thor-weather.jpg) | ![The medicine shop above, its goods and prices below](docs/screenshots/thor-shop.jpg) | ![The compendium above, the chosen Persona's picture, stats, affinities and skills below](docs/screenshots/thor-velvet-room.jpg) |
-| **Conversation** | **All-Out Attack** (bottom screen) | **Battle commands** (bottom screen) |
-| ![The scene on the top screen; the speaker, the question and its answers on the bottom one](docs/screenshots/thor-choices.jpg) | ![Everyone who takes part in the All-Out Attack](docs/screenshots/all-out.jpg) | ![Battle command buttons](docs/screenshots/battle.jpg) |
+| Today | Weather |
+|:-:|:-:|
+| ![Date, weather, level, HP, SP, money and place](docs/screenshots/ayn-today.webp) | ![Weather forecast](docs/screenshots/ayn-weather.webp) |
+| **Shop** | **Velvet Room** |
+| ![The medicine shop above, its goods and prices below](docs/screenshots/ayn-shop.webp) | ![The compendium above, the chosen Persona's picture, stats, affinities and skills below](docs/screenshots/ayn-velvet-room.webp) |
+| **Conversation** | **Pause menu** |
+| ![The scene on the top screen; the speaker, the question and its answers on the bottom one](docs/screenshots/ayn-conversation.webp) | ![The pause menu's entries on the bottom screen, its stripes on both](docs/screenshots/ayn-pause-menu.webp) |
+| **Battle** | **All-Out Attack** |
+| ![Turn order, enemy affinities and the command buttons on the bottom screen](docs/screenshots/ayn-battle.webp) | ![Everyone who takes part in the All-Out Attack on the bottom screen](docs/screenshots/ayn-all-out.webp) |
 
 ## Install
 
