@@ -7,7 +7,7 @@ On dual-screen handhelds such as the AYN Thor it makes the game play like a DS g
 |---|---|
 | Title ID | `010062B01525C000` |
 | Game version | update v0.2.0, build `66B2B6D53549A636` (the only build it accepts) |
-| Companion | 0.8.0, `min_runtime` 22, native module (`android-arm64-v8a`, `linux-x86_64`) |
+| Companion | 0.9.0, `min_runtime` 22, native module (`android-arm64-v8a`, `linux-x86_64`) |
 | Status | early; see [Testing](#testing) |
 
 ## What the bottom screen shows
@@ -21,6 +21,9 @@ On dual-screen handhelds such as the AYN Thor it makes the game play like a DS g
   shields, charges); the Persona you are about to change to; tap to pick commands, skills, items, Personas and targets
 - **All-Out Attack:** a page of its own, with everyone who takes part, while it runs
 - **Conversations:** who speaks, the words and the answers to choose from; tap to go on or to answer
+- **Shops:** the weapon shop, the medicine shop and the bookstore each have a page in the look of their own screen: goods, prices,
+  how many you own, the game's line about the item, and for equipment who can wear it and what changes. Tap a row to see
+  it, tap it again to take it; the game still asks before it buys or sells
 - **Quick travel:** its places, by touch
 - **Pause menu:** its entries, by touch; the pages behind them are on the top screen
 - **Between scenes:** title menu, loading and calendar pages; the bottom screen fades with the top one, and the tunnel into
@@ -64,26 +67,28 @@ You need your own copy of the game with the v0.2.0 update.
 
 **This companion changes your game.** When the game loads it patches the game's code in memory, so that the top screen
 stops drawing what the bottom screen shows. When you tap, it moves the game's menu cursor and presses the game's buttons
-for you, in battles, conversations, the pause menu and quick travel. It does not edit your save, but what you do by touch counts like
+for you, in battles, conversations, shops, the pause menu and quick travel. It does not edit your save, but what you do by touch counts like
 any other play and is saved the next time you save. Keep a backup of your save.
 
 ## How it works
 
-- A native module reads the game's memory. It writes to its own mailbox and to the game's menu cursors.
+- A native module reads the game's memory. It writes to its own mailbox and to the game's menu cursors
+  (in a shop also how many you want).
 - A tap puts the game's own cursor on the entry and presses A for you, so the game does the rest itself.
-- A load plan (38 hooks) stops the top screen from drawing what the bottom screen shows. If the module stops, a
+- A load plan (43 hooks) stops the top screen from drawing what the bottom screen shows. If the module stops, a
   countdown runs out and the game draws everything again.
 
 ## Testing
 
-- **PC (Eden Duo, Linux):** 0.8.0 on the way into a dungeon and in battles with two party members, including the
-  All-Out Attack and changing Persona. Conversations, choices and the pause menu were gone through in 0.7. A boss
-  conversation has not been seen with 0.8.0.
-- **AYN Thor:** up to 0.7.2, in conversations and in battles with a party, a boss among them. 0.8.0 has not been run
-  there yet, and its frame rate there has not been measured.
+- **PC (Eden Duo, Linux):** 0.9.0 in the three shops. 0.8.0 on the way into a dungeon and in battles with two party
+  members, including the All-Out Attack and changing Persona. Conversations, choices and the pause menu were gone through
+  in 0.7. A boss conversation has not been seen since 0.8.0 put it on the bottom screen.
+- **AYN Thor:** up to 0.7.2, in conversations and in battles with a party, a boss among them. 0.8.0 and 0.9.0 have not been
+  run there yet, and their frame rate there has not been measured.
 
 ## Known limits
 
+- The other shops (groceries, trades, clothes) have no page yet and stay on the top screen.
 - Of the commands you cannot use right now only Tactics is greyed out.
 - The navigator's comments, 1 MORE and help boxes are on the top screen only.
 - On story days the weather may differ from the forecast.

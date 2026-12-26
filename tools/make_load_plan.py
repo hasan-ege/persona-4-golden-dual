@@ -20,7 +20,8 @@ GIZLE=[(0xd3070,0,None),(0xd3570,0,None),(0xd3760,0,None),(0x1e7484,1,0x1e7714),
  *((a,7,'sus') for a in (0x207ac0,0x207c50,0x20cba0,0x2dc9b0)), # message window: two frames, opening pieces, text; the portrait
  (0x2c43bc,7,0x2c46f8), # the blink timer keeps running
  *((a,7,a+4) for a in (0x205ca4,0x205cd4,0x206e90,0x206ec0,0x207104,0x207134)), # the ring that waits for a press: closing, waiting, pressed
- (0x26ef10,5,None),(0x104bcc,6,0x104cd8)] # title menu entries (logo and stars stay), pause menu entries
+ (0x26ef10,5,None),(0x104bcc,6,0x104cd8), # title menu entries (logo and stars stay), pause menu entries
+ *((a,8,'sus') for a in (0x18beb0,0x1b2900,0x14df40,0x17c540,0x17cc50))] # shops: medicine, weapons, books; the money panel
 KARE=0x2ddec0; CIZ=(0x527ea4,0x527ef4) # nvn DrawArrays / DrawElementsBaseVertex wrappers
 w=lambda a: struct.unpack_from('<I',IMG,a)[0]
 def ilk(a,geri):

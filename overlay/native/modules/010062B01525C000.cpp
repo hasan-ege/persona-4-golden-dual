@@ -10,9 +10,9 @@ namespace {
 using namespace p4g;
 constexpr char Build[] = "66B2B6D53549A6364A43F69E282E3882F4D7028E000000000000000000000000";
 constexpr u64 Title = UINT64_C(0x010062B01525C000);
-enum Page { Wait, Home, Forecast, Personas, Fight, Choose, Map, Title_, Start, Film, Loading, Camp, Talking, Idle, Calendar, AllOut, Falling }; // the manifest's page order
+enum Page { Wait, Home, Forecast, Personas, Fight, Choose, Map, Title_, Start, Film, Loading, Camp, Talking, Idle, Calendar, AllOut, Falling, Trading }; // the manifest's page order, Trading and on: the shops by kind
 constexpr int ForecastDays = 14;
-enum Hidden : u32 { HideDate = 1, HidePlace = 2, HideMap = 4, HideCommands = 8, HideChoice = 16, HideTitle = 32, HideCamp = 64, HideTalk = 128 }; // bits tested by the load plan's hooks
+enum Hidden : u32 { HideDate = 1, HidePlace = 2, HideMap = 4, HideCommands = 8, HideChoice = 16, HideTitle = 32, HideCamp = 64, HideTalk = 128, HideShop = 256 }; // bits tested by the load plan's hooks
 
 // Sprites of the game's menu sheet (c_main01x2.spr).
 int WeatherIcon(int w) { static constexpr int icon[8]{260, 262, 261, 264, 261, 263, 263, 258}; return icon[w]; }
@@ -51,10 +51,14 @@ struct Module {
     std::vector<Ally> friends;
     std::vector<Enemy> foes;    // battle rows as last built: a tap means the row the player saw
     int usable{}, stock{}, at{-1};
+    uint32_t purse{};          // the money, as last read
     Menu menu;
     bool unread{}; // a choice is open that could not be read: the top screen must show it
     Choice choice;
     Drive drive;
+    Shop shop;                 // the one being visited
+    int reach{-1}, amount{-1}, tab{-1}; // a tap in it: the row to put the cursor on, the number to buy, the kind of goods to turn to
+    unsigned turned_to{};      // when L or R was last pressed for that
     Button once{Button::None}; // a button drawn here: Back, Rush, go on, Skip
     int scene{-1};             // the page for what goes on outside of play, -1 = none
     int waited{};              // samples of loading or black so far
@@ -89,6 +93,14 @@ struct Module {
     std::map<u64, float> places; // where the enemies stand, by unit: they run about while they attack
     explicit Module(const EdenDsmodHostApi& h) : host(h), font_host(h), reader(h) {}
 
+    /// Whether a shop's own page is up.
+    bool Counter() const { return shown >= Trading; }
+    /// How many of the ware at the cursor can be bought or sold at once.
+    int Most() const {
+        if (size_t(shop.cursor) >= shop.wares.size()) return 1;
+        const Ware& w = shop.wares[size_t(shop.cursor)];
+        return std::max(1, shop.selling || !w.price ? w.left : std::min(w.left, int(purse / w.price)));
+    }
     static bool Rows(Mode m) { return m == Mode::Items || m == Mode::Tactics || m == Mode::Orders; } // shown as one long list
     bool Action(std::string_view action, int64_t arg) {
         ticks = 0;
@@ -105,6 +117,18 @@ struct Module {
         if (action == "target") return walk(Mode::Target, menu.count);
         if (action == "ally") return walk(Mode::Ally, menu.count);
         if (action == "row" && Rows(menu.mode)) return walk(menu.mode, menu.count);
+        if (action == "shop") return walk(Mode::ShopMenu, menu.count);
+        if (action == "member") return walk(Mode::ShopWho, menu.count);
+        if (action == "ware" && menu.mode == Mode::ShopList && arg >= 0 && arg < menu.count) { // the first tap shows it, the second takes it
+            if (arg != menu.cursor) reach = int(arg);
+            else if (shop.wares[size_t(arg)].left) once = Button::A;
+            return true;
+        }
+        if (action == "amount" && menu.mode == Mode::ShopCount) { amount = std::clamp(shop.amount + int(arg), 1, Most()); return true; }
+        if (action == "tab" && menu.mode == Mode::ShopList && shop.selling && arg >= 0 && arg < 5) { tab = int(arg); return true; }
+        if (action == "turn" && menu.mode == Mode::ShopList && !shop.selling && shop.kind == Shop::Armory) { once = arg < 0 ? Button::L : Button::R; return true; }
+        if (action == "fine" && Counter() && (menu.mode == Mode::ShopCount || shop.step == Shop::Confirm || shop.News())) { once = Button::A; return true; }
+        if (action == "back" && Counter() && menu.mode != Mode::None && menu.mode != Mode::Choice) { drive = {}; once = Button::B; return true; }
         if (action == "back" && view == Fight && menu.mode != Mode::None) {
             drive = {};
             once = Button::B;
@@ -365,6 +389,7 @@ struct Module {
         if (menu.mode != before) ticks = 0;
         const Button press = once != Button::None ? once : drive.Step(menu.mode, menu.cursor, [&](int goal) { return reader.Move(menu, goal); });
         once = Button::None;
+        try { Serve(); } catch (const std::exception&) {}
         if (menu.mode == before && menu.cursor != at) ticks = 0; // the line about the entry follows at once
         at = menu.cursor;
         if (ticks++ % (view == Map ? 3 : 6) == 0) {
@@ -377,13 +402,15 @@ struct Module {
         // Only what this screen shows right now is taken off the top one.
         const bool mirrored = menu.mode == Mode::Ring || menu.mode == Mode::Skills || menu.mode == Mode::Personas || Rows(menu.mode) || menu.mode == Mode::Target || menu.mode == Mode::Ally;
         Hide((view == Home ? HideDate | HidePlace : view == Map ? HideDate | HidePlace | HideMap : view == Fight && mirrored ? HideCommands : 0) |
-             (stage.title >= 24 ? HideTitle : 0) | // 24 to 27: the licences, over the menu
+             (shop.kind >= 0 ? HideShop : 0) | (stage.title >= 24 ? HideTitle : 0) | // 24 to 27: the licences, over the menu
              (Told() ? HideTalk : 0) | (!unread ? HideChoice : 0) | HideCamp); // the last two armed beforehand, or they would flash while they open
         const auto live = [&](const std::string& key, int64_t v) { host.publish_i64(host.userdata, key.c_str(), v); };
         // From the cut-in until the blow lands and nobody is down any more.
         try { if (const int n = view == Fight ? reader.Rush() : 0) { rush = std::max(rush, n); charged = clock; } } catch (const std::exception&) {}
         if (view != Fight || menu.mode != Mode::None || clock - charged > 900 || std::ranges::none_of(foes, [](const Enemy& e) { return e.state.down; })) rush = 0;
-        const int now = !asked.options.empty() ? int(Choose) : scene >= 0 ? scene : menu.mode == Mode::Camp ? int(Camp) : rush > 1 && rush <= int(fighters.size()) ? int(AllOut) : view;
+        // The owner's words come first; the shop's own question about a purchase stays on the top screen, its answers belong to the goods.
+        const bool trading = shop.kind >= 0 && !Said() && !(scene == Talking && quiet < 10) && scene != Loading && scene != Falling && (asked.options.empty() || shop.step == Shop::Confirm);
+        const int now = trading ? int(Trading) + shop.kind : !asked.options.empty() ? int(Choose) : scene >= 0 ? scene : menu.mode == Mode::Camp ? int(Camp) : rush > 1 && rush <= int(fighters.size()) ? int(AllOut) : view;
         if (now != shown) plain = shown == Falling || (fade.white && cover > 0); // a page fades in from black: not under a white screen
         live("ui.page", now + (plain ? 32 : 0));
         Animate(now);
@@ -419,7 +446,7 @@ struct Module {
         }
         for (const auto& [name, is] : {std::pair{"ring", menu.mode == Mode::Ring}, {"skills", menu.mode == Mode::Skills}, {"stock", menu.mode == Mode::Personas}, {"rows", Rows(menu.mode)}, {"party", menu.mode == Mode::Ally}})
             live(std::string("list.") + name, is);
-        for (const auto& [key, button] : {std::pair{"drv.a", Button::A}, {"drv.b", Button::B}, {"drv.x", Button::X}, {"drv.y", Button::Y}}) live(key, press == button);
+        for (const auto& [key, button] : {std::pair{"drv.a", Button::A}, {"drv.b", Button::B}, {"drv.x", Button::X}, {"drv.y", Button::Y}, {"drv.l", Button::L}, {"drv.r", Button::R}}) live(key, press == button);
         live("drv.pending", press != Button::None);
         for (const auto& [name, mode] : {std::pair{"cmd", Mode::Ring}, {"atk", Mode::Skills}, {"sw", Mode::Personas}, {"en", Mode::Target}, {"ally", Mode::Ally},  {"ttl", Mode::Title}})
             if (menu.mode == mode && menu.cursor >= 0)
@@ -438,8 +465,12 @@ struct Module {
         try {
             choice = reader.ReadChoice();
             unread = false;
+            Menu counter;
+            if (view == Fight) shop = {};
+            else if (Shop s = reader.ReadShop(counter); s.step || s.kind != shop.kind) shop = std::move(s); // in between, the last step stays
             if (!choice.options.empty()) menu = {Mode::Choice, choice.cursor, int(choice.options.size()), choice.at};
             else if (view == Fight) menu = reader.ReadMenu(foes, friends);
+            else if (shop.kind >= 0) menu = counter;
             else menu = reader.ReadCamp();
             // A list that is not the one shown here stays the game's own.
             if ((menu.mode == Mode::Skills && menu.count != usable) || (menu.mode == Mode::Personas && menu.count != stock) ||
@@ -447,6 +478,87 @@ struct Module {
         } catch (const std::exception&) {}
         if (!choice.options.empty()) { asked = choice; answered = 0; }
         else if (!asked.options.empty() && ++answered > 8) asked = {};
+    }
+    /// Carries out a tap in a shop.
+    void Serve() {
+        const auto put = [&](u64 to, u16 v) { host.write_memory(host.userdata, to, &v, sizeof(v)); };
+        if (menu.mode == Mode::ShopList && reach >= 0 && host.write_memory && reader.Move(menu, reach)) { menu.cursor = shop.cursor = reach; }
+        if (menu.mode == Mode::ShopCount && amount > 0 && host.write_memory) { put(menu.at, u16(amount)); shop.amount = amount; ticks = 0; }
+        reach = amount = -1;
+        if (menu.mode != Mode::ShopList || !shop.selling || tab == shop.tab) tab = -1;
+        else if (tab >= 0 && clock - turned_to > 20) { once = tab > shop.tab ? Button::R : Button::L; turned_to = clock; }
+    }
+    /// The page of the shop that is open.
+    template <class I, class T, class N> void ShowShop(I&& on, T&& text, N&& number) {
+        const Shop& s = shop;
+        const auto tint = [](const char* rgb, const std::string& t) { return "{c:#FF" + std::string(rgb) + "}" + t + "{/c}"; };
+        static constexpr const char* entry[]{"Buy Weapon", "Buy Armor", "Buy Accessory", "Buy items", "Buy", "Trade", "Buy books", "Buy", "Sell", "Talk", "Leave"};
+        static constexpr const char* people[]{"", "You", "Yosuke", "Chie", "Yukiko", "Rise", "Kanji", "Naoto", "Teddie"};
+        const auto who = [&](int id) { return id > 0 && id < int(std::size(people)) ? people[id] : ""; };
+        const bool rows = s.step == Shop::List, chosen = s.step >= Shop::List && size_t(s.cursor) < s.wares.size();
+        const bool news = s.News();
+        text("sh.title", news ? "New books" : s.step == Shop::Menu ? "What will you do?" : s.step == Shop::Who ? "Whose equipment?" : s.step == Shop::Count ? "How many?" : s.step == Shop::Nothing ? "" : s.selling ? "What will you sell?" : "What will you buy?");
+        on("sh.front", s.step <= Shop::Menu); on("sh.whole", s.step < Shop::List); on("sh.split", s.step >= Shop::List);
+        on("sh.back", s.step && s.step != Shop::Confirm && !news); on("sh.fine", news || s.step == Shop::Count || (s.step == Shop::Confirm && asked.options.empty()));
+        for (size_t i = 0; s.step == Shop::Confirm && i < asked.options.size(); ++i) { on("sh.ask." + std::to_string(i), 1); on("sh.pick." + std::to_string(i), int(i) == asked.cursor); }
+        for (size_t i = 0; s.step == Shop::Menu && i < std::min<size_t>(s.entries.size(), 6); ++i) {
+            const auto p = "sh.m." + std::to_string(i); const bool sel = int(i) == menu.cursor;
+            on(p + ".on", 1); on(p + ".sel", sel);
+            const std::string name = size_t(s.entries[i]) < std::size(entry) ? entry[s.entries[i]] : "?";
+            text(p + ".name", sel ? tint("141414", name) : name);
+        }
+        const auto stat = [&](const Gear& g, int k) { return g.values[size_t(k + (s.category == 1 ? 2 : 0))]; };
+        const bool fight = s.category < 2; // accessories have no values of their own
+        static constexpr const char* stats[]{"At", "Hit", "Df", "Ev"};
+        const auto label = [&](int k) { return std::string(stats[k + (s.category == 1 ? 2 : 0)]); };
+        for (size_t i = 0; s.step == Shop::Who && i < std::min<size_t>(s.members.size(), 8); ++i) {
+            const auto p = "sh.w." + std::to_string(i); const bool sel = int(i) == menu.cursor;
+            const int worn = reader.Worn(s.members[i], s.category); const Gear g = reader.ReadGear(worn);
+            const auto ink = [&](const std::string& t) { return sel ? tint("141414", t) : t; };
+            on(p + ".on", 1); on(p + ".sel", sel); text(p + ".name", ink(who(s.members[i]))); text(p + ".gear", ink(reader.ItemName(worn)));
+            text(p + ".values", ink(fight ? label(0) + " " + std::to_string(stat(g, 0)) + "   " + label(1) + " " + std::to_string(stat(g, 1)) : ""));
+        }
+        on("sh.count", rows ? int64_t(s.wares.size()) : 0); on("sh.at", s.cursor);
+        for (size_t i = 0; rows && i < std::min<size_t>(s.wares.size(), 100); ++i) {
+            const auto p = "sh." + std::to_string(i); const Ware& w = s.wares[i]; const bool sel = int(i) == s.cursor;
+            const auto ink = [&](const std::string& t) { return !w.left ? tint("82786E", t) : sel ? tint("141414", t) : w.fresh ? tint("FFF03C", t) : t; };
+            on(p + ".on", 1); on(p + ".sel", sel);
+            text(p + ".name", ink(w.id == AllMaterials ? "Sell all materials" : reader.ItemName(w.id))); text(p + ".price", ink(number(w.price)));
+            text(p + ".own", ink(w.id == AllMaterials ? "" : "x" + std::to_string(s.selling ? w.left : reader.Owned(w.id))));
+        }
+        on("sh.tabs", s.selling && s.step >= Shop::List);
+        if (s.selling) on("sh.tab." + std::to_string(s.tab), 1);
+        const bool armed = !s.selling && s.kind == Shop::Armory && chosen && size_t(s.who) < s.members.size();
+        on("sh.turn", armed && rows);
+        if (armed) text("sh.who", who(s.members[size_t(s.who)]));
+        if (!chosen) return;
+        const Ware& w = s.wares[size_t(s.cursor)];
+        on("sh.info", 1);
+        text("sh.name", w.id == AllMaterials ? "Sell all materials" : reader.ItemName(w.id));
+        text("sh.about", w.id == AllMaterials ? "" : reader.About(w.id));
+        text("sh.owned", w.id == AllMaterials ? "" : "Own " + std::to_string(reader.Owned(w.id)));
+        on("sh.number", s.step >= Shop::Count); on("sh.adjust", s.step == Shop::Count);
+        if (s.step >= Shop::Count) {
+            text("sh.n", std::to_string(s.amount)); text("sh.sum", number(uint32_t(w.price * u32(s.amount))));
+            text("sh.most", s.step == Shop::Count ? "of " + std::to_string(Most()) : "");
+        }
+        const Gear g = w.id == AllMaterials ? Gear{3} : reader.ReadGear(w.id);
+        if (g.kind > 2) return;
+        const size_t first = g.kind == 1 ? 2 : 0;
+        if (armed) {
+            const int worn = reader.Worn(s.members[size_t(s.who)], int(g.kind)); const Gear now = reader.ReadGear(worn);
+            on("sh.worn.on", 1); text("sh.worn", "Now: " + reader.ItemName(worn));
+            for (size_t k = 0; g.kind < 2 && k < 2; ++k) {
+                on("sh.v.on", 1);
+                text("sh.v." + std::to_string(k), std::string(stats[first + k]) + " " + std::to_string(now.values[first + k]) + " > " + std::to_string(g.values[first + k]) + "  " + Change(now.values[first + k], g.values[first + k]));
+            }
+        } else if (g.kind < 2) {
+            on("sh.v.on", 1);
+            for (size_t k = 0; k < 2; ++k) text("sh.v." + std::to_string(k), std::string(stats[first + k]) + " " + std::to_string(g.values[first + k]));
+        }
+        std::string fits; int n = 0;
+        for (const int id : s.members) if (g.wearers >> (id + 4) & 1) { fits += (fits.empty() ? "" : ", ") + std::string(who(id)); ++n; } // only those the game itself lists here
+        if (n) { on("sh.fits.on", 1); text("sh.fits", n == int(s.members.size()) ? "For everyone" : "For " + fits); }
     }
     std::vector<Output> Build() {
         std::vector<Output> out;
@@ -601,6 +713,8 @@ struct Module {
         T("sp", row("280x76/l", Digits(std::to_string(s.sp), 14, 24)));
         T("place", s.place); I("place.on", !s.place.empty());
         T("money", row("500x70/r", Digits(number(s.money), 14, 24)));
+        purse = s.money;
+        if (shop.kind >= 0) ShowShop(I, T, number);
         if (page == Forecast) {
             int n = 0;
             for (; n < ForecastDays && s.day + 1 + n <= 365; ++n) {

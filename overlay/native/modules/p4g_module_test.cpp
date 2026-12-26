@@ -95,6 +95,19 @@ int main() {
     CHECK(blink.shut && blink.lids == 0x2000 && blink.lids_h == 256 && blink.lids_y == 200);
     p4g_art::Image standing{2, 4, std::vector<uint8_t>(2 * 4 * 4)}; standing.rgba[(2 * 2 + 1) * 4 + 3] = 255; // ends in the third row of four
     CHECK(p4g_art::Feet(standing) == 768 && p4g_art::Feet({2, 2, std::vector<uint8_t>(16)}) == 0);
+    // A shop's steps by the state it counts, and what a change of equipment reads like.
+    CHECK(ShopStep(7) == Shop::Menu && ShopStep(8) == Shop::Who && ShopStep(10) == Shop::List && ShopStep(12) == Shop::Count && ShopStep(13) == Shop::Confirm);
+    CHECK(ShopStep(18) == Shop::List && ShopStep(20) == Shop::Count && ShopStep(21) == Shop::Confirm && ShopStep(22) == Shop::Confirm && ShopStep(0) == -1 && ShopStep(30) == -1);
+    Shop fresh; fresh.step = Shop::Menu; CHECK(fresh.News()); fresh.entries = {6, 10}; CHECK(!fresh.News());
+    CHECK(Change(92, 74) == "{c:#FFFF6E50}-18{/c}" && Change(92, 95) == "{c:#FF5ADC78}+3{/c}" && Change(4, 4) == "{c:#FF8C8C8C}same{/c}");
+    // Its list keeps the row within the window, twice, and what is above the window.
+    ram.assign(0x100, 0); put(0x34, uint32_t(3)); put(0x9E, uint16_t(1));
+    game.write_memory = [](void*, uint64_t at, const void* from, uint64_t n) -> EdenDsmodBool { std::memcpy(&ram[at - Slots], from, n); return 1; };
+    const Reader till(game);
+    const auto word = [&](size_t at) { return At<uint16_t>(ram, at); };
+    const Menu goods{Mode::ShopList, 4, 20, Slots + 0x9E, Slots + 0x34, 6};
+    CHECK(till.Move(goods, 5) && word(0x34) == 3 && word(0x9E) == 2 && word(0x32) == 2);
+    CHECK(till.Move(goods, 12) && word(0x34) == 7 && word(0x9E) == 5 && till.Move(goods, 0) && word(0x34) == 0 && word(0x9E) == 0 && !till.Move(goods, 20));
     // Lettering fades in evenly and ends as the plain text.
     CHECK(FadeIn(0) == 0 && FadeIn(1) == 85 && FadeIn(3) == 255 && FadeIn(30) == 255);
     CHECK(Appearing("a\u00e9b", 127) == "{c:#7FFFFFFF}a\u00e9b{/c}" && Appearing("Yu", 0, "4B2A14") == "{c:#004B2A14}Yu{/c}" && Appearing("Good.", 255) == "Good.");

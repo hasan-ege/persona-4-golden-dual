@@ -5,8 +5,8 @@
 // menu that changed under it, or a cursor the game does not leave there, ends it without a press.
 // A menu that is still opening swallows the press: if nothing came of it, it is given once more.
 namespace p4g {
-enum class Mode { None, Ring, Skills, Personas, Items, Tactics, Orders, Other, Target, Ally, Choice, Title, Camp };
-enum class Button { None, A, B, X, Y };
+enum class Mode { None, Ring, Skills, Personas, Items, Tactics, Orders, Other, Target, Ally, Choice, Title, Camp, ShopMenu, ShopWho, ShopList, ShopCount };
+enum class Button { None, A, B, X, Y, L, R };
 
 class Drive {
 public:

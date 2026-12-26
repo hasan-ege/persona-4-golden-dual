@@ -117,6 +117,38 @@ struct Battle {
 };
 /// What the game is waiting for in battle: the command ring, one of its lists or a target.
 struct Menu { Mode mode{Mode::None}; int cursor{-1}, count{}; uint64_t at{}, top{}; int seen{}; std::vector<int> targets; bool all{}; std::vector<int> entries; bool ready{true}; }; // where the cursor and the first visible row are kept
+/// One line of a shop's list. left: how many can still be bought, or when selling how many there are; 0 is greyed out.
+constexpr int AllMaterials = 0x500; // "Sell all materials", in the place of an item
+struct Ware { int id{}; u32 price{}; int left{}; bool fresh{}; };
+/// What all the game's shops have in common: they run on one task, next to one of their own that draws them.
+struct Shop {
+    enum Kind { Armory, Pharmacy, Books, Known }; // shortcut: the three seen at work; the grocer's, the trader's and the tailor's run on the same task, add them once their lists have been looked at
+    enum Step { Nothing, Menu, Who, List, Count, Confirm };
+    int kind{-1}; Step step{Nothing}; bool selling{};
+    std::vector<int> entries; // of its menu: 0 weapons, 1 armour, 2 accessories, 3 to 7 the wares of the other shops, 8 sell, 9 talk, 10 leave
+    std::vector<int> members; // whom the armory sells to
+    int category{}, who{}, tab{}, amount{}, cursor{};
+    std::vector<Ware> wares;
+    bool News() const { return step == Menu && entries.empty(); } // the bookstore announces its new books before its menu
+};
+/// The step a shop is in, from the state its task counts; -1 for the ones in between.
+inline int ShopStep(int state) {
+    switch (state) {
+    case 6: case 7: return Shop::Menu;
+    case 8: case 9: return Shop::Who;
+    case 10: case 11: case 18: case 19: return Shop::List;
+    case 12: case 20: return Shop::Count;
+    case 13: case 21: case 22: return Shop::Confirm;
+    default: return -1;
+    }
+}
+/// What a piece of equipment does, and who can use it (bit = member + 4).
+struct Gear { u32 kind{}; std::array<int, 4> values{}; int effect{}; u32 wearers{}; }; // At, Hit, Df, Ev
+/// A change with its sign and the colour of its direction, for a label that reads colours.
+inline std::string Change(int from, int to) {
+    if (from == to) return "{c:#FF8C8C8C}same{/c}";
+    return (to > from ? "{c:#FF5ADC78}+" : "{c:#FFFF6E50}") + std::to_string(to - from) + "{/c}";
+}
 struct Choice { std::vector<std::string> options; int cursor{-1}; uint64_t at{}; };
 /// The page of a conversation the game shows now; key 0 = no message window is open.
 struct Talk { u64 key{}; std::string speaker, text; bool window{}; u64 at{}; bool open{}, done{}; }; // window: the usual brown one, not a help box or a film's subtitle; at: that window; open: it is done unfolding and writes; done: past its last page, about to close
@@ -411,12 +443,72 @@ public:
     bool Move(const Menu& m, int goal) const {
         if (!host.write_memory || !m.at || goal < 0 || goal >= m.count) return false;
         const auto put = [&](u64 at, auto v) { return host.write_memory(host.userdata, at, &v, sizeof(v)) != 0; };
+        if (m.mode == Mode::ShopList) { // it keeps the row in the window, twice
+            const int top = int(Get<u32>(m.top)), to = std::clamp(top, std::max(0, goal - m.seen + 1), goal);
+            return put(m.top, u32(to)) && put(m.at, u16(goal - to)) && put(m.at - 0x6C, u16(goal - to));
+        }
         if (!m.targets.empty()) return m.targets[size_t(goal)] >= 0 && put(m.at, u16(m.targets[size_t(goal)]));
         if (m.top && m.seen > 0) {
             const int top = Get<u16>(m.top), to = std::clamp(top, std::max(0, goal - m.seen + 1), goal);
             if (to != top && !put(m.top, u16(to))) return false;
         }
         return put(m.at, u16(goal));
+    }
+    /// The shop that is open, and in `menu` what it waits for; kind -1 if there is none.
+    Shop ReadShop(Menu& menu) const {
+        u64 at = 0;
+        Shop s;
+        EachTask([&](std::string_view task, u64 work) {
+            if (task == "fcl_shop_base") at = work;
+            else for (const auto& [name, kind] : {std::pair{"fcl_shop_weapon", Shop::Armory}, {"fcl_shop_item", Shop::Pharmacy}, {"fcl_book_store", Shop::Books}}) if (task == name) s.kind = kind;
+            return !at || s.kind < 0;
+        });
+        if (!at || s.kind < 0) return {};
+        const auto b = Memory(at, 0x670);
+        const int state = At<u16>(b, 4), step = ShopStep(state);
+        if (step < 0) return s;
+        s.step = Shop::Step(step);
+        s.selling = state >= 18;
+        const auto ids = [&](size_t record, int count) { std::vector<int> v; for (size_t i = 0; i < size_t(std::min(count, 10)); ++i) v.push_back(At<u16>(b, record + i * 2)); return v; };
+        s.entries = ids(0x340, At<u16>(b, 0x35A));
+        s.members = ids(0x4C8, At<u16>(b, 0x4DC));
+        s.category = At<u16>(b, 0x4DE); s.who = At<u16>(b, 0x4E0); s.tab = At<u16>(b, 0x662);
+        if (step == Shop::Menu) { menu = {Mode::ShopMenu, At<u16>(b, 0x35C), int(s.entries.size()), at + 0x35C}; return s; }
+        if (step == Shop::Who) { menu = {Mode::ShopWho, s.who, int(s.members.size()), at + 0x4E0}; return s; }
+        const u32 count = At<u32>(b, 0x68), top = At<u32>(b, 0x34);
+        s.cursor = int(top + At<u16>(b, 0x32)); // +0x9E says the same, but not in a list of one
+        const int before = At<u16>(b, 6);
+        s.amount = step == Shop::Count || ShopStep(before) == Shop::Count ? At<u16>(b, s.selling ? 0x664 : 0x4E2) : 1; // some goods are taken without asking how many
+        if (count > 256) throw std::runtime_error("invalid shop list");
+        if (count) {
+            const auto rows = Memory(At<u64>(b, 0x60), count * 0x14);
+            for (size_t i = 0; i < rows.size(); i += 0x14) s.wares.push_back({At<u16>(rows, i + 4), At<u32>(rows, i), At<u16>(rows, i + 4) == AllMaterials ? 1 : At<u16>(rows, i + 6), (At<u16>(rows, i + 8) & 1) != 0});
+        }
+        if (step == Shop::List) menu = {Mode::ShopList, s.cursor, int(count), at + 0x9E, at + 0x34, std::max<int>(1, At<u16>(b, 0x9A))};
+        else if (step == Shop::Count) menu = {Mode::ShopCount, s.amount, 1000, at + (s.selling ? 0x664 : 0x4E2)};
+        return s;
+    }
+    std::string ItemName(int id) const {
+        const auto raw = Memory(Main(0x9E32A0 + u64(id) * 24), 24);
+        std::string s;
+        for (const u8 c : raw) { if (c < 32 || c > 126) break; s += char(c); }
+        return s.empty() ? "Item " + std::to_string(id) : s;
+    }
+    int Owned(int id) const { return Get<u8>(Pointer(Main(0x9F8A80)) + u64(id)); }
+    Gear ReadGear(int id) const {
+        const auto r = Memory(Pointer(Main(0x9F8A88)) + u64(id) * 0x44, 0x44);
+        return {At<u32>(r, 0), {At<u16>(r, 8), At<u16>(r, 0xA), At<u16>(r, 0x10), At<u16>(r, 0x12)}, At<u16>(r, 0x28), At<u16>(r, 0x30)};
+    }
+    /// What a member wears: 0 weapon, 1 armour, 2 accessory.
+    int Worn(int member, int category) const { return member < 1 || member > 8 || category < 0 || category > 2 ? 0 : Get<u16>(Main(Members) + u64(member - 1) * 0x84 + 0x4C + u64(category) * 2); }
+    /// The game's own lines about anything that can be bought or sold; what equipment adds comes first.
+    std::string About(int id) const {
+        static constexpr const char* files[]{"weapon_000", "armor_100", "accessory_200", "item_300", "eventitem_400", "material_500", "skill_card_000", "item2__000", "weapon2_000", "dress_000"};
+        const size_t kind = size_t(id) >> 8;
+        std::string text = kind < std::size(files) ? Help(files[kind], id & 0xFF) : "";
+        if (const Gear gear = ReadGear(id); gear.kind < 3 && gear.effect)
+                if (const auto adds = Help("addeffect_000", gear.effect); !adds.empty()) text = adds + (text.empty() ? "" : "  ") + text;
+        return text;
     }
     /// Whether the battle has ended and only shows how.
     bool Over() const { const u64 work = Get<u64>(Pointer(Main(0x880528))); return work && Get<u32>(work + 0x458) == 14; }

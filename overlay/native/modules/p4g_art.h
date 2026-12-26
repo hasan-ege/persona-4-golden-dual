@@ -160,6 +160,7 @@ public:
             return false;
         }
         std::scoped_lock guard{lock_};
+        host_ = &host;
         if (!tried_) {
             tried_ = true;
             std::vector<uint8_t> camp;
@@ -191,6 +192,7 @@ public:
         if (key.starts_with("stripe/")) return Stripe(key.substr(7), out);
         if (key.starts_with("persona/")) return Persona(host, key.substr(8), out);
         if (key.starts_with("rush/")) return Rush(host, key.substr(5), out);
+        if (key == "bg/armory" || key == "bg/pharmacy" || key == "bg/books") { Shopfront(key.substr(3), out); return true; }
         if (key == "bg/title" || key == "fg/load" || key == "bg/film" || key == "fg/idle") {
             Scenery(key.substr(3), out);
             return true;
@@ -716,9 +718,20 @@ private:
                 }
         return true;
     }
+    /// A shop's sheet of sprites, 3000 and on: weapons, medicine, books.
+    std::vector<uint8_t>& Counter(size_t shop) {
+        static constexpr const char* files[][2]{{"facility/weapon.arc", "shop_daidarax2.spr"}, {"facility/item.arc", "46shopx2.spr"}, {"facility/book.arc", "book_store.spr"}};
+        auto& sheet = counters_[shop];
+        if (sheet.empty() && host_) {
+            const auto arc = Loose(*host_, files[shop][0]);
+            std::vector<p5r_assets::PakEntry> members;
+            if (p5r_assets::ParsePak(arc, members)) { const auto found = p5r_assets::PakFind(members, files[shop][1]); sheet.assign(found.begin(), found.end()); }
+        }
+        return sheet;
+    }
     const Image* Sprite(uint32_t n) {
         auto [it, fresh] = sprites_.try_emplace(n);
-        if (fresh && p3p_art::SpriteImage(n < 1000 ? sheet_ : n < 2000 ? title_ : listings_, n % 1000, it->second, 2)) {
+        if (fresh && p3p_art::SpriteImage(n < 1000 ? sheet_ : n < 2000 ? title_ : n < 3000 || n >= 6000 ? listings_ : Counter(n / 1000 - 3), n % 1000, it->second, 2)) {
             Trim(it->second);
             // Plain masks are stored black; the game colours them, so make them white to tint.
             auto& px = it->second.rgba;
@@ -763,6 +776,16 @@ private:
             at += float(s->w) * scale + float(h) * 0.07f;
         }
         return true;
+    }
+    /// The ground of a shop's page, in the colours of its own screen.
+    static void Shopfront(std::string_view kind, Image& out) {
+        constexpr int W = 1240, H = 1080;
+        struct Look { float top[3], low[3]; };
+        const Look look = kind == "armory" ? Look{{70, 24, 8}, {16, 6, 4}} : kind == "pharmacy" ? Look{{255, 242, 90}, {255, 206, 20}} : Look{{255, 232, 120}, {214, 178, 92}};
+        out = {W, H, std::vector<uint8_t>(size_t(W) * H * 4, 255)};
+        for (int y = 0; y < H; ++y)
+            for (int x = 0; x < W; ++x)
+                for (size_t c = 0; c < 3; ++c) out.rgba[(size_t(y) * W + size_t(x)) * 4 + c] = uint8_t(look.top[c] + (look.low[c] - look.top[c]) * float(y) / H);
     }
     /// Backdrops of the pages outside of play, after the game's title screen and message window.
     static void Scenery(std::string_view kind, Image& out) {
@@ -865,6 +888,8 @@ private:
     bool tried_{};
     p5r_assets::Cpk data_;
     std::vector<uint8_t> sheet_, marks_, title_, listings_;
+    std::array<std::vector<uint8_t>, 3> counters_;
+    const EdenDsmodHostApi* host_{}; // of the picture being made
     std::map<std::string, Image> textures_;
     std::map<uint32_t, Image> sprites_;
 };

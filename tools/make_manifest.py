@@ -209,9 +209,50 @@ def seritler(n): (x0,y0,x1,y1),(a,b,c,d)=CERCEVE[n]; return (x0,y0,x1,b),(x0,b,a
 tunel=[box(0,0,1240,1080,'#FF000000',tint_bind='fall.ground',tint_colors=['#FF000000',*('#FF'+f'{163+i*4:02X}'*3 for i in range(24))]),
  *[{'type':'image','rect':[0,0,1,1],'src':f'module:p4g:tunnel/{i}','tint':'#01FFFFFF'} for i in range(10)], # loaded 2 s before the fall
  halka(9,'fall.light',tint='#FFA3A3A3'),*[halka(n,f'fall.{i}',r) for i,n in enumerate((2,0,1,2,3,4,5,6,7,1,2,3,4,5,6,7,8,8)) for r in seritler(n)]]
+# the shops: one layout, each in the colours and pictures of its own screen
+def magaza(ad,susler,tabela,yazi,secim,vurgu,plaka,pano,kenar):
+    """susler: pictures on the ground; tabela: its name, up only with the menu; secim: colour of the chosen row; plaka: colour of the buttons"""
+    S='#FF141414'; W=[bg(ad),*susler]
+    for y,h,g in ((222,470,'sh.split'),(704,258,'sh.split'),(222,740,'sh.whole')): W+=[box(24,y,1192,h,pano,need_bind=g),{'type':'rect','rect':[24,y,1192,h],'color':kenar,'frame':6,'need_bind':g}]
+    W+=[{**w,'need_bind':'sh.front'} for w in tabela]
+    W+=[card(-14,26,700,84,plaka),lab(40,26,84,7,yazi,630,bind_text='sh.title'),card(800,26,460,84,'#FF2A2A2E'),spr(822,34,58,68,'1'),pic(880,38,330,60,'money')]
+    def dugme(x,y,w,h,t,on,act,**k): return [card(x,y,w,h,plaka,need_bind=on),lab(x+w//2,y,h,7,yazi,w-20,align='center',need_bind=on,**t),box(x,y,w,h,'#00000000',need_bind=on,on_tap=act,**k)]
+    # what to sell, or whose equipment
+    for i,t in enumerate(('Materials','Weapons','Armor','Accessories','Items')):
+        x=24+i*240
+        W+=[box(x,140,232,70,'#FF3A2414',need_bind='sh.tabs'),box(x,140,232,70,secim,need_bind=f'sh.tab.{i}'),lab(x+116,140,70,5,vurgu,216,text=t,align='center',need_bind='sh.tabs',hide_bind=f'sh.tab.{i}',hide_eq=1),
+            lab(x+116,140,70,5,S,216,text=t,align='center',need_bind=f'sh.tab.{i}'),box(x,130,240,90,'#00000000',need_bind='sh.tabs',on_tap=f'tab.{i}')]
+    W+=[*dugme(24,138,150,72,{'text':'L'},'sh.turn','turn.0'),card(190,138,500,72,'#FF2A2A2E',need_bind='sh.turn'),lab(440,138,72,7,B,470,bind_text='sh.who',align='center',need_bind='sh.turn'),*dugme(706,138,150,72,{'text':'R'},'sh.turn','turn.1')]
+    for i in range(6): # the shop's menu
+        y=240+i*112; n=f'sh.m.{i}'
+        W+=[card(60,y,700,94,'#FF2A2A2E',need_bind=n+'.on'),card(60,y,700,94,secim,need_bind=n+'.sel'),lab(410,y,94,9,B,660,bind_text=n+'.name',need_bind=n+'.on',align='center',color_markup=True),box(60,y,700,108,'#00000000',need_bind=n+'.on',on_tap=f'shop.{i}')]
+    for i in range(8): # for whom: what they have on
+        y=236+i*90; n=f'sh.w.{i}'; g=dict(need_bind=n+'.on',color_markup=True)
+        W+=[box(40,y,1160,80,'#FF2A2A2E',need_bind=n+'.on'),box(40,y,1160,80,secim,need_bind=n+'.sel'),lab(66,y,80,8,B,250,bind_text=n+'.name',**g),lab(330,y,80,6,vurgu,460,bind_text=n+'.gear',**g),
+            lab(1176,y,80,6,B,370,bind_text=n+'.values',align='right',**g),box(40,y,1160,88,'#00000000',need_bind=n+'.on',on_tap=f'member.{i}')]
+    r=dict(repeat=100,repeat_dy=76,scroll='ware'); g=dict(need_bind='sh.{i}.on',color_markup=True)
+    W+=[{**box(36,232,1156,70,secim,need_bind='sh.{i}.sel'),**r},{**lab(62,232,70,7,B,700,bind_text='sh.{i}.name',**g),**r},{**lab(900,232,70,6,vurgu,bind_text='sh.{i}.own',align='right',**g),**r},
+        {**lab(1170,232,70,7,B,bind_text='sh.{i}.price',align='right',**g),**r},{**box(36,228,1156,76,'#00000000',need_bind='sh.{i}.on',on_tap='ware',payload='{i}'),**r}]
+    # how many
+    n=dict(need_bind='sh.number')
+    W+=[lab(620,250,90,9,B,1100,bind_text='sh.name',align='center',**n),lab(620,360,170,20,secim,bind_text='sh.n',align='center',**n),lab(620,530,50,5,vurgu,bind_text='sh.most',align='center',**n),
+        lab(560,600,70,7,vurgu,text='Total',align='right',**n),lab(600,600,70,8,B,bind_text='sh.sum',**n)]
+    for i,(x,t) in enumerate(((60,'-10'),(220,'-1'),(860,'+1'),(1020,'+10'))): W+=dugme(x,390,150,110,{'text':t},'sh.adjust',f'amount.{i}')
+    # the ware at the cursor: the game's line about it; for equipment its values and who can wear it
+    W+=[lab(50,716,54,7,secim,860,bind_text='sh.name',need_bind='sh.info'),lab(1190,716,54,6,vurgu,bind_text='sh.owned',align='right',need_bind='sh.info'),
+        {**lab(50,792,80,6,B,bind_text='sh.about',need_bind='sh.info'),'wrap_width':1140,'max_lines':2,'line_gap':12},
+        lab(50,856,50,6,B,560,bind_text='sh.v.0',need_bind='sh.v.on',color_markup=True),lab(640,856,50,6,B,550,bind_text='sh.v.1',need_bind='sh.v.on',color_markup=True),
+        lab(50,906,44,5,vurgu,560,bind_text='sh.worn',need_bind='sh.worn.on'),lab(1190,906,44,5,vurgu,560,bind_text='sh.fits',need_bind='sh.fits.on',align='right')]
+    W+=[*dugme(24,980,300,78,{'text':'Back'},'sh.back','back'),*dugme(916,980,300,78,{'text':'OK'},'sh.fine','fine')]
+    for i in range(3): W+=dugme(24+i*404,980,384,78,{'bind_text':f'opt.{i}.text'},f'sh.ask.{i}','choice',payload=str(i))+[{'type':'rect','rect':[24+i*404,980,384,78],'color':B,'frame':6,'need_bind':f'sh.pick.{i}'}]
+    return W
+SAL=dict(x_bind='sway') # sways like the stripes of the other pages
+silah=magaza('armory',[{**spr(660,30,600,484,'3035','#FF8A4200'),**SAL}],[spr(800,560,400,240,'3001',B,'c'),spr(800,800,260,80,'3002','#FFFFC82A'),spr(960,860,260,80,'3003','#FFFFC82A')],K,'#FFFFC82A','#FFFFB450','#FFFFA014','#C80C0A0A','#FFFF9600')
+eczane=magaza('pharmacy',[{**spr(860,60,380,460,'4003',a='c'),**SAL},{**spr(-60,700,360,420,'4003',a='c'),**SAL}],[spr(790,330,400,400,'4001',a='c')],K,'#FFFFF05A','#FFFFC46E','#FFFFB41E','#F0680000','#FF960E0A')
+kitap=magaza('books',[{**spr(1080,112,110,108,'5003','#FF684420','c'),**SAL},{**spr(1080,112,110,108,'5002',B,'c'),**SAL}],[spr(820,260,360,360,'5001','#FFFFF03C','c'),spr(890,660,220,280,'5003','#FF9A6A28','c'),spr(890,660,220,280,'5002',B,'c')],K,'#FFFFC800','#FFFFE08C','#FFFFC800','#F04A2E14','#FF684420')
 wait=[*load,
  lab(620,1030,40,4,B,bind_text='module_error_message',need_bind='module_error',align='center')]
-pages=[('wait',wait),('home',home),('forecast',fc),('persona',per),('battle',fight),('choice',choose),('map',harita),('title',title),('start',start),('film',film),('loading',load),('camp',kamp),('talk',talk),('idle',idle),('calendar',cal),('rush',hucum),('tunnel',tunel)]
+pages=[('wait',wait),('home',home),('forecast',fc),('persona',per),('battle',fight),('choice',choose),('map',harita),('title',title),('start',start),('film',film),('loading',load),('camp',kamp),('talk',talk),('idle',idle),('calendar',cal),('rush',hucum),('tunnel',tunel),('armory',silah),('pharmacy',eczane),('books',kitap)]
 # 60 Hz: the runtime draws every sample only while a group slides, so an invisible 1 px group never arrives
 for _,W in pages: W.append(box(0,0,1,1,'#01000000',anim={'group':'hz','bind':'hz','from':'fade','ms':5000,'easing':'linear','box':[0,0,1,1]}))
 # the closing circle stands on every page as an invisible dot: Eden Duo drops pictures not drawn for long, and it cannot wait for its
@@ -236,17 +277,18 @@ def topla(w):
         v=w.get(k)
         if v and not v.startswith('module_error'): binds.update(v.replace('{i}',str(i)) for i in range(n)) if '{i}' in v else binds.add(v)
 for _,W in pages: [topla(w) for w in W]
-BTN={'a':'A','b':'B','x':'X','y':'Y'}
-SCROLL={'forecast':(DAY,[40,222,1160,700],'day.count',108),'choice':('choice',[0,384,720,660],'opt.count',110,'opt.at'),'battle':('item',[40,660,1160,400],'item.count',80,'item.at')}
+BTN={'a':'A','b':'B','x':'X','y':'Y','l':'L','r':'R'}
+SCROLL={'forecast':(DAY,[40,222,1160,700],'day.count',108),'choice':('choice',[0,384,720,660],'opt.count',110,'opt.at'),'battle':('item',[40,660,1160,400],'item.count',80,'item.at'),**{n:('ware',[30,228,1180,462],'sh.count',76,'sh.at') for n in('armory','pharmacy','books')}}
 assert not [w for _,W in pages for w in W if w['type'] in('label','value','button') and any(k in w for k in('tint','tint_bind','scale_bind'))] # min_runtime 22 ignores them
 M={'format':1,'title_id':'010062B01525C000','name':'Persona 4 Golden Dual','min_runtime':22,'requires_module':True,'poll_hz':60,'anim_hz':60,
  'canvas_w':1240,'canvas_h':1080,'background':Y,'font':'file:p4g_font.txt','font_atlas':'module:p4g_font',
  'module':{'abi':1,'build_ids':['66B2B6D53549A6364A43F69E282E3882F4D7028E'+'0'*24],'libraries':{}},
  'load_plan':'guest/66B2B6D53549A6364A43F69E282E3882F4D7028E'+'0'*24+'/load-plan.json',
- 'module_outputs':sorted(binds|{'ui.page','hz','day.count','per.count','opt.count','opt.at','item.count','item.at','drv.pending',*('drv.'+b for b in BTN)}),
+ 'module_outputs':sorted(binds|{'ui.page','hz','day.count','per.count','opt.count','opt.at','sh.count','sh.at','item.count','item.at','drv.pending',*('drv.'+b for b in BTN)}),
  'actions':{**{f'page.{i}':{'kind':'module','action':'page','argument':i} for i in(1,2,3)},'persona':{'kind':'module','action':'persona','argument':'$payload'},
-  'choice':{'kind':'module','action':'choice','argument':'$payload'},'row':{'kind':'module','action':'row','argument':'$payload'},'back':{'kind':'module','action':'back'},
-  **{f'{a}.{i}':{'kind':'module','action':a,'argument':i} for a,c in(('command',8),('attack',8),('switch',12),('target',5),('ally',4),('title',5),('key',len(KEYS)),('camp',8)) for i in range(c)},
+  'choice':{'kind':'module','action':'choice','argument':'$payload'},'ware':{'kind':'module','action':'ware','argument':'$payload'},'fine':{'kind':'module','action':'fine'},
+  **{f'amount.{i}':{'kind':'module','action':'amount','argument':v} for i,v in enumerate((-10,-1,1,10))},**{f'turn.{i}':{'kind':'module','action':'turn','argument':v} for i,v in enumerate((-1,1))},'row':{'kind':'module','action':'row','argument':'$payload'},'back':{'kind':'module','action':'back'},
+  **{f'{a}.{i}':{'kind':'module','action':a,'argument':i} for a,c in(('command',8),('attack',8),('switch',12),('target',5),('ally',4),('title',5),('key',len(KEYS)),('camp',8),('shop',6),('member',8),('tab',5)) for i in range(c)},
   **{'press.'+b:{'kind':'button','button':v,'frames':5,'enabled_bind':'drv.'+b} for b,v in BTN.items()}},
  'enforce':[{'action':'press.'+b,'every_ms':1} for b in BTN],'enforce_gate':{'point':'drv.pending','max':1},
  'haptics':{'enabled':True,'respect_system':True,'tap':'click'},
