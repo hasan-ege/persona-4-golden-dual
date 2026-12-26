@@ -9,9 +9,10 @@ namespace {
 using namespace p4g;
 constexpr char Build[] = "66B2B6D53549A6364A43F69E282E3882F4D7028E000000000000000000000000";
 constexpr u64 Title = UINT64_C(0x010062B01525C000);
-enum Page { Wait, Home, Forecast, Personas, Fight, Choose, Map }; // the manifest's page order
+enum Page { Wait, Home, Forecast, Personas, Fight, Choose, Map, Title_, Start, Film, Loading, Talking, Idle, Calendar }; // the manifest's page order
 constexpr int ForecastDays = 14;
-enum Hidden : u32 { HideDate = 1, HidePlace = 2, HideMap = 4, HideCommands = 8, HideChoice = 16 }; // bits tested by the load plan's hooks
+constexpr size_t Lines = 8; // of a conversation, on its page
+enum Hidden : u32 { HideDate = 1, HidePlace = 2, HideMap = 4, HideCommands = 8, HideChoice = 16, HideTitle = 32, HideTalk = 64 }; // bits tested by the load plan's hooks
 
 // Sprites of the game's menu sheet (c_main01x2.spr).
 int WeatherIcon(int w) { static constexpr int icon[8]{260, 262, 261, 264, 261, 263, 263, 258}; return icon[w]; }
@@ -47,20 +48,43 @@ struct Module {
     EdenDsmodHostExtensions ext{};
     int page{Home}, picked{-1}; // picked: Persona row, -1 = the one in use
     int view{Wait};             // the page the last Build() filled
+    std::vector<Ally> friends;
     std::vector<Enemy> foes;    // battle rows as last built: a tap means the row the player saw
-    int usable{}, stock{};
+    int usable{}, stock{}, at{-1};
     Menu menu;
     bool unread{}; // a choice is open that could not be read: the top screen must show it
     Choice choice;
     Drive drive;
-    Button once{Button::None}; // Back and Rush
+    Button once{Button::None}; // a button drawn here: Back, Rush, go on, Skip
+    int scene{-1};             // the page for what goes on outside of play, -1 = none
+    int waited{};              // samples of loading or black so far
+    Fade fade;
+    float cover{};             // how much of this screen is blacked out along with the top one
+    int linger{};              // samples left of the loading page, so that it never just flashes
+    int gone{};                // samples since the floor went away
+    int lost{};                // samples in no known place
+    int quiet{};               // samples since the last message window closed
+    unsigned clock{};
+    int shown{-1};             // the page on screen, and the samples since it came up
+    unsigned entered{};
+    struct When { int day{}, slot{-1}; } today; // as last seen in play
+    unsigned turned{};         // when the calendar page went on to the new one
+    bool started{};
+    Scene stage;
+    Talk talk, before_;       // the page being said (the last one stays for a moment), and the one before it
+    Face face;
+    struct Line { std::string text; bool name{}; };
+    std::vector<Line> heard;   // what was said before the page on the top screen, oldest first
+    bool titled{};             // the page was the title of a choice, no part of the conversation
+    size_t latest{};           // the first line of the newest part
     explicit Module(const EdenDsmodHostApi& h) : host(h), font_host(h), reader(h) {}
 
+    static bool Rows(Mode m) { return m == Mode::Items || m == Mode::Tactics || m == Mode::Orders; } // shown as one long list
     bool Action(std::string_view action, int64_t arg) {
         ticks = 0;
         const auto walk = [&](Mode mode, int count) {
             if (menu.mode != mode || arg < 0 || arg >= count) return false;
-            drive.Start(mode, int(arg));
+            drive.Start(mode, menu.all ? menu.cursor : int(arg));
             return true;
         };
         if (action == "choice") return walk(Mode::Choice, menu.count);
@@ -68,28 +92,219 @@ struct Module {
         if (action == "attack") return walk(Mode::Skills, menu.count);
         if (action == "switch") return walk(Mode::Personas, menu.count);
         if (action == "target") return walk(Mode::Target, menu.count);
-        if ((action == "back" || action == "rush") && view == Fight && menu.mode != Mode::None && !drive.Active()) {
-            once = action == "back" ? Button::B : Button::X;
+        if (action == "ally") return walk(Mode::Ally, menu.count);
+        if (action == "row" && Rows(menu.mode)) return walk(menu.mode, menu.count);
+        if (action == "back" && view == Fight && menu.mode != Mode::None) {
+            drive = {};
+            once = Button::B;
+            return true;
+        }
+        if (action == "title") return walk(Mode::Title, 5);
+        if (action == "key" && scene >= Title_ && !drive.Active()) {
+            static constexpr Button keys[]{Button::A, Button::Y}; // go on, licences
+            if (arg < 0 || size_t(arg) >= std::size(keys)) return false;
+            once = keys[arg];
             return true;
         }
         if (action == "page" && arg >= Home && arg <= Personas) { page = int(arg); picked = -1; return true; }
         if (action == "persona" && arg >= 0 && arg < 12) { picked = int(arg); return true; }
         return false;
     }
-    /// Mailbox: +0 frames left to hide for, +4 what to hide. The game counts the frames down, so
+    /// Mailbox: +0 frames left to hide for, +4 what to hide, +16 rows in a column of the battle list
+    /// shown here, so that Left and Right change columns. The game counts the frames down, so
     /// its own HUD returns by itself once this screen stops.
     void Hide(u32 what) {
         if (!ext.store_u32 || !ext.mailbox_address) return;
         const bool shown = !host.get_i64 || host.get_i64(host.userdata, "__aux_present", 0);
         ext.store_u32(ext.userdata, 4, what);
+        const Mode m = what & HideCommands ? menu.mode : Mode::None;
+        ext.store_u32(ext.userdata, 16, m == Mode::Ring || m == Mode::Skills ? 4 : m == Mode::Personas ? 6 : Rows(m) ? 5 : 0);
         ext.store_u32(ext.userdata, 0, shown && what ? 30 : 0);
+    }
+    /// The moving backdrop. Widgets stand still; only what the game itself moves behind its menus does here.
+    void Animate(int now) {
+        const auto live = [&](const char* key, int64_t v) { host.publish_i64(host.userdata, key, v); };
+        if (now != shown) { shown = now; entered = clock; }
+        const unsigned in = clock - entered;
+        live("hz", clock / 120 % 2); // keeps a hidden group of the page sliding: only then is every sample drawn, not every other one
+        live("sway", std::lround(40 * std::sin(clock * 0.022)));
+        // Two waves over twelve columns, like an equaliser, a step every tenth of a second.
+        const double at = clock / 6 * 0.1;
+        const bool low = now == Forecast || now == Personas || (now == Fight && menu.mode != Mode::None) || now == Map; // little room there
+        for (int i = 0; i < 12; ++i) {
+            const double wave = 0.5 + 0.3 * std::sin(at * 1.9 + i * 0.75) + 0.2 * std::sin(at * 3.1 - i * 1.3);
+            host.publish_text(host.userdata, ("eq." + std::to_string(i)).c_str(), ("module:p4g:eq/" + std::to_string(1 + std::lround(wave * (low ? 3 : 6)))).c_str());
+        }
+        live("run.x", 1280 - int64_t(in * 11 % 1600)); // facing left, he runs to the left
+        live("run.y", -std::lround(16 * std::abs(std::sin(float(in) * 0.26f))));
+    }
+    /// Blacks this screen out as the game does the top one, unless something is on show over the black there.
+    void Curtain(int now) {
+        const auto live = [&](const char* key, int64_t v) { host.publish_i64(host.userdata, key, v); };
+        const Fade& f = fade;
+        const bool lit = stage.calendar || stage.movie || stage.saves || stage.naming || talk.key || now == Choose || (now == Loading && waited);
+        cover += std::clamp((lit ? 0.0f : f.amount) - cover, -0.12f, 0.12f);
+        const double shut = std::sin(cover * 1.5707963);
+        const bool flat = f.shape == Fade::Flat && cover > 0, wipe = f.shape == Fade::Wipe && cover > 0, iris = f.shape == Fade::Iris && cover > 0;
+        live("fade.white", f.white);
+        live("fade.flat", flat); live("fade.level", std::lround(cover * 32) + (f.white ? 33 : 0));
+        live("fade.wipe", wipe); live("fade.at", std::lround(1240 * (f.opening ? 1 - shut : shut - 1)));
+        // The game's circle around the middle of the top screen, carried on down here: this screen goes dark from its
+        // lower edge up before the circle closes there. A line of the game's 544 is 2.264 px here at the Thor's screen sizes.
+        const int64_t radius = std::lround((1 - shut) * ((1 - shut) * 400 + 600) * 2.264);
+        live("fade.iris", iris); live("fade.size", radius * 1000 / 1200); live("fade.edge", radius);
+    }
+    /// The rewinding tape the top screen turns into while a scene is skipped.
+    void Static() {
+        const auto live = [&](const std::string& key, int64_t v) { host.publish_i64(host.userdata, key.c_str(), v); };
+        live("skip.on", stage.noise > 0); live("skip.level", stage.noise);
+        live("skip.x", int64_t(clock * 197 % 256)); live("skip.y", int64_t(clock * 131 % 256)); // a new grain every sample
+        for (size_t i = 0; i < stage.bands.size(); ++i) live("skip." + std::to_string(i), std::isfinite(stage.bands[i]) ? std::lround(std::clamp(stage.bands[i], -200.0f, 600.0f) * 1080 / 544) : 0);
+    }
+    /// How wide the font's letters are; about right until the font has been read.
+    std::mutex letters_lock;
+    std::array<float, 96> letters = [] { std::array<float, 96> a; a.fill(3.3f); return a; }();
+    std::array<float, 96> Letters() { std::scoped_lock guard{letters_lock}; return letters; }
+    unsigned turned_page{}; // the tick the page of the conversation turned
+    void ShowTalk(bool choosing) {
+        const auto live = [&](const std::string& key, int64_t v) { host.publish_i64(host.userdata, key.c_str(), v); };
+        const auto text = [&](const std::string& key, const std::string& v) { host.publish_text(host.userdata, key.c_str(), v.c_str()); };
+        const auto lines = [&](const std::string& prefix, const std::string& all, int age = 1000) { // returns how many
+            int n = 0;
+            for (size_t at = 0; at <= all.size() && n < 3; ++n) {
+                const size_t end = std::min(all.find('\n', at), all.size());
+                text(prefix + std::to_string(n), Appearing(all.substr(at, end - at), age));
+                at = end + 1;
+            }
+            return n;
+        };
+        live("face.on", face.level > 0); live("face.level", face.level);
+        if (face.level) text("face", "module:p4g:face/" + face.id);
+        if (face.level && face.lids) { // always there, just clear: the first blink must not wait for its picture
+            text("lids", "module:p4g:face/" + face.id + ".lids");
+            live("lids.on", 1); live("lids.y", face.lids_y); live("lids.level", face.shut ? face.level : 0);
+        }
+        const bool told = talk.key && talk.window && !talk.text.empty();
+        if (told || choosing) {
+            const std::string said = told || Question() ? talk.text : "What will you do?";
+            const int count = lines("say.", said, told ? int(clock - turned_page) : 1000);
+            const std::string size = ".s" + std::to_string(TextSize(said, Letters(), 1000, 8, 4));
+            for (int i = 0; i < count; ++i) live("say." + std::to_string(i) + size, 1);
+            const bool named = told && !talk.speaker.empty();
+            live("say.on", 1); live("say.turn", int64_t(clock * 4 % 360)); live("say.named", named);
+            if (named) text("say.name", talk.speaker);
+        }
+        if (!choosing && face.level && !before_.text.empty()) {
+            text("prev.name", before_.speaker);
+            live("prev." + std::to_string(lines("prev.t", before_.text)), 1);
+        }
+    }
+    /// The month around the change of day: the mark moves from the day that ends to the one that begins.
+    void ShowCalendar() {
+        const auto I = [&](const std::string& key, int64_t v) { host.publish_i64(host.userdata, key.c_str(), v); };
+        const auto T = [&](const std::string& key, const std::string& v) { host.publish_text(host.userdata, key.c_str(), v.c_str()); };
+        const auto row = [](const char* box, const std::string& sprites) { return "module:p4g:row/" + std::string(box) + "/" + sprites; };
+        const unsigned in = clock - entered;
+        if (in == 0) turned = 0;
+        Snapshot s;
+        try { s = reader.Read(); } catch (const std::exception&) { return; }
+        if (today.slot < 0) today = {s.day, s.slot};
+        if (!turned && in >= 50 && (s.day != today.day || s.slot != today.slot)) turned = clock; // the top screen turns about now
+        const bool month = MonthOf(s.day).first != MonthOf(today.day).first;
+        const float t = !turned ? 0.0f : month ? 1.0f : std::min(1.0f, float(clock - turned) / 24), ease = t * t * (3 - 2 * t);
+        const When now = turned ? When{s.day, s.slot} : today, mark = t < 1 ? today : now;
+        const MonthGrid g = MonthOf(now.day);
+        const auto cell = [&](int day) { return day - g.first + g.column; };
+        const auto at = [&](int a, int b, int step) { return std::lround((float(a) + float(b - a) * ease) * float(step)); };
+        I("cal.x", at(cell(mark.day) % 7, cell(now.day) % 7, 124)); I("cal.y", at(cell(mark.day) / 7, cell(now.day) / 7, 155));
+        for (int d = 0; d < g.days; ++d) {
+            const int day = g.first + d, c = cell(day);
+            const auto p = "cal." + std::to_string(c % 7) + "." + std::to_string(c / 7);
+            const bool on = day == now.day && (t >= 1 || !turned || now.day == today.day);
+            I(p + ".on", 1); I(p + ".now", on); T(p + ".num", row("116x36/c", Digits(std::to_string(d + 1), 2, 12)));
+            if (day <= now.day + ForecastDays) T(p + ".sky", Sky(day, on)); // no further than the forecast goes
+        }
+        const Date date = ToDate(now.day);
+        T("cal.slot", row("270x80/c", std::to_string(SlotSprite(now.slot, date.weekday == 0))));
+        T("cal.wday", row("200x54/c", std::to_string(170 + date.weekday))); T("cal.day", row("240x110/c", Digits(std::to_string(date.day), 2, 12)));
+        T("cal.sky", Sky(now.day, true)); T("cal.month", "module:p4g:month/" + std::to_string(date.month));
+        T("cal.year", row("240x50/c", date.month > 3 ? "204" : "205"));
+    }
+    std::string Sky(int day, bool lit) const {
+        return "module:p4g:sky/" + std::to_string(WeatherIcon(reader.Weather(day, 1))) + "." + std::to_string(WeatherIcon(reader.Weather(day, 4))) + (lit ? ".1" : ".0");
+    }
+    /// Whether the message window is this screen's: always in a conversation, so that it does not flash while it
+    /// opens. Not a line that could not be read.
+    bool Told() const {
+        if (menu.mode == Mode::Choice) return talk.window && !talk.text.empty();
+        return scene == Talking && !stage.saves && !stage.naming && (!talk.key || (talk.window && !talk.text.empty()));
+    }
+    /// A short line nobody in particular says is the title of the choice below it.
+    bool Question() const { return talk.speaker.empty() && !talk.text.empty() && talk.text[0] != '>' && talk.text.size() < 48; }
+    /// Adds a finished page to the conversation, in the game's own lines.
+    void Note(const Talk& t) {
+        if (!heard.empty()) heard.push_back({});
+        latest = heard.size();
+        if (!t.speaker.empty()) heard.push_back({t.speaker, true});
+        for (size_t at = 0; at <= t.text.size();) {
+            const size_t end = std::min(t.text.find('\n', at), t.text.size());
+            heard.push_back({t.text.substr(at, end - at)});
+            at = end + 1;
+        }
+        before_ = t;
+        while (heard.size() > Lines) { heard.erase(heard.begin()); if (latest) --latest; }
+    }
+    /// Picks the page for everything that is not play: title, films, loading, conversations.
+    void ReadStage() {
+        ++clock;
+        Scene& s = stage;
+        Talk now;
+        try { s = reader.ReadScene(); now = reader.ReadTalk(); }
+        catch (const std::exception&) { return; } // torn by a scene change: keep the last answer
+        if (now.key != talk.key) {
+            if (talk.key && talk.window && !talk.text.empty() && !titled) Note(talk);
+            talk = now; titled = false; turned_page = clock;
+        } else if (now.key) talk = now;
+        quiet = now.key ? 0 : quiet + 1;
+        if (quiet > 120 && !s.event) { heard.clear(); before_ = {}; }
+        try {
+            face = reader.ReadFace();
+            if (face.level && !art.Has(face.id)) {
+                p4g_art::Image copy{face.w, face.h, reader.Pixels(face.pixels, face.w, face.h)};
+                if (face.lids) art.Keep(face.id + ".lids", {face.lids_w, face.lids_h, reader.Pixels(face.lids, face.lids_w, face.lids_h)});
+                art.Keep(face.id, std::move(copy)); // last: Has() stands for both
+            }
+        } catch (const std::exception&) { face = {}; }
+        if (s.title >= 0) started = true;
+        fade = {};
+        try { fade = reader.ReadFade(); } catch (const std::exception&) {} // before the game has set it up
+        if (fade.amount > 0 && fade.amount < 1 && !fade.opening && shown >= Title_ && scene >= 0) return; // the page stays while the curtain falls
+        const bool wait = s.loading || s.calendar || (s.black && !s.event && !now.key);
+        waited = wait ? waited + 1 : 0;
+        linger = waited > 90 || (wait && linger) ? 20 : now.key ? 0 : std::max(0, linger - 1); // the curtain is enough for a short wait
+        if (s.movie) scene = Film;
+        else if (s.saves || s.naming) scene = Idle;
+        else if (s.title >= 0) {
+            scene = s.title == Scene::TitleMenu || s.title == Scene::TitleMenu - 1 ? Title_ : s.title <= Scene::PressAny ? Start : s.black ? Loading : Idle;
+            if (s.title == Scene::TitleMenu) menu = {Mode::Title, s.cursor, 5, s.at};
+        }
+        else if (s.calendar || (scene == Calendar && linger)) scene = Calendar;
+        else if (linger) scene = Loading;
+        else if (view != Fight && (s.event || (now.key && now.window && (view != Map || !now.speaker.empty())) || (scene == Talking && quiet < 30))) scene = Talking;
+        // Neither in the field nor in battle: some menu of its own, or the logos before the title.
+        else if (started && view != Fight && !s.field) { if (++lost > 30) scene = Idle; return; }
+        else scene = -1;
+        lost = 0;
     }
     void Sample() {
         const Mode before = menu.mode;
         ReadMenus();
+        ReadStage();
         if (menu.mode != before) ticks = 0;
-        const Button press = once != Button::None ? once : drive.Step(menu.mode, menu.cursor);
+        const Button press = once != Button::None ? once : drive.Step(menu.mode, menu.cursor, [&](int goal) { return reader.Move(menu, goal); });
         once = Button::None;
+        if (menu.mode == before && menu.cursor != at) ticks = 0; // the line about the entry follows at once
+        at = menu.cursor;
         if (ticks++ % (view == Map ? 3 : 6) == 0) {
             try { last = Build(); failures = 0; }
             catch (const std::exception&) {
@@ -98,33 +313,66 @@ struct Module {
             }
         }
         // Only what this screen shows right now is taken off the top one.
-        const bool mirrored = menu.mode == Mode::Ring || menu.mode == Mode::Skills || menu.mode == Mode::Personas || menu.mode == Mode::Target;
+        const bool mirrored = menu.mode == Mode::Ring || menu.mode == Mode::Skills || menu.mode == Mode::Personas || Rows(menu.mode) || menu.mode == Mode::Target || menu.mode == Mode::Ally;
         Hide((view == Home ? HideDate | HidePlace : view == Map ? HideDate | HidePlace | HideMap : view == Fight && mirrored ? HideCommands : 0) |
-             (view != Wait && !unread ? HideChoice : 0)); // armed beforehand, or the box would flash while it opens
+             (stage.title >= 24 ? HideTitle : 0) | // 24 to 27: the licences, over the menu
+             (Told() ? HideTalk : 0) |
+             (!unread ? HideChoice : 0)); // armed beforehand, or the box would flash while it opens
         const auto live = [&](const std::string& key, int64_t v) { host.publish_i64(host.userdata, key.c_str(), v); };
-        live("ui.page", menu.mode == Mode::Choice ? int(Choose) : view);
-        for (const auto& [key, button] : {std::pair{"drv.a", Button::A}, {"drv.b", Button::B}, {"drv.x", Button::X}, {"drv.up", Button::Up},
-                                          {"drv.down", Button::Down}, {"drv.right", Button::Right}}) live(key, press == button);
+        const int now = menu.mode == Mode::Choice ? int(Choose) : scene >= 0 ? scene : view;
+        live("ui.page", now);
+        Animate(now);
+        Curtain(now);
+        Static();
+        if (now == Calendar) ShowCalendar();
+        if (scene >= 0 || view == Wait) {
+            const auto text = [&](const std::string& key, const std::string& v) { host.publish_text(host.userdata, key.c_str(), v.c_str()); };
+            live("talk.empty", heard.empty() && !face.level && !talk.key);
+            live("talk.log", !heard.empty() && !face.level);
+            live("talk.event", stage.event);
+            for (int i = 0; i < 4; ++i) live("star." + std::to_string(i), 800 + std::lround(250 * std::sin(clock * 0.045 + i * 1.7)));
+            text("runner", "module:p4g:run/" + std::to_string(clock / 4 % 12));
+            text("static", "module:p4g:tv/" + std::to_string(clock / 5 % 4));
+            for (size_t i = 0; scene == Talking && !face.level && i < heard.size(); ++i) {
+                const auto p = "log." + std::to_string(i);
+                live(p + (heard[i].name ? ".who" : i >= latest ? ".new" : ".old"), 1); text(p + ".text", heard[i].text);
+            }
+        }
+        std::string answers;
+        for (const auto& o : choice.options) answers += o + '\n';
+        const std::string size = ".s" + std::to_string(TextSize(answers, Letters(), 560, 7, 5));
+        for (size_t i = 0; i < choice.options.size(); ++i) {
+            live("opt." + std::to_string(i) + ".on", 1); live("opt." + std::to_string(i) + ".sel", 0);
+            live("opt." + std::to_string(i) + size, 1);
+            host.publish_text(host.userdata, ("opt." + std::to_string(i) + ".text").c_str(), choice.options[i].c_str());
+        }
+        live("opt.count", int64_t(choice.options.size())); live("opt.at", choice.cursor);
+        if (now == Choose && Question()) titled = true;
+        if (now == Choose || now == Talking) ShowTalk(now == Choose);
+        for (const auto& [key, button] : {std::pair{"drv.a", Button::A}, {"drv.b", Button::B}, {"drv.x", Button::X}, {"drv.y", Button::Y}}) live(key, press == button);
         live("drv.pending", press != Button::None);
-        for (const auto& [name, mode] : {std::pair{"opt", Mode::Choice}, {"cmd", Mode::Ring}, {"atk", Mode::Skills}, {"sw", Mode::Personas}, {"en", Mode::Target}})
-            if (menu.mode == mode && menu.cursor >= 0) live(std::string(name) + "." + std::to_string(menu.cursor) + ".sel", 1);
+        for (const auto& [name, mode] : {std::pair{"opt", Mode::Choice}, {"cmd", Mode::Ring}, {"atk", Mode::Skills}, {"sw", Mode::Personas}, {"en", Mode::Target}, {"ally", Mode::Ally},  {"ttl", Mode::Title}})
+            if (menu.mode == mode && menu.cursor >= 0)
+                for (int i = menu.all ? 0 : menu.cursor, end = menu.all ? menu.count : i + 1; i < end; ++i) live(std::string(name) + "." + std::to_string(i) + ".sel", 1);
+        host.publish_text(host.userdata, "act.aim", menu.all ? "All enemies" : "Tap an enemy");
+        if (Rows(menu.mode)) { live("item." + std::to_string(menu.cursor) + ".sel", 1); live("item." + std::to_string(menu.cursor) + ".mark", menu.mode == Mode::Items); }
         for (const auto& o : last)
             if (o.is_text) host.publish_text(host.userdata, o.key.c_str(), o.text.c_str());
             else host.publish_i64(host.userdata, o.key.c_str(), o.value);
     }
-    /// What the game waits for right now, every sample: the drive reacts to it.
+    /// What the game waits for right now, every sample: a tap acts on it.
     void ReadMenus() {
         menu = {};
         choice = {};
         unread = true;
-        if (view == Wait) return;
         try {
             choice = reader.ReadChoice();
             unread = false;
-            if (!choice.options.empty()) menu = {Mode::Choice, choice.cursor, int(choice.options.size())};
-            else if (view == Fight) menu = reader.ReadMenu(foes);
+            if (!choice.options.empty()) menu = {Mode::Choice, choice.cursor, int(choice.options.size()), choice.at};
+            else if (view == Fight) menu = reader.ReadMenu(foes, friends);
             // A list that is not the one shown here stays the game's own.
-            if ((menu.mode == Mode::Skills && menu.count != usable) || (menu.mode == Mode::Personas && menu.count != stock)) menu = {Mode::Other};
+            if ((menu.mode == Mode::Skills && menu.count != usable) || (menu.mode == Mode::Personas && menu.count != stock) ||
+                (menu.mode == Mode::Tactics && menu.count != int(friends.size())) || (menu.mode == Mode::Orders && menu.count != 5)) menu = {Mode::Other};
         } catch (const std::exception&) {}
     }
     std::vector<Output> Build() {
@@ -141,9 +389,7 @@ struct Module {
         };
         const Snapshot s = reader.Read();
         const Battle b = reader.ReadBattle(s);
-        for (size_t i = 0; i < choice.options.size(); ++i) { I("opt." + std::to_string(i) + ".on", 1); T("opt." + std::to_string(i) + ".text", choice.options[i]); }
-        I("opt.count", int64_t(choice.options.size()));
-        foes = b.enemies;
+        foes = b.enemies; friends = b.allies;
         if (b.active) {
             view = Fight;
             for (size_t i = 0; i < std::min<size_t>(b.order.size(), 6); ++i) {
@@ -163,15 +409,44 @@ struct Module {
             for (const auto& k : b.skills) if (k.id < 472) usable.push_back(k); // passives are not commands
             this->usable = int(usable.size()); stock = int(s.stock.size());
             const Mode m = menu.mode;
-            I("mode.back", m != Mode::None && m != Mode::Ring); I("mode.rush", m == Mode::Ring); I("mode.other", m == Mode::Other);
-            I("mode.target", m == Mode::Target);
+            I("mode.back", m != Mode::None && m != Mode::Ring);
+            I("mode.on", m != Mode::None && m != Mode::Other && m != Mode::Target); I("mode.target", m == Mode::Target);
+            for (size_t i = 0; m == Mode::Ally && i < std::min<size_t>(b.allies.size(), 4); ++i) {
+                const auto p = "ally." + std::to_string(i); const auto& a = b.allies[i];
+                I(p + ".on", 1); T(p + ".name", a.name);
+                T(p + ".hp", "HP " + std::to_string(a.hp) + (a.most ? " / " + std::to_string(a.most) : "")); T(p + ".sp", "SP " + std::to_string(a.sp));
+            }
+            if (m == Mode::Items) {
+                const auto items = reader.ReadItems();
+                for (size_t i = 0; i < std::min<size_t>(items.size(), 64); ++i) {
+                    const auto p = "item." + std::to_string(i);
+                    I(p + ".on", 1); I(p + ".icon", 1); T(p + ".name", items[i].name); T(p + ".count", "x " + std::to_string(items[i].count));
+                }
+                I("item.count", int64_t(items.size())); I("item.at", menu.cursor);
+                if (size_t(menu.cursor) < items.size()) T("act.help", reader.Help("item_300", items[size_t(menu.cursor)].id - 768));
+            } else if (m == Mode::Skills && size_t(menu.cursor) < usable.size()) T("act.help", reader.Help("skill_000", usable[size_t(menu.cursor)].id));
+            if (m == Mode::Items || m == Mode::Skills) I("mode.help", 1);
+            if (m == Mode::Tactics || m == Mode::Orders) {
+                static constexpr const char* orders[]{"Act Freely", "Full Assault", "Conserve SP", "Heal/Support", "Direct Commands"};
+                std::vector<std::pair<std::string, std::string>> rows;
+                if (m == Mode::Tactics) rows.push_back({"All members", ""});
+                for (const auto& a : b.allies) if (m == Mode::Tactics && a.id != 1) rows.push_back({a.name, size_t(a.orders) < std::size(orders) ? orders[a.orders] : ""});
+                const size_t who = m == Mode::Orders ? size_t(reader.OrdersFor()) : 0;
+                if (m == Mode::Orders) for (const char* o : orders) rows.push_back({o, ""});
+                T("act.title", !who ? "Tactics" : who < b.allies.size() ? "Tactics: " + b.allies[who].name : "Tactics");
+                for (size_t i = 0; i < rows.size(); ++i) {
+                    const auto p = "item." + std::to_string(i);
+                    I(p + ".on", 1); T(p + ".name", rows[i].first); T(p + ".count", rows[i].second);
+                }
+                I("item.count", int64_t(rows.size())); I("item.at", menu.cursor);
+            }
             for (int i = 0; m == Mode::Ring && i < 8; ++i) I("cmd." + std::to_string(i) + ".on", 1);
             for (size_t i = 0; m == Mode::Personas && i < s.stock.size(); ++i) {
                 const auto p = "sw." + std::to_string(i);
                 I(p + ".on", 1); I(p + ".used", int(i) == s.selected);
                 T(p + ".name", reader.PersonaName(s.stock[i].id)); T(p + ".lv", "Lv " + std::to_string(s.stock[i].level));
             }
-            if (m == Mode::Ring || m == Mode::Personas || m == Mode::Other) return out;
+            if (m != Mode::Skills) return out; // nothing to choose from while the others act
             skills("atk.", usable, reader.MaxHp(b.actor));
             for (size_t i = 0; i < usable.size(); ++i) {
                 const auto p = "atk." + std::to_string(i); const int advice = Advice(usable[i], b.enemies);
@@ -181,6 +456,8 @@ struct Module {
             return out;
         }
         const Floor f = page == Home ? reader.ReadFloor() : Floor{};
+        if (f.on) gone = 0;
+        else if (page == Home && view == Map && ++gone < 10) return last; // the floor goes away just before a battle is up
         view = f.on ? int(Map) : page;
         if (f.on) {
             // The picture shows the explored part, so it grows with it; never closer than 6 x 8 cells.
@@ -209,6 +486,7 @@ struct Module {
                 I(p + ".on", 1); I(p + ".x", X(f.enemies[i].x)); I(p + ".y", Y(f.enemies[i].y));
             }
         }
+        if (scene != Calendar) today = {s.day, s.slot};
         const auto [month, day, weekday] = ToDate(s.day);
         const auto number = [](uint32_t n) { auto t = std::to_string(n); for (int i = int(t.size()) - 3; i > 0; i -= 3) t.insert(size_t(i), ","); return t; };
         const int now = reader.Weather(s.day, s.slot);
@@ -290,6 +568,11 @@ EdenDsmodBool DecodeFont(void* p, const uint8_t* bytes, size_t size, void* recei
         if (!p || !sink || !bytes || size < 7 || std::memcmp(bytes, "P4GFONT", 7) || !p4g_art::BuildFont(static_cast<Module*>(p)->font_host, atlas))
             return EDEN_DSMOD_FALSE;
         std::vector<EdenDsmodFontGlyph> glyphs;
+        {
+            Module& m = *static_cast<Module*>(p);
+            std::scoped_lock guard{m.letters_lock};
+            for (size_t i = 0; i < m.letters.size() && i < atlas.glyphs.size(); ++i) m.letters[i] = float(atlas.glyphs[i].advance) * 5 / float(atlas.line_height);
+        }
         for (const auto& g : atlas.glyphs) glyphs.push_back({g.x, g.y, g.w, g.h, g.bearing_x, g.bearing_y, g.advance});
         sink(receiver, atlas.line_height, p5r_font::FirstCodepoint, glyphs.data(), uint32_t(glyphs.size()));
         return EDEN_DSMOD_TRUE;

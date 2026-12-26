@@ -9,6 +9,7 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <cstdio>
 #include <cstring>
 #include <set>
 #include <stdexcept>
@@ -30,6 +31,13 @@ inline Date ToDate(int counter) {
     while (m < 11 && d >= length[m]) d -= length[m++];
     return {(m + 3) % 12 + 1, d + 1, (counter + 5) % 7};
 }
+struct MonthGrid { int first{}, days{}, column{}; }; // counter of the month's 1st, its length, the column (0 = Sunday) of the 1st
+inline MonthGrid MonthOf(int counter) {
+    MonthGrid g{counter - ToDate(counter).day + 1};
+    g.column = ToDate(g.first).weekday;
+    while (g.days < 31 && ToDate(g.first + g.days).month == ToDate(counter).month) ++g.days;
+    return g;
+}
 // Elements as SKILL.TBL section 0 stores them; also the affinity table's columns.
 enum Element { Phys, Fire, Ice, Elec, Wind, Almighty, Light, Dark };
 constexpr std::array<int, 7> Shown{Phys, Fire, Ice, Elec, Wind, Light, Dark}; // the ones the game tracks
@@ -50,10 +58,13 @@ struct Skill {
 struct Persona { int id{}, level{}; std::array<int, 8> skills{}; };
 struct Enemy { int id{}; std::string name; std::array<std::string, 7> affinity; u64 action{}; }; // "?" = not discovered yet
 struct Turn { std::string name; bool ally{}; };
+struct Ally { int id{}; std::string name; int hp{}, most{}, sp{}, orders{}; u64 action{}; };
+struct Item { int id{}, count{}; std::string name; };
 struct Battle {
     bool active{};
     std::vector<Turn> order; // [0] acts now
     std::vector<Enemy> enemies;
+    std::vector<Ally> allies;
     int actor{};             // party member whose attacks to list
     std::string actor_name;
     bool now{};              // it is that member's turn
@@ -61,8 +72,62 @@ struct Battle {
     std::vector<Skill> skills;
 };
 /// What the game is waiting for in battle: the command ring, one of its lists or a target.
-struct Menu { Mode mode{Mode::None}; int cursor{-1}, count{}; };
-struct Choice { std::vector<std::string> options; int cursor{-1}; };
+struct Menu { Mode mode{Mode::None}; int cursor{-1}, count{}; uint64_t at{}, top{}; int seen{}; std::vector<int> targets; bool all{}; }; // where the cursor and the first visible row are kept
+struct Choice { std::vector<std::string> options; int cursor{-1}; uint64_t at{}; };
+/// The page of a conversation the game shows now; key 0 = no message window is open.
+struct Talk { u64 key{}; std::string speaker, text; bool window{}; }; // window: the usual brown one, not a help box or a film's subtitle
+/// The largest text size from `most` down to `least` at which every line fits, so that they all share one.
+/// `advance`: the letters' widths from ' ' on, at size 1.
+inline int TextSize(const std::string& lines, const std::array<float, 96>& advance, float room, int most, int least) {
+    float widest = 0, at = 0;
+    for (const unsigned char c : lines) {
+        at = c == '\n' ? 0 : at + (c >= 32 && c < 128 ? advance[c - 32] : 4.0f);
+        widest = std::max(widest, at);
+    }
+    while (most > least && widest * float(most) > room) --most;
+    return most;
+}
+/// A new line's letters fade in one by one in no particular order, as in the game's own window. `age`: ticks since the page turned.
+inline std::string Appearing(const std::string& line, int age) {
+    constexpr int Spread = 8, Fading = 5; // about a fifth of a second in all
+    if (age >= Spread + Fading) return line;
+    std::string out;
+    for (size_t at = 0, next; at < line.size(); at = next) {
+        next = at + 1;
+        while (next < line.size() && (line[next] & 0xC0) == 0x80) ++next; // a letter of several bytes
+        const int start = int((at * 7 + size_t(uint8_t(line[at]))) * 2654435761u >> 16 & 0xffff) % Spread;
+        char tag[16];
+        std::snprintf(tag, sizeof tag, "{c:#%02XFFFFFF}", unsigned(std::clamp(age - start, 0, Fading) * 255 / Fading));
+        out.append(tag).append(line, at, next - at).append("{/c}");
+    }
+    return out;
+}
+/// The portrait beside the message window: who, which expression, what clothes; `level` 0 to 8 while it fades.
+/// `lids`: the closed eyes, a picture of their own that belongs `lids_y` pixels down the portrait; `shut`: the game shows them right now.
+struct Face { std::string id; int level{}; u32 w{}, h{}; u64 pixels{}; bool shut{}; u32 lids_w{}, lids_h{}; u64 lids{}; int lids_y{}; };
+/// What the game is doing outside of play. `title` is the title screen's state, -1 without it.
+struct Scene {
+    static constexpr int PressAny = 9, TitleMenu = 29;
+    int title{-1}, cursor{}; uint64_t at{};
+    bool field{}, calendar{}, movie{}, saves{}, naming{}, event{}, loading{}, black{};
+    int noise{};                 // how strong the static of a skipped scene is, 0 to 10
+    std::array<float, 4> bands{}; // its rolling bands, in the game's 544 lines
+};
+/// How far the game has blacked out the top screen, and in which of its three shapes.
+struct Fade {
+    enum Shape { Flat = 1, Wipe = 2, Iris = 3 };
+    int shape{Flat}; float amount{}; // 1 = all covered
+    bool opening{}, white{};
+};
+/// `state`: 0 none, 1 to 2 closing, 3 closed, 4 to 5 opening. The wipe is ten frames shorter than the rest.
+inline Fade FadeAt(uint32_t state, uint32_t shape, uint32_t frames, float at) {
+    Fade f{shape == Fade::Wipe || shape == Fade::Iris ? int(shape) : int(Fade::Flat), 0, state > 3};
+    if (state < 1 || state > 5) return f;
+    if (state == 3) { f.amount = 1; return f; }
+    const float cut = f.shape == Fade::Wipe ? 10.0f : 0.0f, length = float(frames) - cut;
+    f.amount = length < 1 || !std::isfinite(at) ? 1.0f : std::clamp((at - (state == 2 ? 0.0f : cut)) / length, 0.0f, 1.0f);
+    return f;
+}
 /// The dungeon floor as far as the player has walked it. Cells are 1200 world units.
 struct Floor {
     static constexpr int Cols = 16, Rows = 24;
@@ -159,6 +224,7 @@ public:
         for (u64 a = Get<u64>(work + 0x1C0); a; a = Get<u64>(a + 0x520)) {
             if (!seen.insert(a).second || seen.size() > 32) throw std::runtime_error("unit list changed");
             const Unit u = ReadUnit(a);
+            if (!u.enemy) b.allies.push_back({u.id, Name(u), u.hp, 0, u.sp, u.orders, a});
             if (!u.enemy || !u.hp) continue;
             Enemy e; e.id = u.id; e.name = Name(u); e.action = a;
             const auto row = Memory(affinity + u64(u.id) * 0x20, 0x20);
@@ -167,6 +233,11 @@ public:
                 e.affinity[k] = bits >> Shown[k] & 1 ? AffinityLabel(At<u16>(row, size_t(Shown[k]) * 2)) : "?";
             b.enemies.push_back(std::move(e));
         }
+        // The unit list has them in no useful order; the HP panel has the party's.
+        const auto party = Party();
+        const auto place = [&](int id) { size_t i = 0; while (i < party.size() && party[i].first != id) ++i; return i; };
+        std::sort(b.allies.begin(), b.allies.end(), [&](const Ally& x, const Ally& y) { return place(x.id) < place(y.id); });
+        for (auto& a : b.allies) if (place(a.id) < party.size()) a.most = party[place(a.id)].second;
         // Extra turns (+0x3F8) come before the round order (+0x398); each holds 12 actions.
         std::vector<Unit> order;
         for (const u64 list : {u64(0x3F8), u64(0x398)}) {
@@ -189,32 +260,100 @@ public:
     }
 
     /// `enemies` in the order ReadBattle lists them: the game's target cursor walks them the same way.
-    Menu ReadMenu(const std::vector<Enemy>& enemies) const {
+    Menu ReadMenu(const std::vector<Enemy>& enemies, const std::vector<Ally>& allies) const {
         Menu m;
         const u64 work = Get<u64>(Pointer(Main(0x880528))), panel = work ? Task("battle_panel") : 0;
         if (!panel) return m;
         const auto p = Memory(panel, 0xBC8);
         const u16 state = At<u16>(p, 0xC8);
         if (state == 2) {
-            m.mode = Mode::Target; m.count = int(enemies.size());
+            // Who acts holds everyone that can be aimed at (+0x100, count +0x168) and the one aimed at (+0x16A).
+            u64 actor = Get<u64>(work + 0x3F8);
+            if (!actor) actor = Pointer(work + 0x398);
+            m.at = actor + 0x16A; const bool all = Get<u16>(work + 0x15A) == 1; // the whole side is aimed at
+            const auto can = Memory(actor + 0x100, 12 * 8);
+            const size_t n = std::min<size_t>(Get<u16>(actor + 0x168), 12);
             const u64 target = Get<u64>(work + 0x150);
-            for (size_t i = 0; i < enemies.size(); ++i) if (enemies[i].action == target) m.cursor = int(i);
-            if (m.cursor < 0) m = {Mode::Other}; // aiming at an ally: that choice stays on the top screen
+            const auto aim = [&](Mode mode, const auto& units) {
+                for (size_t i = 0; i < units.size(); ++i)
+                    if (units[i].action == target) {
+                        m.mode = mode; m.cursor = int(i); m.count = int(units.size()); m.all = all;
+                        for (const auto& u : units) {
+                            int at = -1;
+                            for (size_t k = 0; k < n; ++k) if (At<u64>(can, k * 8) == u.action) at = int(k);
+                            m.targets.push_back(at);
+                        }
+                    }
+            };
+            aim(Mode::Target, enemies); aim(Mode::Ally, allies);
+            if (m.cursor < 0) m = {Mode::Other};
         } else if (state == 1) {
             const u64 at = At<u64>(p, 0x130) - panel; // the list that has the cursor
-            m.mode = at == 0x140 ? Mode::Ring : at == 0x300 ? Mode::Skills : at == 0xA00 ? Mode::Personas : Mode::Other;
-            if (m.mode != Mode::Other) { m.cursor = At<u16>(p, size_t(at) + 4); m.count = At<u16>(p, size_t(at) + 8); }
+            m.mode = at == 0x140 ? Mode::Ring : at == 0x300 ? Mode::Skills : at == 0x4C0 ? Mode::Items : at == 0x680 ? Mode::Tactics : at == 0x840 ? Mode::Orders : at == 0xA00 ? Mode::Personas : Mode::Other;
+            if (m.mode != Mode::Other) { m.cursor = At<u16>(p, size_t(at) + 4); m.count = At<u16>(p, size_t(at) + 8); m.at = panel + at + 4; m.top = panel + at + 2; m.seen = At<u16>(p, size_t(at) + 6); }
         }
         return m;
     }
-    /// Maximum HP of a party member as the game's own HP panel has it, 0 if it is not up.
-    int MaxHp(int id) const {
+    /// Puts the cursor of the menu just read on entry `goal`; the list scrolls along.
+    bool Move(const Menu& m, int goal) const {
+        if (!host.write_memory || !m.at || goal < 0 || goal >= m.count) return false;
+        const auto put = [&](u64 at, auto v) { return host.write_memory(host.userdata, at, &v, sizeof(v)) != 0; };
+        if (!m.targets.empty()) return m.targets[size_t(goal)] >= 0 && put(m.at, u16(m.targets[size_t(goal)]));
+        if (m.top && m.seen > 0) {
+            const int top = Get<u16>(m.top), to = std::clamp(top, std::max(0, goal - m.seen + 1), goal);
+            if (to != top && !put(m.top, u16(to))) return false;
+        }
+        return put(m.at, u16(goal));
+    }
+    /// The battle's item list in the game's order.
+    std::vector<Item> ReadItems() const {
+        const u64 panel = Task("battle_panel");
+        if (!panel) return {};
+        const size_t n = Get<u16>(panel + 0x4C8);
+        if (n > 256) throw std::runtime_error("invalid item list");
+        const auto raw = Memory(panel + 0xDF4, n * 4 + 1), text = Memory(Main(0x9E32A0 + 768 * 24), 256 * 24);
+        std::vector<Item> out;
+        for (size_t i = 0; i < n; ++i) {
+            Item item{At<u16>(raw, i * 4), At<u16>(raw, i * 4 + 2), {}};
+            if (item.id < 768 || item.id >= 1024) throw std::runtime_error("invalid item");
+            for (size_t k = size_t(item.id - 768) * 24, end = k + 24; k < end && text[k] >= 32 && text[k] < 127; ++k) item.name += char(text[k]);
+            if (item.name.empty()) item.name = "Item " + std::to_string(item.id);
+            out.push_back(std::move(item));
+        }
+        return out;
+    }
+    /// The game's own line about a skill ("skill_000" and on) or a battle item ("item_300" and on), empty if there is none.
+    std::string Help(std::string_view first, int index) const {
+        const auto table = Memory(Main(0x4A82F38), 64 * 0x40); // open message files
+        for (size_t i = 0; i < 64; ++i) {
+            const u64 file = At<u64>(table, i * 0x40), text = file ? Get<u64>(file + 8) : 0;
+            if (!text || !host.is_mapped(host.userdata, text, 0x40) || Get<u32>(text + 8) != 0x3147534D) continue; // MSG1
+            const auto name = Memory(Get<u64>(text + 0x38), 24);
+            if (!std::equal(first.begin(), first.end(), name.begin()) || name[first.size()]) continue;
+            if (index < 0 || u32(index) >= Get<u32>(text + 0x18)) return {};
+            const u64 message = Get<u64>(text + 0x38 + u64(index) * 16);
+            std::string out;
+            if (!p3p_talk::Decode(Memory(Get<u64>(message + 0x20), 128), names, out)) return {};
+            std::replace(out.begin(), out.end(), '\n', ' ');
+            return out;
+        }
+        return {};
+    }
+    /// The party and everyone's maximum HP as the game's own HP panel has them, top to bottom; empty if it is not up.
+    std::vector<std::pair<int, int>> Party() const {
+        std::vector<std::pair<int, int>> out;
         const u64 panel = Task("cmpPartyPanelDraw");
-        if (!panel) return 0;
+        if (!panel) return out;
         const auto rows = Memory(panel, 4 * 0x48);
-        for (size_t at = 0; at < rows.size(); at += 0x48) if (At<u16>(rows, at + 0x30) && At<u16>(rows, at + 0x3A) == id) return At<u16>(rows, at + 0x34);
+        for (size_t at = 0; at < rows.size(); at += 0x48) if (At<u16>(rows, at + 0x30)) out.push_back({At<u16>(rows, at + 0x3A), At<u16>(rows, at + 0x34)});
+        return out;
+    }
+    int MaxHp(int id) const {
+        for (const auto& [member, most] : Party()) if (member == id) return most;
         return 0;
     }
+    /// Whose orders are being changed: the row of the list under the orders, 0 = everyone.
+    int OrdersFor() const { return Get<u16>(Task("battle_panel") + 0x684); }
     /// The open choice list of a conversation, no options if there is none.
     Choice ReadChoice() const {
         const auto table = Memory(Main(0x4A82F38), 64 * 0x40);
@@ -240,8 +379,90 @@ public:
                 c.options.push_back(std::move(text));
             }
             if (int(c.options.size()) != At<u16>(w, 0x82)) throw std::runtime_error("choice list changed");
-            c.cursor = At<int16_t>(w, 0x7E);
+            c.cursor = At<int16_t>(w, 0x7E); c.at = at + 0x7E;
             return c;
+        }
+        return {};
+    }
+    Scene ReadScene() const {
+        Scene s;
+        EachTask([&](std::string_view name, u64 work) {
+            if (name == "movie play") s.movie = true;
+            else if (name == "field root") s.field = true;
+            else if (name == "Calendar" || name == "cldDayChange" || name == "cldTimeChange") s.calendar = true; // the day or the time changes
+            else if (name == "mcProc") s.saves = true;
+            else if (name == "nameEntry") s.naming = true;
+            else if (name == "evtEvent") s.event = true;
+            else if (name == "skip noise") {
+                const auto w = Memory(work, 0xC0);
+                if (!At<u32>(w, 0x20)) return true;
+                const int at = std::min<int>(At<u32>(w, 0xC), 10);
+                s.noise = At<u32>(w, 0xB0) & 8 ? 10 - at : std::max(1, at); // 8: on its way out
+                for (size_t i = 0; i < 4; ++i) s.bands[i] = At<float>(w, 0x48 + i * 0x10);
+            }
+            else if (name == "fadeCalc") s.black = Get<u32>(work + 4) == 3; // 2 fading out, 5 fading in
+            else if (name == "titleDrawProc") { s.title = Get<int32_t>(work); s.cursor = Get<int16_t>(work + 0x14); s.at = work + 0x14; }
+            return true;
+        });
+        s.loading = Get<u16>(Main(0x4A1B9D8)) & 1;
+        return s;
+    }
+    Fade ReadFade() const {
+        const auto w = Memory(Get<u64>(Main(0x4A72770)), 20), hue = Memory(Main(0x4A72760), 12);
+        Fade f = FadeAt(At<u32>(w, 4), At<u32>(w, 8), At<u32>(w, 12), At<float>(w, 16));
+        f.white = At<u8>(hue, 0) + At<u8>(hue, 4) + At<u8>(hue, 8) > 382; // shortcut: only black and white, add colours if the game turns out to use one
+        return f;
+    }
+    Face ReadFace() const {
+        constexpr size_t Size = 0x250;
+        const auto slots = Memory(Main(0x4A70DB8), Size * 10);
+        Face f;
+        for (size_t at = 0; at < slots.size(); at += Size) {
+            const u64 texture = At<u64>(slots, at + 0x18);
+            const int level = (slots[at + 0x2B] + 31) / 32;
+            if (At<u16>(slots, at) != 4 || !texture || level <= f.level) continue; // 4: loaded and shown
+            const auto t = Memory(texture, 0x20);
+            const u32 w = At<u16>(t, 0), h = At<u16>(t, 2);
+            if (At<u32>(t, 4) != 3 || !w || !h || w > 1024 || h > 1024 || !At<u64>(t, 0x18)) continue; // 3: plain RGBA
+            f = {std::to_string(At<u16>(slots, at + 4)) + "_" + std::to_string(At<u16>(slots, at + 6)) + "_" + std::to_string(At<u16>(slots, at + 8)), level, w, h, At<u64>(t, 0x18)};
+            const u64 closed = At<u64>(slots, at + 0x20);
+            if (!closed) continue; // not everyone has eyes to close
+            const auto c = Memory(closed, 0x20);
+            const int down = At<int>(slots, at + 0x234) * int(w) / 512; // the portrait is 512 of the game's units wide
+            if (At<u32>(c, 4) != 3 || At<u16>(c, 0) != w || !At<u16>(c, 2) || At<u16>(c, 2) > h || !At<u64>(c, 0x18) || down < 0 || down >= int(h)) continue;
+            f.shut = At<u32>(slots, at + 0x64) && At<u32>(slots, at + 0x68); // some expressions never blink
+            f.lids_w = w; f.lids_h = At<u16>(c, 2); f.lids = At<u64>(c, 0x18); f.lids_y = down;
+        }
+        return f;
+    }
+    Bytes Pixels(u64 at, u32 w, u32 h) const { return Memory(at, size_t(w) * h * 4); }
+    Talk ReadTalk() const {
+        const auto table = Memory(Main(0x4A82F38), 64 * 0x40);
+        for (size_t i = 0; i < 64; ++i) {
+            const u64 at = At<u64>(table, i * 0x40);
+            if (!at) continue;
+            const auto w = Memory(at, 0x50);
+            const u64 script = At<u64>(w, 8), message = At<u64>(w, 0x30);
+            if (!At<u32>(w, 0) || !script || !message) continue;
+            const int pages = Get<u16>(message + 0x18), speaker = Get<u16>(message + 0x1A);
+            if (pages < 1 || pages > 64) continue;
+            const int page = std::min<int>(At<u16>(w, 0x48), pages - 1); // finished: the last one stays
+            Talk t{message * 64 + u64(page), {}, {}, Get<u64>(at + 0x250) == Main(0x206110)}; // what draws it
+            const u64 text = Get<u64>(message + 0x20 + u64(page) * 8);
+            Bytes raw;
+            // The last page may lie right before the end of its file's memory. Only it ends in 0: the others run into the next one, which nobody has said yet.
+            const u64 next = page + 1 < pages ? Get<u64>(message + 0x28 + u64(page) * 8) : 0;
+            const size_t most = next > text && next - text < 1024 ? size_t(next - text) : 1024;
+            for (size_t n = most; raw.empty() && n >= (next ? most : 64); n /= 2) try { raw = Memory(text, n); } catch (const std::exception&) {}
+            if (raw.empty() || !p3p_talk::Decode(raw, names, t.text, &t.speaker)) t.text.clear();
+            if (t.speaker.empty() && speaker != 0xFFFF) {
+                const u64 table_at = script + 0x30 + u64(Get<u32>(script + 0x18)) * 16;
+                if (u32(speaker) < Get<u32>(table_at + 8)) {
+                    const auto name = Memory(Get<u64>(Get<u64>(table_at) + u64(speaker) * 8), 48);
+                    if (!p3p_talk::Decode(name, names, t.speaker)) t.speaker.clear();
+                }
+            }
+            return t;
         }
         return {};
     }
@@ -295,26 +516,30 @@ private:
             for (size_t i = 0; i + 1 < raw.size() && raw[i] == 0x80 && raw[i + 1] >= 0x80 && raw[i + 1] <= 0xDE; i += 2) s += char(raw[i + 1] - 0x60);
             return s;
         };
-        names.first = word(0x9B8A38); names.surname = word(0x9B8A4A); names.full = names.first + " " + names.surname;
+        names.surname = word(0x9B8A38); names.first = word(0x9B8A4A); names.full = names.surname + " " + names.first; // this game numbers the two the other way round: 0x81 is the given name
     }
     p3p_talk::Names names;
     /// Work pointer of the first running task with this name, 0 if there is none.
     u64 Task(std::string_view name) const { const auto all = Tasks(name, 1); return all.empty() ? 0 : all[0]; }
     std::vector<u64> Tasks(std::string_view name, size_t most = 16) const {
         std::vector<u64> found;
+        EachTask([&](std::string_view task, u64 work) {
+            if (task == name) found.push_back(work);
+            return found.size() < most;
+        });
+        return found;
+    }
+    template<class F> void EachTask(F&& visit) const {
         const auto heads = Memory(Main(0x1D201AE0), 3 * 8);
         for (size_t h = 0; h < 3; ++h) {
             int left = 512; // a list changed mid-walk must not loop forever
             for (u64 t = At<u64>(heads, h * 8); t && left; --left) {
                 const auto task = Memory(t, 0x58);
-                if (!std::strncmp(reinterpret_cast<const char*>(task.data()), name.data(), 24)) {
-                    found.push_back(At<u64>(task, 0x48));
-                    if (found.size() == most) return found;
-                }
+                const auto* name = reinterpret_cast<const char*>(task.data());
+                if (!visit(std::string_view(name, strnlen(name, 24)), At<u64>(task, 0x48))) return;
                 t = At<u64>(task, 0x50);
             }
         }
-        return found;
     }
     std::string Place() const {
         const u64 work = Task("field 2d panel");
@@ -332,7 +557,7 @@ private:
         return {raw.begin(), end};
     }
     static constexpr u64 Members = 0x4A1C6AC, Stock = 0x4A1C468;
-    struct Unit { bool enemy{}; int id{}, hp{}, sp{}; };
+    struct Unit { bool enemy{}; int id{}, hp{}, sp{}, orders{}; };
     u64 Main(u64 offset) const { return host.main_base + offset; }
     Bytes Memory(u64 at, size_t n) const {
         if (!at || at + n < at || !host.is_mapped(host.userdata, at, n)) throw std::runtime_error("memory unavailable");
@@ -354,8 +579,8 @@ private:
     }
     Unit ReadUnit(u64 action) const {
         const u64 unit = Pointer(action + 0x38);
-        const auto stats = Memory(Pointer(unit + 0xCF0), 12);
-        Unit u{Get<u8>(unit + 0xA2) != 0, At<u16>(stats, 2), At<u16>(stats, 8), At<u16>(stats, 10)};
+        const auto stats = Memory(Pointer(unit + 0xCF0), 0x11);
+        Unit u{Get<u8>(unit + 0xA2) != 0, At<u16>(stats, 2), At<u16>(stats, 8), At<u16>(stats, 10), stats[0x10]};
         if (u.enemy ? u.id >= 368 : u.id < 1 || u.id > 8) throw std::runtime_error("invalid unit");
         return u;
     }

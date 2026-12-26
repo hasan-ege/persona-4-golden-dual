@@ -7,7 +7,7 @@ On dual-screen handhelds such as the AYN Thor it makes the game play like a DS g
 |---|---|
 | Title ID | `010062B01525C000` |
 | Game version | update v0.2.0, build `66B2B6D53549A636` (the only build it accepts) |
-| Companion | 0.3.1, `min_runtime` 22, native module (`android-arm64-v8a`, `linux-x86_64`) |
+| Companion | 0.6.2, `min_runtime` 22, native module (`android-arm64-v8a`, `linux-x86_64`) |
 | Status | early; see [Testing](#testing) |
 
 ## What the bottom screen shows
@@ -17,16 +17,16 @@ On dual-screen handhelds such as the AYN Thor it makes the game play like a DS g
 - **Persona:** your Personas and their skills
 - **Dungeon map:** grows as you explore, with enemies, chests and stairs
 - **Battle:** turn order, the enemy affinities you have discovered and which skill to use; tap to pick commands,
-  skills, Personas and targets
-- **Choices:** tap conversation options and the quick travel menu
+  skills, items, Personas and targets
+- **Conversations:** the message window with the speaker's portrait, blinking as in the game; tap the options and the quick travel menu
+- **Between scenes:** title menu, loading and calendar pages; the bottom screen fades with the top one
 
 What the bottom screen shows is no longer drawn on the top screen. Without a second screen the game draws everything
 on top as usual.
 
 ## Screenshots
 
-Top screen on the left, bottom screen on the right. Taken on PC from 0.4.0, which is still being tested on the
-AYN Thor; the download below is 0.3.1 and looks flatter, without the title and loading pages.
+Top screen on the left, bottom screen on the right. Taken on PC; conversations from 0.6.1, the rest from 0.4.0.
 
 | Title menu | Loading |
 |---|---|
@@ -34,34 +34,45 @@ AYN Thor; the download below is 0.3.1 and looks flatter, without the title and l
 | **Today** | **Weather** |
 | ![Date, weather, level, HP, SP, money and place](docs/screenshots/today.jpg) | ![Weather forecast](docs/screenshots/weather.jpg) |
 
+Conversation choices:
+
+![A question with its options and the speaker's portrait](docs/screenshots/choices.jpg)
+
 Battle commands (lower half of the bottom screen):
 
 <img src="docs/screenshots/battle-commands.jpg" alt="Battle command buttons" width="560">
 
 ## Install
 
-1. Download [`package/010062B01525C000.dsmod.zip`](package/010062B01525C000.dsmod.zip) to your device.
+1. Download the `.dsmod.zip` from [Releases](https://github.com/hasan-ege/persona-4-golden-dual/releases) to your device.
 2. Close the game. In Eden Duo, long-press it → **Add-ons** → **Install** → **Dual screen mods** → pick the file.
 3. Start the game.
 
 You need your own copy of the game with the v0.2.0 update.
 
+## What it changes in the game
+
+**This companion changes your game.** When the game loads it patches the game's code in memory, so that the top screen
+stops drawing what the bottom screen shows. When you tap, it moves the game's menu cursor and presses the game's buttons
+for you, in battles, conversations and quick travel. It does not edit your save, but what you do by touch counts like
+any other play and is saved the next time you save. Keep a backup of your save.
+
 ## How it works
 
-- A native module reads the game's memory. It writes only to its own mailbox, never to game data or saves.
-- A tap becomes the game's own button presses: the module walks the game's cursor to the entry and confirms it.
-- A load plan (24 hooks) stops the top screen from drawing what the bottom screen shows. If the module stops, a
+- A native module reads the game's memory. It writes to its own mailbox and to the game's menu cursors.
+- A tap puts the game's own cursor on the entry and presses A for you, so the game does the rest itself.
+- A load plan (35 hooks) stops the top screen from drawing what the bottom screen shows. If the module stops, a
   countdown runs out and the game draws everything again.
 
 ## Testing
 
-- **PC (Eden Duo, Linux):** conversation choices, quick travel, dungeon map and full battle turns by touch.
-- **AYN Thor:** 0.3.0 runs at 60 FPS outside battle, with the date and choices on the bottom screen. 0.3.1 fixes the
-  choice box flashing on the top screen and has not been run on the Thor yet; neither have battles and dungeons.
+- **PC (Eden Duo, Linux):** 0.6.2 in conversations, choices, a dungeon floor and a battle, including blinking, the text
+  fading in and long lines.
+- **AYN Thor:** 0.3.0 ran at 60 FPS outside battle. 0.6.2 has not been run on the Thor yet; neither have battles and
+  dungeons.
 
 ## Known limits
 
-- In battle, the item list, tactics and skills aimed at an ally are still chosen on the top screen.
 - Commands and skills you cannot use right now are not greyed out.
 - On story days the weather may differ from the forecast.
 - Made for the English game text; other languages fall back to generic names.
@@ -84,7 +95,7 @@ The output of both tools is already in `overlay/packages/`.
 ## License and credits
 
 GPL-3.0-or-later. Built on [igawa6/eden-duo-companions](https://github.com/igawa6/eden-duo-companions) and reuses its
-Persona 3 Portable and Persona 5 Royal code. Made with AI assistance (Claude Code).
+Persona 3 Portable and Persona 5 Royal code.
 
 Apart from the screenshots, the repository contains no game art, and no fonts, audio, keys or saves: art and the font are read from your own copy of the
 game at runtime. Not affiliated with Atlus or SEGA.

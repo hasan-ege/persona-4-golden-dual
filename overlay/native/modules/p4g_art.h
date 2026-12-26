@@ -5,10 +5,20 @@
 //   data_e.cpk -> init_free.bin -> init/camp.arc -> c_main01x2.spr  the menu sheet
 // Picture keys:
 //   module:p4g:fill                      white, tinted by the manifest
-//   module:p4g:bg/<home|page|battle>     1240x1080 page background in the game's menu style
+//   module:p4g:bg/<menu|title|film|say>  1240x1080 page background; menu is the pause menu's
+//   module:p4g:lines, eq/<n>             what moves on it: the coloured lines, an equaliser column n blocks high
+//   module:p4g:fg/<home|page|battle|orders|load|idle>  the dark areas over that background
+//   module:p4g:bg/calendar, sky/<a>.<b>.<lit>, month/<n>  the change of day: its sheet, one day's weather
+//   module:p4g:run/<n>, tv/<n>           loading screen: the running Teddie, the television with noise
 //   module:p4g:map/<cols>x<rows>/<cells>  dungeon floor, 3 hex digits a cell (sides open, doors, mark)
 //   module:p4g:mark/<n>                 sprite n of the game's own dungeon map sheet
-//   module:p4g:row/<w>x<h>/<l|c|r>/<n.n.n>  sheet sprites side by side in a w x h picture
+//   module:p4g:card/<w>x<h>              raised panel to tint, 12 px larger on every side
+//   module:p4g:static/<band|grain>       a skipped scene's static (init_free.bin -> init/camp.arc -> event_skip.spr)
+//   module:p4g:face/<who_expression_clothes>  a portrait the game has open, copied out of its memory (Keep)
+//   module:p4g:next                      the message window's ring, "press to go on"
+//   module:p4g:iris                      to tint: the lower edge of a round hole, radius 1200, centre 732 px above the picture
+//   module:p4g:row/<w>x<h>/<l|c|r>/<n.n.n>  sheet sprites side by side in a w x h picture; from 1000
+//                                        on they are the title screen's (data_e.cpk -> title/title.bin)
 #include "p3p_art.h"
 #include "p5r_font.h"
 #include <map>
@@ -78,12 +88,24 @@ inline void Trim(Image& img) {
 
 class Library {
 public:
+    /// Remembers a portrait for the page to ask for; the game drops its own copy after the conversation.
+    bool Has(const std::string& id) { std::scoped_lock guard{faces_lock_}; return std::ranges::any_of(faces_, [&](const auto& f) { return f.first == id; }); }
+    void Keep(std::string id, Image face) {
+        std::scoped_lock guard{faces_lock_};
+        if (faces_.size() >= 12) faces_.erase(faces_.begin()); // six portraits of 4 MB and their closed eyes
+        faces_.emplace_back(std::move(id), std::move(face));
+    }
     bool Load(const EdenDsmodHostApi& host, std::string_view key, Image& out) {
         if (!key.starts_with("module:p4g:")) return false;
         key.remove_prefix(11);
         if (key == "fill") {
             out = {8, 8, std::vector<uint8_t>(8 * 8 * 4, 0xff)};
             return true;
+        }
+        if (key.starts_with("face/")) {
+            std::scoped_lock guard{faces_lock_};
+            for (const auto& [id, face] : faces_) if (id == key.substr(5)) { out = face; return true; }
+            return false;
         }
         std::scoped_lock guard{lock_};
         if (!tried_) {
@@ -95,9 +117,28 @@ public:
                 sheet_.assign(sheet.begin(), sheet.end());
             }
         }
+        if (key.starts_with("card/")) return Card(key.substr(5), out);
         if (key.starts_with("map/")) return Map(key.substr(4), host, out);
         if (uint32_t n{}; key.starts_with("mark/") && p3p_art::Number(key.substr(5), 10, 99, n)) return Mark(host, n, out);
-        if (key == "bg/home" || key == "bg/page" || key == "bg/battle") {
+        if (uint32_t n{}; key.starts_with("run/") && p3p_art::Number(key.substr(4), 10, 11, n)) return Runner(host, n, out);
+        if (uint32_t n{}; key.starts_with("tv/") && p3p_art::Number(key.substr(3), 10, 3, n)) return Television(host, n, out);
+        if (title_.empty() && key.starts_with("row/") && key.substr(key.rfind('/') + 1).starts_with("10"))
+            ReadMember(host, "title/title.bin", "p4g_menu01spr.spr", title_);
+        if (listings_.empty() && key.starts_with("row/") && key.substr(key.rfind('/') + 1).starts_with("20")) listings_ = Nested(host, Tv, "tv_listings01spr.spr");
+        if (key == "bg/menu") { Menu(out); return true; }
+        if (key == "bg/calendar") { CalendarSheet(out); return true; }
+        if (uint32_t n{}; key.starts_with("month/") && p3p_art::Number(key.substr(6), 10, 12, n) && n) return Month(n, out);
+        if (key.starts_with("sky/")) return Sky(key.substr(4), out);
+        if (key == "static/band" || key == "static/grain") return Tape(host, key == "static/band" ? 2 : 3, out);
+        if (key == "next") { Next(out); return true; }
+        if (key == "iris") { Iris(out); return true; }
+        if (key == "lines") { Lines(out); return true; }
+        if (uint32_t n{}; key.starts_with("eq/") && p3p_art::Number(key.substr(3), 10, 7, n)) return Equaliser(n, out);
+        if (key == "bg/title" || key == "fg/load" || key == "bg/film" || key == "bg/say" || key == "fg/idle") {
+            Scenery(key.substr(3), out);
+            return true;
+        }
+        if (key == "fg/home" || key == "fg/page" || key == "fg/battle" || key == "fg/orders") {
             Background(key.substr(3), out);
             return true;
         }
@@ -105,6 +146,242 @@ public:
     }
 
 private:
+    std::mutex faces_lock_;
+    std::vector<std::pair<std::string, Image>> faces_;
+    static constexpr const char* Tv = "user_community/userCommunity.arc"; // the TV Listings screen
+    /// A file out of an archive inside init_free.bin.
+    static std::vector<uint8_t> Nested(const EdenDsmodHostApi& host, const char* archive, const std::string& name) {
+        std::vector<uint8_t> arc;
+        std::vector<p5r_assets::PakEntry> members;
+        if (!ReadMember(host, "init_free.bin", archive, arc) || !p5r_assets::ParsePak(arc, members)) return {};
+        const auto found = p5r_assets::PakFind(members, name);
+        return {found.begin(), found.end()};
+    }
+    const Image* Texture(const EdenDsmodHostApi& host, const char* archive, const std::string& name) {
+        auto [it, fresh] = textures_.try_emplace(name);
+        if (fresh)
+            if (const auto tmx = Nested(host, archive, name); !tmx.empty()) p3p_art::DecodeTmx(tmx, 0, it->second);
+        return it->second.w ? &it->second : nullptr;
+    }
+    const Image* LoadingArt(const EdenDsmodHostApi& host, const std::string& name) { return Texture(host, "init/loading.arc", name); }
+    /// Cuts w x h pixels out of a picture.
+    static Image Crop(const Image& from, uint32_t x, uint32_t y, uint32_t w, uint32_t h) {
+        Image out{w, h, std::vector<uint8_t>(size_t(w) * h * 4)};
+        for (uint32_t r = 0; r < h; ++r) std::memcpy(&out.rgba[size_t(r) * w * 4], &from.rgba[(size_t(y + r) * from.w + x) * 4], size_t(w) * 4);
+        return out;
+    }
+    /// The pause menu's yellow, turning orange in the upper right corner.
+    static void Menu(Image& out) {
+        constexpr int W = 1240, H = 1080;
+        out = {W, H, std::vector<uint8_t>(size_t(W) * H * 4, 0xff)};
+        for (int y = 0; y < H; ++y)
+            for (int x = 0; x < W; ++x) {
+                const float t = std::clamp(1.18f - std::hypot(float(W - x), float(y) - 90) / 620, 0.0f, 1.0f);
+                uint8_t* o = &out.rgba[(size_t(y) * W + size_t(x)) * 4];
+                o[1] = uint8_t(244.5f - 66 * t); o[2] = uint8_t(36.5f - 29 * t);
+            }
+    }
+    /// The black sheet and yellow column of the game's change of day.
+    static void CalendarSheet(Image& out) {
+        constexpr int W = 1240, H = 1080;
+        out = {W, H, std::vector<uint8_t>(size_t(W) * H * 4, 0xff)};
+        for (int y = 0; y < H; ++y)
+            for (int x = 0; x < W; ++x) {
+                uint8_t* o = &out.rgba[(size_t(y) * W + size_t(x)) * 4];
+                if (x >= 40 && x < 320) { o[1] = uint8_t(252 - 54 * y / H); o[2] = 0; continue; }
+                o[0] = o[1] = o[2] = uint8_t(34 * std::clamp(1.2f - std::hypot(float(x) - 300, float(y)) / 620, 0.0f, 1.0f));
+            }
+    }
+    static bool Tape(const EdenDsmodHostApi& host, size_t texture, Image& out) {
+        std::vector<size_t> textures;
+        std::vector<p3p_art::Sprite> sprites;
+        const auto sheet = Nested(host, "init/camp.arc", "event_skip.spr");
+        return p3p_art::ParseSpr(sheet, textures, sprites) && texture < textures.size() && p3p_art::DecodeTmx(sheet, textures[texture], out);
+    }
+    static void Next(Image& out) {
+        constexpr int Size = 100;
+        out = {Size, Size, std::vector<uint8_t>(Size * Size * 4)};
+        for (int y = 0; y < Size; ++y)
+            for (int x = 0; x < Size; ++x) {
+                const float dx = float(x) + 0.5f - Size / 2, dy = float(y) + 0.5f - Size / 2, r = std::hypot(dx, dy);
+                const float gap = dy > 0 ? 18 - std::abs(dx) : -9.0f; // the ring is open at the bottom
+                const float in = std::max(23 - r, std::min(5 - std::abs(r - 42), -gap));
+                uint8_t* o = &out.rgba[size_t(y * Size + x) * 4];
+                o[0] = 255; o[1] = 160; o[2] = 10; o[3] = uint8_t(255 * std::clamp(in + 0.5f, 0.0f, 1.0f));
+            }
+    }
+    static void Iris(Image& out) {
+        constexpr int W = 1900, H = 468, Above = 732;
+        out.w = W; out.h = H; out.rgba.assign(size_t(W) * H * 4, 255);
+        for (int y = 0; y < H; ++y)
+            for (int x = 0; x < W; ++x)
+                out.rgba[(size_t(y) * W + x) * 4 + 3] = uint8_t(std::lround(255 * std::clamp(std::hypot(x + 0.5 - W / 2, y + 0.5 + Above) - (Above + H) + 1.5, 0.0, 1.0)));
+    }
+    /// The month as the calendar writes it: large, black, turned to the right, cut off by the column.
+    bool Month(uint32_t month, Image& out) {
+        const std::string digits = std::to_string(month);
+        constexpr int W = 280, H = 330;
+        out = {W, H, std::vector<uint8_t>(size_t(W) * H * 4)};
+        const float cos = std::cos(0.38f), sin = std::sin(0.38f), high = digits.size() > 1 ? 190 : 250, wide = high * (digits.size() > 1 ? 0.62f : 0.95f);
+        static constexpr uint8_t ink[3]{};
+        for (size_t i = 0; i < digits.size(); ++i) {
+            const Image* s = Sprite(uint32_t(2 + digits[i] - '0'));
+            if (!s) return false;
+            const float cx = W / 2.0f + (float(i) - float(digits.size() - 1) / 2) * wide * 0.95f;
+            for (int y = 0; y < H; ++y)
+                for (int x = 0; x < W; ++x) {
+                    float sum = 0;
+                    for (int k = 0; k < 9; ++k) { // 3 x 3 samples a pixel, each interpolated
+                        const float dx = float(x) + float(k % 3) / 3 - cx, dy = float(y) + float(k / 3) / 3 - H / 2.0f;
+                        const float u = ((dx * cos + dy * sin) / wide + 0.5f) * float(s->w) - 0.5f, v = ((dy * cos - dx * sin) / high + 0.5f) * float(s->h) - 0.5f;
+                        const int ux = int(std::floor(u)), vy = int(std::floor(v));
+                        const auto a = [&](int px, int py) { return px < 0 || py < 0 || px >= int(s->w) || py >= int(s->h) ? 0.0f : float(s->rgba[(size_t(py) * s->w + size_t(px)) * 4 + 3]); };
+                        const float fx = u - float(ux), fy = v - float(vy);
+                        sum += (a(ux, vy) * (1 - fx) + a(ux + 1, vy) * fx) * (1 - fy) + (a(ux, vy + 1) * (1 - fx) + a(ux + 1, vy + 1) * fx) * fy;
+                    }
+                    if (sum > 0) Blend(&out.rgba[size_t(y * W + x) * 4], ink, std::clamp((sum / 9 / 255 - 0.5f) * 3 + 0.5f, 0.0f, 1.0f));
+                }
+        }
+        return true;
+    }
+    /// A day's weather as the calendar shows it: "<morning>.<rest>.<1 if in colour>", numbers of menu sprites; two that differ share the tile.
+    bool Sky(std::string_view spec, Image& out) {
+        const auto a = spec.find('.'), b = spec.rfind('.');
+        uint32_t half[2]{}, lit{};
+        if (a == spec.npos || a == b || !p3p_art::Number(spec.substr(0, a), 10, 999, half[0]) || !p3p_art::Number(spec.substr(a + 1, b - a - 1), 10, 999, half[1]) ||
+            !p3p_art::Number(spec.substr(b + 1), 10, 1, lit)) return false;
+        constexpr int S = 200;
+        out = {S, S, std::vector<uint8_t>(size_t(S) * S * 4)};
+        const auto each = [&](auto&& paint) { for (int y = 0; y < S; ++y) for (int x = 0; x < S; ++x) paint(float(x) + 0.5f, float(y) + 0.5f, &out.rgba[size_t(y * S + x) * 4]); };
+        const auto cover = [](float x, float y) { // rounded tile
+            const float qx = std::max(std::abs(x - S / 2.0f) - S / 2.0f + 16, 0.0f), qy = std::max(std::abs(y - S / 2.0f) - S / 2.0f + 16, 0.0f);
+            return std::clamp(16.5f - std::hypot(qx, qy), 0.0f, 1.0f);
+        };
+        static constexpr uint8_t tile[3]{40, 40, 40};
+        each([&](float x, float y, uint8_t* o) { Blend(o, tile, cover(x, y)); });
+        const bool split = half[0] != half[1];
+        for (int k = 0; k < (split ? 2 : 1); ++k) {
+            const Image* s = Sprite(half[k]);
+            if (!s) return false;
+            Image icon = *s;
+            p3p_art::Resize(icon, uint32_t(float(icon.h) * (split ? 118.0f : 150.0f) / float(std::max(icon.w, icon.h))));
+            const int cx = split ? k ? 134 : 66 : 100, x0 = cx - int(icon.w) / 2, y0 = cx - int(icon.h) / 2;
+            uint8_t rgb[3]{140, 140, 140};
+            if (lit) { // the game colours them: rain blue, sun orange
+                const uint32_t c = half[k] == 262 || half[k] == 263 ? 0x3C82F0 : half[k] == 260 ? 0xFF9620 : half[k] == 258 ? 0xFFF424 : 0xB4B4B4;
+                for (int i = 0; i < 3; ++i) rgb[i] = uint8_t(c >> (16 - 8 * i));
+            }
+            each([&](float x, float y, uint8_t* o) {
+                const int sx = int(x) - x0, sy = int(y) - y0;
+                if (sx < 0 || sy < 0 || sx >= int(icon.w) || sy >= int(icon.h)) return;
+                const float side = split ? std::clamp((k ? x + y - S : S - x - y) * 0.7f, 0.0f, 1.0f) : 1.0f;
+                Blend(o, rgb, float(icon.rgba[(size_t(sy) * icon.w + size_t(sx)) * 4 + 3]) / 255 * side * cover(x, y));
+            });
+        }
+        if (split) each([&](float x, float y, uint8_t* o) { if (std::abs(x + y - S) < 9) o[3] = 0; }); // the diagonal shows what is behind
+        return true;
+    }
+    /// The coloured lines that run beside the pause menu: {left edge at 1280 wide, colour from, to}.
+    static void Lines(Image& out) {
+        struct Line { float x; uint32_t from, to; };
+        static constexpr Line lines[]{{53, 0xFF9C22, 0xFF9C22}, {60, 0, 0}, {69, 0xFF9238, 0xFFB311}, {99, 0xFFC10E, 0xFFC10E}, {107, 0xBEB8AE, 0xC4BEB3},
+            {115, 0xFFF424, 0xFFF424}, {120, 0xC8CACA, 0xF7FBFB}, {144, 0xB6968C, 0xB6968C}, {165, 0x5B30FF, 0x5B30FF}, {173, 0xF4F7F7, 0xF4F7F7}, {179, 0xF9A200, 0xF9A200},
+            {187, 0xDEF269, 0xDEF269}, {192, 0xFFF424, 0xFFF424}, {200, 0x9468F0, 0x7A3AA8}, {219, 0xFF6A10, 0xFF9620}, {235, 0xFFF424, 0xFFF424}, {245, 0xE8E8E8, 0xB4B4B4},
+            {261, 0x252525, 0x252525}, {269, 0x707070, 0x8C8C8C}, {278, 0, 0}};
+        constexpr int W = 256, H = 8; // the same in every row
+        out = {W, H, std::vector<uint8_t>(size_t(W) * H * 4)};
+        const float scale = float(W) / (278 - 53);
+        for (size_t i = 0; i + 1 < std::size(lines); ++i)
+            for (int x = 0; x < W; ++x) {
+                const float left = (lines[i].x - 53) * scale, right = (lines[i + 1].x - 53) * scale;
+                const float cover = std::min({1.0f, float(x) + 1 - left, right - float(x)}), t = std::clamp((float(x) - left) / (right - left), 0.0f, 1.0f);
+                if (cover <= 0 || !lines[i].from) continue;
+                uint8_t rgb[3];
+                for (int c = 0; c < 3; ++c) rgb[c] = uint8_t(float(lines[i].from >> (16 - 8 * c) & 255) * (1 - t) + float(lines[i].to >> (16 - 8 * c) & 255) * t);
+                for (int y = 0; y < H; ++y) Blend(&out.rgba[size_t(y * W + x) * 4], rgb, cover);
+            }
+    }
+    /// One column of the pause menu's equaliser, n of 7 blocks high, the top one bright. The block is the game's.
+    bool Equaliser(uint32_t n, Image& out) {
+        constexpr int W = 100, H = 259, Step = 37, BlockH = 33;
+        const Image* block = Sprite(420);
+        if (!block) return false;
+        out = {W, H, std::vector<uint8_t>(size_t(W) * H * 4)};
+        static constexpr uint8_t white[3]{255, 255, 255};
+        for (uint32_t i = 0; i < n; ++i)
+            for (int y = 0; y < BlockH; ++y)
+                for (int x = 0; x < W; ++x) {
+                    const size_t sx = size_t(x) * block->w / W, sy = size_t(y) * block->h / BlockH;
+                    const float a = float(block->rgba[(sy * block->w + sx) * 4 + 3]) / 255 * (i + 1 == n ? 0.34f : 0.13f);
+                    if (a > 0) Blend(&out.rgba[(size_t(H - int(i + 1) * Step + y) * W + size_t(x)) * 4], white, a);
+                }
+        return true;
+    }
+    bool Runner(const EdenDsmodHostApi& host, uint32_t n, Image& out) {
+        const Image* sheet = LoadingArt(host, "kuma_run01.tmx"); // 8 x 4 pictures of 128
+        if (!sheet || sheet->w < 1024 || sheet->h < 512) return false;
+        out = Crop(*sheet, n % 8 * 128, n / 8 * 128, 128, 128);
+        for (size_t i = 0; i < out.rgba.size(); ++i) out.rgba[i] = i % 4 == 3 ? uint8_t(std::min(255, out.rgba[i] * 2)) : 26; // solid, in the menu's ink
+        p3p_art::Resize(out, 300);
+        return true;
+    }
+    bool Television(const EdenDsmodHostApi& host, uint32_t n, Image& out) {
+        const Image *tv = LoadingArt(host, "mini_tv.tmx"), *noise = LoadingArt(host, "tvEffectA.tmx");
+        if (!tv || !noise || noise->w < 128 || noise->h < 128) return false;
+        out = *tv;
+        p3p_art::Resize(out, 640);
+        if (out.w != out.h) return false;
+        // The set is drawn as an outline: noise fills what it encloses around the middle.
+        const int S = int(out.w);
+        for (int y = 0; y < S * 3 / 10; ++y) // a loose dial lies in the corner of the picture
+            for (int x = S * 85 / 100; x < S; ++x) out.rgba[(size_t(y) * S + size_t(x)) * 4 + 3] = 0;
+        std::vector<uint8_t> seen(size_t(S) * S);
+        std::vector<int> todo{S * 55 / 100 * S + S * 42 / 100};
+        seen[size_t(todo[0])] = 1;
+        while (!todo.empty()) {
+            const int at = todo.back(), x = at % S, y = at / S;
+            todo.pop_back();
+            uint8_t* o = &out.rgba[size_t(at) * 4];
+            const float a = o[3] / 255.0f;
+            const uint8_t* p = &noise->rgba[((size_t(y / 5) + n * 37) % 128 * noise->w + (size_t(x / 5) + n * 53) % 128) * 4];
+            const float grey = float(p[0] + p[1] + p[2]) / 3 * (y / 4 % 2 ? 0.7f : 1.0f);
+            for (int c = 0; c < 3; ++c) o[c] = uint8_t(o[c] * a + grey * (1 - a));
+            o[3] = 255;
+            if (a > 0.6f) continue;
+            for (const auto [dx, dy] : {std::pair{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                const int nx = x + dx, ny = y + dy, to = ny * S + nx;
+                if (nx < 0 || ny < 0 || nx >= S || ny >= S || seen[size_t(to)]) continue;
+                seen[size_t(to)] = 1; todo.push_back(to);
+            }
+        }
+        return true;
+    }
+    /// A raised w x h panel to tint, with 12 px around it for its shadow.
+    static bool Card(std::string_view size, Image& out) {
+        constexpr int E = 12;
+        const auto by = size.find('x');
+        uint32_t w{}, h{};
+        if (by == size.npos || !p3p_art::Number(size.substr(0, by), 10, 1240, w) || !p3p_art::Number(size.substr(by + 1), 10, 1080, h) || !w || !h) return false;
+        out = {w + 2 * E, h + 2 * E, {}};
+        out.rgba.resize(size_t(out.w) * out.h * 4);
+        const auto inside = [&](float x, float y) { // signed px inside the rounded panel
+            const float r = std::min(9.0f, float(h) / 2), qx = std::abs(x - float(w) / 2) - float(w) / 2 + r, qy = std::abs(y - float(h) / 2) - float(h) / 2 + r;
+            return r - std::hypot(std::max(qx, 0.0f), std::max(qy, 0.0f)) - std::min(std::max(qx, qy), 0.0f);
+        };
+        for (uint32_t py = 0; py < out.h; ++py)
+            for (uint32_t px = 0; px < out.w; ++px) {
+                const float x = float(px) + 0.5f - E, y = float(py) + 0.5f - E, d = inside(x, y);
+                uint8_t* o = &out.rgba[(size_t(py) * out.w + px) * 4];
+                static constexpr uint8_t black[3]{};
+                Blend(o, black, std::clamp(inside(x - 2, y - 6) / 9 + 0.45f, 0.0f, 1.0f) * 0.5f);
+                float v = 252 - 52 * std::max(0.0f, y) / float(h);       // light from above
+                if (y < 3.5f) v = 255;                                   // lit rim
+                if (y > float(h) - 5) v = 135;                           // the edge that faces down
+                const uint8_t c[3]{uint8_t(v), uint8_t(v), uint8_t(v)};
+                Blend(o, c, std::clamp(d + 0.5f, 0.0f, 1.0f));
+            }
+        return true;
+    }
     bool Mark(const EdenDsmodHostApi& host, uint32_t n, Image& out) {
         if (marks_.empty()) ReadMember(host, "init_free.bin", "smap/i_mini_map01x2.spr", marks_);
         if (marks_.empty() || !p3p_art::SpriteImage(marks_, n, out, 2)) return false;
@@ -154,7 +431,7 @@ private:
     }
     const Image* Sprite(uint32_t n) {
         auto [it, fresh] = sprites_.try_emplace(n);
-        if (fresh && p3p_art::SpriteImage(sheet_, n, it->second, 2)) {
+        if (fresh && p3p_art::SpriteImage(n < 1000 ? sheet_ : n < 2000 ? title_ : listings_, n % 1000, it->second, 2)) {
             Trim(it->second);
             // Plain masks are stored black; the game colours them, so make them white to tint.
             auto& px = it->second.rgba;
@@ -198,28 +475,113 @@ private:
         }
         return true;
     }
-    void Background(std::string_view kind, Image& out) {
+    /// Backdrops of the pages outside of play, after the game's title screen and message window.
+    static void Scenery(std::string_view kind, Image& out) {
         constexpr int W = 1240, H = 1080;
-        static constexpr uint8_t yellow[3]{255, 216, 0}, band[3]{255, 228, 70}, light[3]{255, 238, 130}, ink[3]{26, 26, 26}, white[3]{255, 255, 255};
+        struct Rgb { float r, g, b; };
         out = {W, H, std::vector<uint8_t>(size_t(W) * H * 4)};
-        const auto paint = [&](auto&& distance, const uint8_t* rgb) { // distance: signed px inside the shape
+        const auto each = [&](auto&& colour) { // colour(x, y, rgb) edits the pixel in place
+            for (int y = 0; y < H; ++y)
+                for (int x = 0; x < W; ++x) {
+                    uint8_t* o = &out.rgba[(size_t(y) * W + size_t(x)) * 4];
+                    Rgb c{float(o[0]), float(o[1]), float(o[2])};
+                    colour(float(x) + 0.5f, float(y) + 0.5f, c);
+                    o[0] = uint8_t(c.r + 0.5f); o[1] = uint8_t(c.g + 0.5f); o[2] = uint8_t(c.b + 0.5f); o[3] = 255;
+                }
+        };
+        const auto mix = [](Rgb a, Rgb b, float t) { t = std::clamp(t, 0.0f, 1.0f); return Rgb{a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t, a.b + (b.b - a.b) * t}; };
+        constexpr Rgb ink{26, 26, 26};
+        const auto over = [&](auto&& alpha, const uint8_t* rgb) { // on a transparent picture
             for (int y = 0; y < H; ++y)
                 for (int x = 0; x < W; ++x)
-                    if (const float a = std::clamp(distance(float(x) + 0.5f, float(y) + 0.5f) + 0.5f, 0.0f, 1.0f); a > 0)
+                    if (const float a = std::clamp(alpha(float(x) + 0.5f, float(y) + 0.5f), 0.0f, 1.0f); a > 0) Blend(&out.rgba[(size_t(y) * W + size_t(x)) * 4], rgb, a);
+        };
+        static constexpr uint8_t shadow[3]{90, 50, 0}, edge[3]{255, 255, 255};
+        const auto pool = [](float cy) { // on the ground under the television
+            return [cy](float x, float y) { return 0.5f * std::clamp(1.25f - std::hypot((x - 620) / 300, (y - cy) / 42), 0.0f, 1.0f); };
+        };
+        if (kind == "title") {
+            each([&](float x, float y, Rgb& c) { c = mix({5, 0, 62}, {60, 0, 222}, std::hypot(x - W / 2, (y - 430) * 1.05f) / 830); });
+        } else if (kind == "idle") {
+            over(pool(790), shadow);
+        } else if (kind == "load") {
+            over(pool(582), shadow);
+            const auto depth = [](float x, float y) { return y - (900 - x * 30 / W); }; // the ground, leaning up to the right
+            over([&](float x, float y) { return std::clamp((depth(x, y) + 60) / 60, 0.0f, 1.0f) * 0.3f; }, shadow);
+            over([&](float x, float y) { return depth(x, y) + 15.5f; }, edge);
+            for (int y = 860; y < H; ++y)
+                for (int x = 0; x < W; ++x)
+                    if (const float d = depth(float(x) + 0.5f, float(y) + 0.5f); d > -0.5f) {
+                        const Rgb c = mix({74, 74, 80}, ink, d / 110);
+                        const uint8_t rgb[3]{uint8_t(c.r), uint8_t(c.g), uint8_t(c.b)};
+                        Blend(&out.rgba[(size_t(y) * W + size_t(x)) * 4], rgb, std::min(1.0f, d + 0.5f));
+                    }
+        } else if (kind == "film") {
+            each([&](float x, float y, Rgb& c) { c = mix({62, 62, 78}, {5, 5, 8}, std::hypot(x - W / 2, y - 430) / 680); });
+            static constexpr uint8_t glow[3]{120, 120, 150};
+            over(pool(742), glow);
+        } else { // say: the message window, its name tab and coloured edges. What lies outside stays clear: the portrait stands behind it.
+            std::vector<uint8_t> solid(size_t(W) * H);
+            const Rgb yellow{255, 245, 37};
+            const auto quad = [&](std::array<std::array<float, 2>, 4> p, auto&& paint) { // clockwise
+                each([&](float x, float y, Rgb& c) {
+                    float d = 1e9f;
+                    for (size_t i = 0; i < 4; ++i) {
+                        const auto a = p[i], b = p[(i + 1) % 4];
+                        const float dx = b[0] - a[0], dy = b[1] - a[1];
+                        d = std::min(d, (dx * (y - a[1]) - dy * (x - a[0])) / std::hypot(dx, dy));
+                    }
+                    if (d <= -0.5f) return;
+                    c = mix(c, paint(x, y), d + 0.5f);
+                    solid[size_t(y) * W + size_t(x)] = 255;
+                });
+            };
+            const auto orange = [&](float x, float) { return mix({255, 172, 20}, {255, 118, 0}, x / 1000); };
+            each([&](float, float, Rgb& c) { c = yellow; }); // no dark seam around the edges
+            quad({{{128, 622}, {1240, 700}, {1240, 760}, {118, 760}}}, [&](float, float) { return yellow; });
+            quad({{{44, 640}, {1240, 716}, {1240, 760}, {34, 760}}}, orange);
+            quad({{{1196, 712}, {1232, 716}, {1214, 1064}, {700, 1068}}}, [&](float, float) { return yellow; });
+            quad({{{1190, 708}, {1216, 712}, {1200, 1054}, {760, 1058}}}, [&](float, float) { return Rgb{255, 84, 0}; });
+            quad({{{16, 712}, {1192, 712}, {1192, 1046}, {16, 1046}}}, [&](float x, float y) {
+                return mix({148, 126, 81}, {90, 76, 46}, std::hypot((x - 604) / 590, (y - 880) / 380));
+            });
+            for (size_t i = 0; i < solid.size(); ++i) if (!solid[i]) out.rgba[i * 4 + 3] = 0;
+        }
+    }
+    void Background(std::string_view kind, Image& out) {
+        constexpr int W = 1240, H = 1080;
+        static constexpr uint8_t ink[3]{26, 26, 26}, white[3]{255, 255, 255}, black[3]{};
+        out = {W, H, std::vector<uint8_t>(size_t(W) * H * 4)};
+        const auto shade = [&](auto&& distance, float soft, float most, const uint8_t* rgb) { // distance: signed px inside the shape
+            for (int y = 0; y < H; ++y)
+                for (int x = 0; x < W; ++x)
+                    if (const float a = std::clamp(distance(float(x) + 0.5f, float(y) + 0.5f) / soft + 0.5f, 0.0f, 1.0f) * most; a > 0)
                         Blend(&out.rgba[(size_t(y) * W + size_t(x)) * 4], rgb, a);
+        };
+        const auto paint = [&](auto&& distance, const uint8_t* rgb) { shade(distance, 1, 1, rgb); };
+        // A black shape that stands off the page: a soft shadow below, light falling on its upper part, a lit rim.
+        const auto raised = [&](auto&& distance, float top, float bottom) {
+            shade([&](float x, float y) { return distance(x - 7, y - 13) - 4; }, 26, 0.42f, black);
+            paint(distance, ink);
+            static constexpr uint8_t lit[3]{104, 104, 112};
+            for (int y = 0; y < H; ++y)
+                for (int x = 0; x < W; ++x)
+                    if (const float d = distance(float(x) + 0.5f, float(y) + 0.5f); d > 0) {
+                        const float fall = std::clamp((bottom - float(y)) / (bottom - top), 0.0f, 1.0f);
+                        const float sheen = std::fmod(float(x) + float(y) * 0.65f + 300, 520.0f) < 210 ? 0.07f : 0.0f;
+                        const float rim = d < 3 && distance(float(x) + 0.5f, float(y) - 4.5f) < 0 ? 0.5f : 0.0f;
+                        Blend(&out.rgba[(size_t(y) * W + size_t(x)) * 4], lit, std::min(1.0f, 0.42f * fall * fall + sheen + rim));
+                    }
         };
         const auto pill = [&](float x0, float y0, float x1, float y1) {
             const float r = (y1 - y0) / 2;
-            paint([=](float x, float y) { return r - std::hypot(x - std::clamp(x, x0 + r, x1 - r), y - (y0 + r)); }, ink);
+            raised([=](float x, float y) { return r - std::hypot(x - std::clamp(x, x0 + r, x1 - r), y - (y0 + r)); }, y0, y1);
         };
         const auto slab = [&](float top, float bottom) { // black, leaning up to the right, white upper edge
+            shade([=](float x, float y) { const float s = x * 30 / W; return std::min(y - (top - s), bottom + 12 - s - y); }, 30, 0.45f, black);
             paint([=](float x, float y) { const float s = x * 30 / W; return std::min(y - (top - 15 - s), top - s - y); }, white);
-            paint([=](float x, float y) { const float s = x * 30 / W; return std::min(y - (top - s), bottom - s - y); }, ink);
+            raised([=](float x, float y) { const float s = x * 30 / W; return std::min(y - (top - s), bottom - s - y); }, top, bottom);
         };
-        paint([](float, float) { return 1.0f; }, yellow);
-        struct Stripe { float x, w; const uint8_t* c; };
-        for (const auto& s : {Stripe{-250, 170, band}, {60, 60, light}, {760, 230, band}, {1090, 50, light}})
-            paint([&](float x, float y) { const float left = s.x + 700 * (1 - y / H); return std::min(x - left, left + s.w - x) * 0.84f; }, s.c);
         if (kind == "home") {
             if (const Image* s = Sprite(255)) { // the date dial's arc
                 Image arc = *s;
@@ -232,14 +594,14 @@ private:
         } else if (kind == "page") {
             slab(150, 960);
         } else {
-            slab(215, 575);
-            slab(655, 1120);
+            kind == "battle" ? slab(215, 575) : slab(655, 1120);
         }
-        if (kind != "battle") pill(-100, 965, 1340, 1065);
+        if (kind == "home" || kind == "page") pill(-100, 965, 1340, 1065);
     }
     std::mutex lock_;
     bool tried_{};
-    std::vector<uint8_t> sheet_, marks_;
+    std::vector<uint8_t> sheet_, marks_, title_, listings_;
+    std::map<std::string, Image> textures_;
     std::map<uint32_t, Image> sprites_;
 };
 } // namespace p4g_art

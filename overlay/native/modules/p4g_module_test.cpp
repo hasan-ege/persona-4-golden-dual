@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "p4g_reader.h"
 #include <cstdio>
+#include <cstring>
 using namespace p4g;
 #define CHECK(x) do { if (!(x)) { std::fprintf(stderr, "failed: %s\n", #x); return 1; } } while (0)
 int main() {
@@ -14,27 +15,52 @@ int main() {
     CHECK(!std::strcmp(AffinityLabel(0x0800), "Wk") && !std::strcmp(AffinityLabel(0x0014), "-") && !std::strcmp(AffinityLabel(0x0100), "Nul"));
     CHECK((Skill{0, 0, 14, 1, "a"}).Cost(408) == "58 HP" && (Skill{0, 0, 18, 1, "a"}).Cost(408) == "74 HP" && (Skill{0, 0, 16, 1, "a"}).Cost(408) == "66 HP"); // as the game lists them
     CHECK((Skill{0, 0, 14, 1, "a"}).Cost(0) == "14% HP" && (Skill{0, 0, 4, 2, "a"}).Cost(408) == "4 SP");
-    // The drive walks a cursor to the tapped row, one press per Spacing samples, then confirms.
-    const auto run = [](Mode mode, int from, int goal, int skip, bool moves, int& presses) {
-        Drive d; d.Start(mode, goal); int cursor = from; presses = 0;
-        for (int i = 0; i < 1000 && d.Active(); ++i) {
-            const Button b = d.Step(mode, cursor);
-            if (b == Button::A) return cursor;
-            if (b == Button::None) continue;
-            ++presses;
-            const int step = b == Button::Up ? -1 : 1;
-            if (moves) { cursor += step; if (cursor == skip) cursor += step; if (mode == Mode::Target) cursor %= 3; }
-        }
-        return -1;
+    // A tap puts the cursor on the row and confirms it only once the game has kept it there.
+    const auto run = [](int from, int goal, int kept, int closes, int& presses) {
+        Drive d; d.Start(Mode::Ring, goal); int cursor = from, writes = 0; presses = 0;
+        for (int i = 0; i < 60 && d.Active(); ++i)
+            presses += d.Step(i >= closes ? Mode::Target : Mode::Ring, cursor, [&](int g) { ++writes; cursor = kept < 0 ? g : kept; return true; }) == Button::A;
+        return !d.Active() && writes == (from != goal);
     };
     int n = 0;
-    CHECK(run(Mode::Ring, 3, 4, -9, true, n) == 4 && n == 1);
-    CHECK(run(Mode::Ring, 3, 0, 1, true, n) == 0 && n == 2);
-    CHECK(run(Mode::Ring, 3, 1, 1, true, n) == -1);          // greyed command: gives up, presses nothing else
-    CHECK(run(Mode::Target, 2, 1, -9, true, n) == 1 && n == 2); // wraps around
-    CHECK(run(Mode::Target, 0, 1, -9, false, n) == 0);       // hits all: confirms as it is
-    CHECK(run(Mode::Skills, 0, 1, -9, false, n) == -1);      // cursor will not move: never confirms the wrong skill
-    Drive gone; gone.Start(Mode::Skills, 2);
-    CHECK(gone.Step(Mode::Target, 0) == Button::None && !gone.Active());
+    CHECK(run(3, 0, -1, 9, n) && n == 1);
+    CHECK(run(3, 3, -1, 9, n) && n == 1);   // there already
+    CHECK(run(3, 1, 3, 9, n) && n == 0);    // the game puts it back: nothing is pressed
+    CHECK(run(3, 0, -1, 2, n) && n == 0);   // the menu changed meanwhile
+    CHECK(run(3, 3, -1, 60, n) && n == 2);  // the press was swallowed: once more, and no further
+    // The game's fades: closing, closed, opening, none; the wipe leaves ten frames out.
+    CHECK(FadeAt(0, 3, 30, 0).amount == 0 && FadeAt(2, 3, 30, 15).amount == 0.5f && FadeAt(3, 1, 30, 0).amount == 1 && FadeAt(5, 1, 5, 1).amount == 0.2f);
+    CHECK(FadeAt(2, 2, 30, 25).amount == 1 && FadeAt(5, 2, 30, 10).amount == 0 && FadeAt(5, 2, 30, 20).amount == 0.5f && FadeAt(5, 1, 0, 0).amount == 1);
+    std::array<float, 96> letter; letter.fill(3); letter['W' - ' '] = 6;
+    CHECK(TextSize("short", letter, 1000, 8, 4) == 8 && TextSize(std::string(50, 'a') + "\nb", letter, 1000, 8, 4) == 6);
+    CHECK(TextSize("b\n" + std::string(25, 'W'), letter, 1000, 8, 4) == 6 && TextSize(std::string(500, 'a'), letter, 1000, 8, 4) == 4);
+    // Portraits: only a slot that is shown and holds a plain picture counts; the clearest one wins.
+    static std::vector<uint8_t> ram; // stands in for the game's memory from the table on
+    constexpr uint64_t Slots = 0x4A70DB8, Slot = 0x250, Picture = Slot * 10;
+    ram.assign(Picture + 0x60, 0);
+    const auto put = [&](uint64_t at, auto v) { std::memcpy(&ram[at], &v, sizeof v); };
+    const auto slot = [&](int i, int state, int who, int alpha, uint64_t picture) {
+        put(i * Slot, uint16_t(state)); put(i * Slot + 4, uint16_t(who)); put(i * Slot + 6, uint16_t(10)); put(i * Slot + 0x18, Slots + picture); ram[i * Slot + 0x2B] = uint8_t(alpha);
+    };
+    put(Picture, uint16_t(1024)); put(Picture + 2, uint16_t(1024)); put(Picture + 4, uint32_t(3)); put(Picture + 0x18, uint64_t(0x1000)); // as the game has it
+    put(Picture + 0x30, uint16_t(256)); put(Picture + 0x32, uint16_t(256)); put(Picture + 0x34, uint32_t(9)); put(Picture + 0x48, uint64_t(0x1000)); // another format
+    EdenDsmodHostApi game{};
+    game.is_mapped = [](void*, uint64_t at, uint64_t n) -> EdenDsmodBool { return at >= Slots && at + n <= Slots + ram.size(); };
+    game.read_memory = [](void*, uint64_t at, void* to, uint64_t n) -> EdenDsmodBool { std::memcpy(to, &ram[at - Slots], n); return 1; };
+    const Reader reader(game);
+    CHECK(!reader.ReadFace().level);
+    slot(0, 4, 2, 40, Picture); slot(1, 3, 3, 255, Picture); slot(2, 4, 11, 255, Picture); slot(3, 4, 5, 255, Picture + 0x30);
+    const Face face = reader.ReadFace();
+    CHECK(face.id == "11_10_0" && face.level == 8 && face.w == 1024 && face.pixels == 0x1000);
+    CHECK(!face.lids && !face.shut);
+    // Closed eyes: 512 units of the screen are the portrait's 1024 pixels, so 100 units down is 200 pixels.
+    ram.resize(Picture + 0x90); put(Picture + 0x60, uint16_t(1024)); put(Picture + 0x62, uint16_t(256)); put(Picture + 0x64, uint32_t(3)); put(Picture + 0x78, uint64_t(0x2000));
+    put(2 * Slot + 0x20, Slots + Picture + 0x60); put(2 * Slot + 0x68, uint32_t(1)); put(2 * Slot + 0x234, uint32_t(100));
+    CHECK(!reader.ReadFace().shut); // an expression that never blinks
+    put(2 * Slot + 0x64, uint32_t(1));
+    const Face blink = reader.ReadFace();
+    CHECK(blink.shut && blink.lids == 0x2000 && blink.lids_h == 256 && blink.lids_y == 200);
+    // Letters fade in, each whole, and end as the plain line.
+    CHECK(Appearing("a\u00e9", 0) == "{c:#00FFFFFF}a{/c}{c:#00FFFFFF}\u00e9{/c}" && Appearing("Good.", 13) == "Good." && Appearing("Good.", 12).find("#FF") != std::string::npos);
     std::puts("ok");
 }

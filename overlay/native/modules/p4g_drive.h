@@ -1,39 +1,37 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
-// Turns a tap on a choice, command, skill, Persona or enemy into the game's own button presses:
-// it walks the game's cursor to the tapped entry and confirms. Every press is a reaction to where
-// the cursor is now, and a menu that changed under it ends the walk.
+// Turns a tap on a choice, command, skill, item, Persona, enemy or ally into the game's own selection: the
+// game's cursor is put on the tapped entry and A confirms it once the game has taken it over. A
+// menu that changed under it, or a cursor the game does not leave there, ends it without a press.
+// A menu that is still opening swallows the press: if nothing came of it, it is given once more.
 namespace p4g {
-enum class Mode { None, Ring, Skills, Personas, Other, Target, Choice };
-enum class Button { None, A, B, X, Up, Down, Left, Right };
+enum class Mode { None, Ring, Skills, Personas, Items, Tactics, Orders, Other, Target, Ally, Choice, Title };
+enum class Button { None, A, B, X, Y };
 
 class Drive {
 public:
-    static constexpr int Spacing = 11; // samples from one press to the next: 5 held (the manifest's frames), 6 released
+    static constexpr int Settle = 2; // samples for the game to see the new cursor
+    static constexpr int Again = 24; // samples a confirmed menu may stay up
     void Start(Mode mode, int goal) { *this = {}; mode_ = mode; goal_ = goal; }
     bool Active() const { return mode_ != Mode::None; }
-    Button Step(Mode mode, int cursor) {
+    /// `move(goal)` writes the game's cursor.
+    template <class Move>
+    Button Step(Mode mode, int cursor, Move&& move) {
         if (!Active()) return Button::None;
-        if (mode != mode_ || presses_ > 40) { *this = {}; return Button::None; }
+        if (mode != mode_) { *this = {}; return Button::None; }
         if (wait_ > 0) { --wait_; return Button::None; }
-        if (cursor == goal_) { *this = {}; return Button::A; }
-        if (presses_ && cursor == last_) {
-            if (++stuck_ == 3) {
-                // A skill that hits everyone has no cursor to move: any enemy confirms it.
-                const bool all = mode_ == Mode::Target;
-                *this = {};
-                return all ? Button::A : Button::None;
-            }
-        } else stuck_ = 0;
-        const Button way = mode_ == Mode::Target ? Button::Right : goal_ > cursor ? Button::Down : Button::Up;
-        if (way_ != Button::None && way != way_) { *this = {}; return Button::None; } // stepped over it: greyed out
-        way_ = way; last_ = cursor; wait_ = Spacing - 1; ++presses_;
-        return way;
+        if (cursor == goal_) {
+            if (pressed_) *this = {}; else { pressed_ = true; wait_ = Again; }
+            return Button::A;
+        }
+        if (moved_ || pressed_ || !move(goal_)) { *this = {}; return Button::None; }
+        moved_ = true; wait_ = Settle;
+        return Button::None;
     }
 
 private:
     Mode mode_{Mode::None};
-    Button way_{Button::None};
-    int goal_{}, last_{-2}, stuck_{}, wait_{}, presses_{};
+    int goal_{}, wait_{};
+    bool moved_{}, pressed_{};
 };
 } // namespace p4g
