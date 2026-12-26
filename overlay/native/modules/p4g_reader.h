@@ -94,11 +94,12 @@ inline std::string Appearing(const std::string& line, int alpha, const char* rgb
     std::snprintf(tag, sizeof tag, "{c:#%02X%s}", unsigned(std::max(alpha, 0)), rgb);
     return tag + line + "{/c}";
 }
-/// How opaque lettering is in its n-th frame: all of it at once, evenly, within an eighth of a second.
-inline int FadeIn(int n) { return std::clamp(n * 255 / 8, 0, 255); }
-/// The portrait beside the message window: who, which expression, what clothes; `level` 0 to 8 while it fades.
+/// How opaque lettering is in its n-th frame: all of it evenly, in the three frames the game takes.
+inline int FadeIn(int n) { return std::clamp(n * 85, 0, 255); }
+/// The portrait beside the message window: who, which expression, what clothes; `level` 0 to 15 while it fades,
+/// `slide`: how many pixels right of its place it still is on its way in.
 /// `lids`: the closed eyes, a picture of their own that belongs `lids_y` pixels down the portrait; `shut`: the game shows them right now.
-struct Face { std::string id; int level{}; u32 w{}, h{}; u64 pixels{}; bool shut{}; u32 lids_w{}, lids_h{}; u64 lids{}; int lids_y{}; };
+struct Face { std::string id; int level{}; u32 w{}, h{}; u64 pixels{}; bool shut{}; u32 lids_w{}, lids_h{}; u64 lids{}; int lids_y{}, slide{}; };
 /// What the game is doing outside of play. `title` is the title screen's state, -1 without it.
 struct Scene {
     static constexpr int PressAny = 9, TitleMenu = 29;
@@ -413,12 +414,14 @@ public:
         Face f;
         for (size_t at = 0; at < slots.size(); at += Size) {
             const u64 texture = At<u64>(slots, at + 0x18);
-            const int level = (slots[at + 0x2B] + 31) / 32;
+            const int level = (slots[at + 0x2B] + 16) / 17;
             if (At<u16>(slots, at) != 4 || !texture || level <= f.level) continue; // 4: loaded and shown
             const auto t = Memory(texture, 0x20);
             const u32 w = At<u16>(t, 0), h = At<u16>(t, 2);
             if (At<u32>(t, 4) != 3 || !w || !h || w > 1024 || h > 1024 || !At<u64>(t, 0x18)) continue; // 3: plain RGBA
             f = {std::to_string(At<u16>(slots, at + 4)) + "_" + std::to_string(At<u16>(slots, at + 6)) + "_" + std::to_string(At<u16>(slots, at + 8)), level, w, h, At<u64>(t, 0x18)};
+            const float right = At<float>(slots, at + 0xC) - 520; // its place is 520; the game brings it in from 541
+            f.slide = right > 0 && right < 40 ? int(std::lround(right * 2)) : 0;
             const u64 closed = At<u64>(slots, at + 0x20);
             if (!closed) continue; // not everyone has eyes to close
             const auto c = Memory(closed, 0x20);

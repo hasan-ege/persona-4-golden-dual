@@ -145,8 +145,8 @@ load=[*zemin('load',[885]),pic(300,-10,640,640,'static'),pic(0,618,300,300,'runn
 rl=dict(repeat=8,repeat_dy=62)
 say=dict(bind_text='say.{i}',repeat=3)
 # conversations and choices share one layout: the portrait where the game has it (520,32 of 960x544, twice the size here), the game's window below
-YUZ=pic(360,122,1024,1024,'face',need_bind='face.on',tint_bind='face.level',tint_colors=[f'#{min(255,i*32):02X}FFFFFF' for i in range(9)])
-GOZ=pic(360,122,1024,256,'lids',need_bind='lids.on',y_bind='lids.y',tint_bind='lids.level',tint_colors=[f'#{min(255,i*32):02X}FFFFFF' for i in range(9)])
+YUZ=pic(360,122,1024,1024,'face',need_bind='face.on',x_bind='face.x',tint_bind='face.level',tint_colors=[f'#{i*17:02X}FFFFFF' for i in range(16)])
+GOZ=pic(360,122,1024,256,'lids',need_bind='lids.on',x_bind='face.x',y_bind='lids.y',tint_bind='lids.level',tint_colors=[f'#{i*17:02X}FFFFFF' for i in range(16)])
 # line pitch and letter size in the game's proportion: capitals 29 high, 45 apart (1280x720)
 SOZ=[pic(0,756,1240,324,'say.frame',need_bind='say.on'),lab(66,796,70,7,'#FF4B2A14',760,bind_text='say.name',need_bind='say.named',color_markup=True),
  *[{**lab(80,858,84,z,B,1120,need_bind='say.{i}.s'+str(z),color_markup=True),**say,'repeat_dy':round(55*z/7)} for z in range(4,8)]]

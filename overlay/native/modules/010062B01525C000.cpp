@@ -4,6 +4,7 @@
 #include "p4g_reader.h"
 #include "p4g_art.h"
 #include "core/mods/dsmod_module_extensions.h"
+#include <utility>
 
 namespace {
 using namespace p4g;
@@ -73,7 +74,7 @@ struct Module {
     bool started{};
     Scene stage;
     int unfold{}, folding{}, frame{-1}, ring{-1}; // of the message window: frames since it began to open and to close, its picture and its ring's
-    Face leaving;            // the portrait the open window has
+    Face leaving, arriving;  // the portrait the open window has; the one of the next frame
     int faceless{60};        // frames without a portrait
     u64 writing{}; int written{}; // the page whose words show and its frames so far
     Talk talk, before_;       // the page being said (the last one stays for a moment), and the one before it
@@ -187,7 +188,7 @@ struct Module {
             }
             return n;
         };
-        live("face.on", face.level > 0); live("face.level", face.level);
+        live("face.on", face.level > 0); live("face.level", face.level); live("face.x", face.slide);
         if (face.level) text("face", "module:p4g:face/" + face.id);
         if (face.level && face.lids) { // always there, just clear: the first blink must not wait for its picture
             text("lids", "module:p4g:face/" + face.id + ".lids");
@@ -300,17 +301,17 @@ struct Module {
         quiet = now.key ? 0 : quiet + 1;
         if (quiet > 120 && !s.event) { heard.clear(); before_ = {}; }
         try {
-            face = reader.ReadFace();
-            if (face.level && !art.Has(face.id)) {
+            face = std::exchange(arriving, reader.ReadFace()); // the game's screen shows it a frame after its memory
+            if (const Face& face = arriving; face.level && !art.Has(face.id)) {
                 p4g_art::Image copy{face.w, face.h, reader.Pixels(face.pixels, face.w, face.h)};
                 if (face.lids) art.Keep(face.id + ".lids", {face.lids_w, face.lids_h, reader.Pixels(face.lids, face.lids_w, face.lids_h)});
                 art.Keep(face.id, std::move(copy)); // last: Has() stands for both
             }
-        } catch (const std::exception&) { face = {}; }
+        } catch (const std::exception&) { face = arriving = {}; }
         // Its slot is emptied sooner than the game's screen shows: it goes along with the window.
-        static constexpr int Leaving[6]{0, 8, 8, 6, 4, 1};
+        static constexpr int Leaving[7]{0, 15, 15, 12, 8, 3, 1};
         if (!folding) leaving = face;
-        else if (const int level = folding < 6 && leaving.level ? Leaving[folding] : 0; level > face.level) { face = leaving; face.level = level; }
+        else if (const int level = folding < 7 && leaving.level ? Leaving[folding] : 0; level > face.level) { face = leaving; face.level = level; }
         faceless = face.level ? 0 : std::min(faceless + 1, 60);
         if (s.title >= 0) started = true;
         fade = {};
