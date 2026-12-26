@@ -5,6 +5,8 @@
 #include "core/mods/dsmod_module_abi.h"
 #include "p3p_talk.h"
 #include "p4g_drive.h"
+#include <optional>
+#include <functional>
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -47,14 +49,26 @@ inline const char* AffinityLabel(u16 raw) {
 }
 struct Skill {
     int id{}, element{}, cost{}, type{}; // type 1: % of max HP, 2: SP
-    int Hp(int max_hp) const { return type == 1 ? (max_hp * cost + 99) / 100 : 0; }
+    int Hp(int max_hp) const { return type == 1 ? std::max((max_hp * cost / 100 + add) >> half, 1) : 0; } // as 0x781D0 reckons, rounding down
+    int Sp() const { return type == 2 && cost + add ? std::max((cost + add) * (triple ? 3 : 1) >> half, 1) : 0; }
     std::string Cost(int max_hp) const {
-        if (type == 2 && cost) return std::to_string(cost) + " SP";
+        if (const int sp = Sp()) return std::to_string(sp) + " SP";
         return type == 1 ? std::to_string(Hp(max_hp)) + " HP" : std::string{};
     }
     std::string name;
+    int add{}; bool half{}, triple{}; // half: Arms Master or Spell Master, triple: a piece of equipment that does so
+    bool free{}, last{};              // free: can always be used, last: may cost the last HP but one
     bool Attack() const { return element >= Phys && element <= Dark; }
+    /// Whether whoever has this much left cannot use it, see 0x78430.
+    bool Beyond(int hp, int max_hp, int sp) const { return !free && (type == 2 ? Sp() > sp : type == 1 && (last ? Hp(max_hp) > hp : Hp(max_hp) >= hp)); }
 };
+/// What an effect of a weapon or armour adds to stat k: St, Ma, En, Ag, Lu (0x7C860).
+inline int StatEffect(int effect, size_t k) {
+    static constexpr int first[5]{0x01, 0x0B, 0x06, 0x10, 0x15}, ten[5]{0x56, 0x58, 0x57, 0x59, 0x5A}, all = 0x3F, all_ten = 0x8B;
+    if (effect == ten[k] || effect == all_ten) return 10;
+    for (const int from : {first[k], all}) if (effect >= from && effect < from + 5) return effect - from + 1;
+    return 0;
+}
 struct Persona { int id{}, level{}; std::array<int, 8> skills{}; std::array<int, 5> stats{}; }; // St, Ma, En, Ag, Lu
 /// What a battle has done to someone for now: the status record's flags at +0xC and +0x14, and its stages, four bits each, from +0x1C on.
 struct Condition {
@@ -69,7 +83,7 @@ inline Condition ConditionOf(const Bytes& status) {
     const u32 flags = At<u32>(status, 0x14);
     const auto on = [&](int bit) { return (flags >> bit & 1) != 0; };
     const auto half = [&](size_t at, bool high) { return (At<u8>(status, at) >> (high ? 4 : 0) & 15) != 0; };
-    Condition c{either(0, 1), stage(3), either(2, 4), (At<u32>(status, 0xC) >> 20 & 1) != 0, on(17), on(18), on(19), on(20), on(16), on(24)};
+    Condition c{either(0, 1), stage(3), either(2, 4), (At<u32>(status, 0xC) >> 20 & 1) != 0, on(17), on(18), on(19), on(20), on(16), on(24), (At<u16>(status, 0) >> 9 & 1) != 0};
     c.wall = {half(0x22, false), half(0x22, true), half(0x23, false), half(0x23, true)};
     c.broken = {half(0x20, false), half(0x20, true), half(0x21, true), half(0x21, false)}; // stored Fire, Ice, Wind, Elec
     return c;
@@ -77,10 +91,11 @@ inline Condition ConditionOf(const Bytes& status) {
 /// What an affinity comes to under a condition; `element` 0 to 7, `label` as AffinityLabel() gives it or "?".
 inline std::string Affinity(std::string label, int element, const Condition& c) {
     if (element == Phys ? c.mirror : c.veil) return "Rpl";
+    if (c.guard && label == "Wk") label = "-"; // guarding covers a weakness
     if (element < Fire || element > Wind) return label;
     const size_t i = size_t(element - Fire);
-    if (c.broken[i] && label != "Wk" && label != "?") return "-";
-    return c.wall[i] && (label == "Wk" || label == "-" || label == "?") ? "Str" : label;
+    if (c.broken[i] && label != "Wk" && label != "?") label = "-";
+    return c.wall[i] && (label == "Wk" || label == "-") ? "Str" : label;
 }
 /// What protects someone or makes the next blow stronger, for a line under the name.
 inline std::string Protection(const Condition& c) {
@@ -103,8 +118,20 @@ inline std::string Stages(const Condition& c) {
 struct Turn { std::string name; bool ally{}; };
 struct Ally { int id{}; std::string name; int hp{}, most{}, sp{}, orders{}; u64 action{}; bool down{}; };
 struct Item { int id{}, count{}; std::string name; };
+/// How somebody stands with `exp` more points: the level they reach, what is left to the one after it and how far they are on the way, in thousandths.
+struct Growth { int level{}, left{}, way{}; };
+template <class Needs> Growth Grow(int level, int64_t exp, Needs needs) {
+    while (level < 99 && exp >= needs(level + 1)) ++level;
+    if (level >= 99) return {99, 0, 1000};
+    const int64_t from = needs(level), to = needs(level + 1);
+    return {level, int(to - exp), to > from ? int(std::clamp<int64_t>((exp - from) * 1000 / (to - from), 0, 1000)) : 0};
+}
+/// A member or a Persona on the page about the battle's result.
+struct Spoil { std::string name; int persona{}, level{}, hp{}, most{}, sp{}, most_sp{}, gain{}; Growth now; };
+struct Spoils { std::vector<Spoil> party, stock; bool added{}; };
 struct Battle {
     bool active{};
+    bool over{};             // won or escaped: the fighters are gone and the game shows its result
     std::vector<Turn> order; // [0] acts now
     std::vector<Enemy> enemies;
     std::vector<Ally> allies;
@@ -112,6 +139,7 @@ struct Battle {
     std::string actor_name;
     bool now{};              // it is that member's turn
     int sp{}, hp{};
+    bool mute{};             // it cannot use any skill
     bool lost{};             // the player's own character has fallen, which ends the game
     std::vector<Skill> skills;
 };
@@ -234,13 +262,51 @@ inline float WhiteOut(int n) { return n <= 57 ? 0.0f : n < 147 ? float(n - 57) /
 /// The dungeon floor as far as the player has walked it. Cells are 1200 world units.
 struct Floor {
     static constexpr int Cols = 16, Rows = 24;
-    struct Cell { u8 open{}, doors{}, mark{}; }; // sides 1 up, 2 left, 4 down, 8 right; mark 1 chest, 2 stairs
+    /// A room as the game's map draws it: up to three pieces, each with a picture for its kind and part (0: a room of
+    /// one piece). `w` x `h` cells before `turn` quarters to the left; col, row is the corner once turned.
+    struct Piece {
+        int col{}, row{}, kind{}, part{}, turn{};
+        int W() const { return kind == 7 || kind == 8 || (kind > 8 && part == 2) ? 2 : 1; }
+        int H() const { return part == 1 && kind == 2 ? 2 : part == 1 && (kind == 11 || kind == 12) ? 3 : W(); }
+        int Wide() const { return turn % 2 ? H() : W(); }
+        int Tall() const { return turn % 2 ? W() : H(); }
+    };
     struct Spot { float x{}, y{}; };
     bool on{};
-    std::array<std::array<Cell, Cols>, Rows> cells{};
+    std::vector<Piece> pieces;
     Spot player;
     float heading{}; // clockwise from up, radians
-    std::vector<Spot> enemies;
+    std::vector<Spot> enemies, chests, people, stairs;
+    /// One byte of a cell in the game's grid: 0 in use, 1 a room's first cell (low half) or its stairs (high half), 4 the room's kind, 5 its turn.
+    static u8 Byte(const Bytes& grid, int c, int r, size_t field) {
+        const size_t i = 0xDC + size_t(r) * 0x100 + size_t(c) * 0x10 + field;
+        return c >= 0 && c < Cols && r >= 0 && r < Rows && i < grid.size() ? grid[i] : u8{};
+    }
+    /// Every piece of the floor. Where the parts of a room lie, by its turn, is the game's own table (0x63A79C on).
+    static std::vector<Piece> Pieces(const Bytes& grid) {
+        static constexpr u8 at[][4][2]{{{0, 0}, {0, 1}, {1, 0}, {0, 0}}, {{1, 1}, {1, 0}, {0, 0}, {0, 1}},                             // 2
+                                       {{0, 0}, {0, 2}, {2, 2}, {2, 0}}, {{1, 0}, {0, 0}, {0, 1}, {1, 1}},                             // 9, 10
+                                       {{0, 0}, {0, 2}, {2, 0}, {0, 0}}, {{1, 0}, {0, 0}, {0, 1}, {1, 1}},                             // 11, 12
+                                       {{0, 2}, {2, 2}, {2, 0}, {0, 0}}, {{1, 1}, {1, 0}, {0, 0}, {0, 1}}, {{2, 0}, {0, 0}, {0, 2}, {2, 2}}}; // 13, 14
+        std::vector<Piece> out;
+        for (int r = 0; r < Rows; ++r)
+            for (int c = 0; c < Cols; ++c) {
+                const int kind = Byte(grid, c, r, 4), turn = Byte(grid, c, r, 5) & 3;
+                if (!Byte(grid, c, r, 0) || (Byte(grid, c, r, 1) & 15) != 1 || !kind || kind > 14) continue;
+                if (kind != 2 && kind < 9) { out.push_back({c, r, kind, 0, turn}); continue; }
+                const int first = kind == 2 ? 0 : kind < 11 ? 2 : kind < 13 ? 4 : 6;
+                for (int part = 0; part < (kind > 12 ? 3 : 2); ++part) out.push_back({c + at[first + part][turn][0], r + at[first + part][turn][1], kind, part + 1, turn});
+            }
+        return out;
+    }
+    /// The stairs are no object of their own: one room of the floor has them, in the middle of its square of
+    /// 2 x 2 cells. This is the first of the four; column -1 on a floor without.
+    static std::pair<int, int> Stairs(const Bytes& grid) {
+        if (grid.size() > 0xCF)
+            for (int i = 0; i < 4; ++i)
+                if (const int c = grid[0xCE] + i % 2, r = grid[0xCF] + i / 2; Byte(grid, c, r, 1) >> 4 == 2) return {c, r};
+        return {-1, -1};
+    }
 };
 struct Snapshot {
     std::string place; // empty where the game shows none
@@ -309,7 +375,11 @@ public:
         return out;
     }
     std::string PersonaName(int id) const { return Text(0x880728, 0x15, id, 256, "Persona"); }
-    std::vector<Skill> Skills(const std::array<int, 8>& ids) const {
+    /// `member`: who would use them, for what their equipment does to the cost.
+    std::vector<Skill> Skills(const std::array<int, 8>& ids, int member) const {
+        const int passive = At<u16>(GearRecord(Worn(member, 2)), 0x24);
+        const auto knows = [&](int id) { return passive == id || std::ranges::find(ids, id) != ids.end(); };
+        const bool arms = knows(0x22B), spells = knows(0x22A), triple = ReadGear(Worn(member, 0)).effect == 0x8C || ReadGear(Worn(member, 1)).effect == 0x8C;
         const u64 kinds = Table(0x8806D0), records = Table(0x8805A0);
         std::vector<Skill> out;
         for (int id : ids) {
@@ -317,7 +387,8 @@ public:
             Skill s{id, Get<u8>(kinds + u64(id) * 2), 0, 0, Text(0x880700, 0x17, id, 624, "Skill")};
             if (id < 472) { // only active skills have a record
                 const auto r = Memory(records + u64(id) * 0x2C, 0x2C);
-                s.type = r[5]; s.cost = At<u16>(r, 8);
+                s.type = r[6]; s.cost = At<u16>(r, 8); s.add = At<u16>(r, 10); // shortcut: 0x10 in r[0], a % of the SP, is left out; no one in the party has such a skill
+                s.half = s.type == 1 ? arms : spells; s.triple = triple; s.last = r[0] & 1; s.free = r[1] & 2;
             }
             out.push_back(std::move(s));
         }
@@ -339,6 +410,7 @@ public:
         const u64 work = Get<u64>(Pointer(Main(0x880528)));
         if (!work) return b;
         b.active = true;
+        if (!Get<u64>(work + 0x1C0) && Task("battle_result")) { b.over = true; return b; }
         // The unit list: every action holds its unit, and the unit its status record.
         std::set<u64> seen;
         const auto floor = [&](u64 action) { const u64 unit = Pointer(action + 0x38); return std::pair{Get<float>(unit + 4), Get<float>(unit + 12)}; };
@@ -355,7 +427,6 @@ public:
             for (size_t k = 0; k < Shown.size(); ++k)
                 e.affinity[k] = bits >> Shown[k] & 1 ? AffinityLabel(At<u16>(row, size_t(Shown[k]) * 2)) : "?";
             e.state = ConditionOf(Memory(Pointer(Pointer(a + 0x38) + 0xCF0), 0x26));
-            e.state.guard = Get<u16>(a + 0xBC) == 7 && !e.state.down; // what it did last: 7, guard
             for (size_t k = 0; k < Shown.size(); ++k) e.affinity[k] = Affinity(e.affinity[k], Shown[k], e.state);
             b.enemies.push_back(std::move(e));
         }
@@ -382,14 +453,50 @@ public:
         for (const auto& u : order) b.order.push_back({Name(u), !u.enemy});
         const auto ally = std::find_if(order.begin(), order.end(), [](const Unit& u) { return !u.enemy; });
         if (ally != order.end()) {
-            b.actor = ally->id; b.actor_name = Name(*ally); b.sp = ally->sp; b.hp = ally->hp; b.now = ally == order.begin();
+            b.actor = ally->id; b.actor_name = Name(*ally); b.sp = ally->sp; b.hp = ally->hp; b.mute = ally->mute; b.now = ally == order.begin();
             if (ally->id == 1) {
-                if (!hero.stock.empty()) b.skills = Skills(hero.stock[size_t(hero.selected)].skills);
+                if (!hero.stock.empty()) b.skills = Skills(hero.stock[size_t(hero.selected)].skills, 1);
             } else {
-                b.skills = Skills(ParsePersona(Memory(Main(Members) + u64(ally->id - 1) * 0x84 + 0x54, 0x30), 0).skills);
+                b.skills = Skills(ParsePersona(Memory(Main(Members) + u64(ally->id - 1) * 0x84 + 0x54, 0x30), 0).skills, ally->id);
             }
         }
         return b;
+    }
+
+    /// What the battle brings everyone, as 0x9ECD0 works it out. From step 6 on the game has `added` it, so only HP and SP are of use.
+    std::optional<Spoils> ReadSpoils() const {
+        const u64 work = Task("battle_result");
+        if (!work) return {};
+        const auto w = Memory(work, 0x740);
+        const auto grown = [&](Spoil s, u64 exp, int gain, auto needs) { s.gain = gain; s.now = Grow(s.level, int64_t(exp) + gain, needs); return s; };
+        Spoils all;
+        const u64 panel = Task("cmpPartyPanelDraw");
+        if (!panel) return {};
+        const auto rows = Memory(panel, 4 * 0x48), stock = Memory(Main(Stock), 4 + 12 * 0x30);
+        for (size_t at = 0; at < rows.size(); at += 0x48) {
+            const int id = At<u16>(rows, at + 0x3A);
+            if (!At<u16>(rows, at + 0x30) || id < 1 || id > 8) continue;
+            const auto m = Memory(Main(Members) + u64(id - 1) * 0x84, 0x84);
+            Spoil s{Name(Unit{false, id}), 0, 0, At<u16>(rows, at + 0x32), At<u16>(rows, at + 0x34), At<u16>(rows, at + 0x36), At<u16>(rows, at + 0x38)};
+            if (id == 1) {
+                s.persona = At<u16>(stock, 4 + std::min<size_t>(At<u16>(stock, 0), 11) * 0x30 + 2); s.level = At<u16>(m, 6);
+                all.party.push_back(grown(s, At<u32>(m, 0x40), At<int>(w, 0x78), [&](int level) { return Get<int>(Pointer(Main(0x880988)) + u64(level - 1) * 4); }));
+            } else {
+                int gain = 0;
+                for (size_t k = 0; k < 4; ++k) if (At<u16>(w, 0x70E + k * 2) == id) gain = At<int>(w, 0x718 + k * 4);
+                s.persona = At<u16>(m, 0x56); s.level = m[0x58];
+                all.party.push_back(grown(s, At<u32>(m, 0x5C), gain, Needs(s.persona)));
+            }
+        }
+        for (size_t i = 0; i < 12; ++i) {
+            const size_t at = 4 + i * 0x30;
+            if (!(stock[at] & 1)) continue;
+            Spoil s{PersonaName(At<u16>(stock, at + 2)), At<u16>(stock, at + 2), stock[at + 4]};
+            all.stock.push_back(grown(s, At<u32>(stock, at + 8), At<int>(w, 0x7C + i * 4), Needs(s.persona)));
+        }
+        const u32 step = Get<u32>(work + 4); // last: with 5, all of the above is from before
+        all.added = step < 1 || step > 5;
+        return all;
     }
 
     /// `enemies` in the order ReadBattle lists them: the game's target cursor walks them the same way.
@@ -429,7 +536,20 @@ public:
     }
     /// The pause menu's stripes: 1 while they come in or stand, 2 while they leave, and how far the move is (to 10 and to 7).
     struct Stripes {
-        int move{}; float at{};
+        int move{}; float at{}, span{};
+        bool chosen{}; // on the way to one of the menu's pages, or in it
+        int gap{}; // which band the arrow ahead of a page goes without
+        /// The moves that bring in and take away the pages Skill, Item, Equip, Persona, Status, S.Link, Quest and System.
+        static constexpr int In[8]{8, 11, 3, 38, 21, 25, 31, 29}, Out[8]{10, 13, 7, 39, 23, 27, 32, 30};
+        int Entry() const { const auto i = std::ranges::find(In, move) - In; return i < 8 ? int(i) : -1; }
+        int Exit() const { const auto i = std::ranges::find(Out, move) - Out; return i < 8 ? int(i) : -1; }
+        /// Whether this screen has the menu's own page, with its stripes or bare between two moves; `before` if it had it already.
+        bool First(bool before) const { return move == 1 ? before || Coming() : move == 2 ? !Gone() : Exit() >= 0 && at >= span; }
+        /// Its page has been picked and its stripes are gone: this screen changes pages behind the bare menu.
+        bool Between() const { return move == 2 && chosen && Gone(); }
+        /// The picture over the page that a page of the menu brings with it, see Way in p4g_art.h; empty while there is none.
+        std::string Over() const { return (Entry() >= 0 || Exit() >= 0) && at < span ? Over(move, int(std::lround(at * 2))) : std::string{}; }
+        static std::string Over(int move, int half) { return "module:p4g:way/" + std::to_string(move) + "/" + std::to_string(half); }
         bool Coming() const { return move == 1 && at >= 1.5f; } // nothing of them is on this screen before, and nothing once Gone
         bool Gone() const { return move == 2 && at >= 3.9f; }
         bool Still() const { return move == 1 && at >= 9; }
@@ -440,7 +560,13 @@ public:
             return "module:p4g:sweep/" + std::string(move == 1 ? "i" : "o") + std::to_string(std::lround(at * 2));
         }
     };
-    Stripes ReadStripes() const { return {int(Get<u32>(Main(0x9FAB34))), Get<float>(Main(0x9FAB38))}; }
+    Stripes ReadStripes() const {
+        const u64 menu = Task("cmpMain");
+        if (!menu) return {};
+        const auto w = Memory(menu, 0x114);
+        const u32 state = At<u32>(w, 0); // 2: its first page, whose step 3 leaves; for good if the flag is set
+        return {int(Get<u32>(Main(0x9FAB34))), Get<float>(Main(0x9FAB38)), Get<float>(Main(0x9FAB40)), state == 3 || state == 5 || (state == 2 && At<u32>(w, 4) == 3 && !At<u32>(w, 0x110)), int(Get<u16>(Main(0x9FA50A)))};
+    }
     /// The pause menu while its first page is up: which of the eight entries (0 Skill to 7 System) it lists, in `entries`.
     Menu ReadCamp() const {
         const u64 at = Task("cmpMain");
@@ -509,8 +635,18 @@ public:
         return s.empty() ? "Item " + std::to_string(id) : s;
     }
     int Owned(int id) const { return Get<u8>(Pointer(Main(0x9F8A80)) + u64(id)); }
+    Bytes GearRecord(int id) const { return Memory(Pointer(Main(0x9F8A88)) + u64(id) * 0x44, 0x44); }
+    /// A Persona's St, Ma, En, Ag, Lu with everything that adds to them while the player's character uses it (0x7C7A0).
+    std::array<int, 5> Stats(const Persona& p) const {
+        const int weapon = ReadGear(Worn(1, 0)).effect, armour = ReadGear(Worn(1, 1)).effect;
+        const auto accessory = GearRecord(Worn(1, 2));
+        static constexpr size_t field[5]{0x14, 0x18, 0x16, 0x1A, 0x1C};
+        auto out = p.stats;
+        for (size_t k = 0; k < 5; ++k) out[k] = std::clamp(out[k] + At<u16>(accessory, field[k]) + StatEffect(weapon, k) + StatEffect(armour, k), 0, 99);
+        return out;
+    }
     Gear ReadGear(int id) const {
-        const auto r = Memory(Pointer(Main(0x9F8A88)) + u64(id) * 0x44, 0x44);
+        const auto r = GearRecord(id);
         return {At<u32>(r, 0), {At<u16>(r, 8), At<u16>(r, 0xA), At<u16>(r, 0x10), At<u16>(r, 0x12)}, At<u16>(r, 0x28), At<u16>(r, 0x30)};
     }
     /// What a member wears: 0 weapon, 1 armour, 2 accessory.
@@ -729,36 +865,33 @@ public:
         Floor f;
         const u64 seen = Get<u64>(Main(0x4A70C70)), me = Get<u64>(Pointer(Main(0x880AA8)) + 0x58);
         if (!seen || !me || !Get<u32>(Main(0x4A70C6C)) || !Task("YazySMapDraw")) return f;
+        // What the game's own map goes by: items and skills that show the whole floor or its enemies; a floor without a map. Not 0x1013, all chests at once: they appear with their part of the map.
+        const bool all = Flag(0x1416), foes = Flag(0x1012), blank = Flag(0x1417);
         const auto grid = Memory(Main(0x9FF068), 0xE0 + Floor::Rows * 0x100), walked = Memory(seen, Floor::Rows * 2);
-        const auto known = [&](int c, int r) { return c >= 0 && c < Floor::Cols && r >= 0 && r < Floor::Rows && At<u16>(walked, size_t(r) * 2) >> c & 1; };
-        for (int r = 0; r < Floor::Rows; ++r)
-            for (int c = 0; c < Floor::Cols; ++c)
-                if (const size_t at = 0xE6 + size_t(r) * 0x100 + size_t(c) * 0x10; known(c, r) && at < grid.size())
-                    f.cells[size_t(r)][size_t(c)] = {u8(grid[at] & 15), u8(grid[at] >> 4), 0};
-        const auto cell = [](Floor::Spot s) { return std::pair{int(std::lround(s.x)), int(std::lround(s.y))}; };
-        const auto mark = [&](Floor::Spot s, u8 what) {
-            if (const auto [c, r] = cell(s); known(c, r)) f.cells[size_t(r)][size_t(c)].mark = what;
-        };
+        const auto inside = [](int c, int r) { return c >= 0 && c < Floor::Cols && r >= 0 && r < Floor::Rows; };
+        const auto known = [&](int c, int r) { return inside(c, r) && At<u16>(walked, size_t(r) * 2) >> c & 1; };
+        if (!blank)
+            for (const auto& p : Floor::Pieces(grid)) if (all || known(p.col, p.row)) f.pieces.push_back(p);
+        if (const auto [c, r] = Floor::Stairs(grid); c >= 0 && !blank && (all || known(c, r))) f.stairs.push_back({float(c) + 0.5f, float(r) + 0.5f});
+        const auto spot = [](const Bytes& b, size_t i) { return Floor::Spot{At<float>(b, i) / Unit1200, At<float>(b, i + 8) / Unit1200}; };
+        const auto walkedTo = [&](Floor::Spot s) { return known(int(std::lround(s.x)), int(std::lround(s.y))); };
         const auto place = Memory(me + 0x330, 0x40); // the model's matrix
-        f.player = {At<float>(place, 0x30) / Unit1200, At<float>(place, 0x38) / Unit1200};
+        f.player = spot(place, 0x30);
         f.heading = std::atan2(At<float>(place, 0x20), -At<float>(place, 0x28));
-        const auto objects = Memory(Pointer(Main(0x880AC8)), 16 * 0x190);
-        for (size_t i = 0; i < 16; ++i)
-            if (const size_t at = i * 0x190; At<u32>(objects, at) == 1 && At<u32>(objects, at + 8) != 1) // +8: opened
-                mark({At<float>(objects, at + 0x170) / Unit1200, At<float>(objects, at + 0x178) / Unit1200}, 1);
-        for (const u64 work : Tasks("Y_NpcSymbolDraw")) {
-            const auto s = Memory(work, 0x1C);
-            if (!s[0x1A]) mark({At<float>(s, 0xC) / Unit1200, At<float>(s, 0x14) / Unit1200}, 2);
-        }
-        const float sight = Flag(0x1012) ? 5 : 2; // as far as the game's own map shows them
+        const auto objects = Memory(Pointer(Main(0x880AC8)), 8 * 0x190);
+        for (size_t i = 0; i < 8; ++i)
+            if (const size_t o = i * 0x190; At<u32>(objects, o) && At<u32>(objects, o + 8) != 1) // +8: opened
+                if (const auto s = spot(objects, o + 0x170); all || walkedTo(s)) f.chests.push_back(s);
+        for (const u64 work : Tasks("Y_NpcSymbolDraw"))
+            if (const auto w = Memory(work, 0x1C); !w[0x1A] && walkedTo(spot(w, 0xC))) f.people.push_back(spot(w, 0xC));
+        const float sight = foes ? 5 : 2;
         const u64 list = Pointer(Main(0x880B18));
         for (size_t i = 0; i < 15; ++i) {
             const auto e = Memory(list + i * 0x7C0 + 0x48, 0x20);
             const u64 model = At<u64>(e, 0x10);
             if (!At<u64>(e, 0) || !At<u64>(e, 0x18) || !model) continue;
-            const auto at = Memory(model + 0x360, 12);
-            const Floor::Spot s{At<float>(at, 0) / Unit1200, At<float>(at, 8) / Unit1200};
-            if (const auto [c, r] = cell(s); known(c, r) && std::hypot(s.x - f.player.x, s.y - f.player.y) < sight) f.enemies.push_back(s);
+            const auto s = spot(Memory(model + 0x360, 12), 0);
+            if ((foes || walkedTo(s)) && std::hypot(s.x - f.player.x, s.y - f.player.y) < sight) f.enemies.push_back(s);
         }
         f.on = true;
         return f;
@@ -817,7 +950,7 @@ private:
     }
     std::array<int, 9> most_{};
     static constexpr u64 Members = 0x4A1C6AC, Stock = 0x4A1C468;
-    struct Unit { bool enemy{}; int id{}, hp{}, sp{}, orders{}; };
+    struct Unit { bool enemy{}; int id{}, hp{}, sp{}, orders{}; bool mute{}; };
     u64 Main(u64 offset) const { return host.main_base + offset; }
     Bytes Memory(u64 at, size_t n) const {
         if (!at || at + n < at || !host.is_mapped(host.userdata, at, n)) throw std::runtime_error("memory unavailable");
@@ -832,16 +965,27 @@ private:
         return p;
     }
     u64 Table(u64 got) const { return Pointer(Pointer(Main(got))); }
+    /// The points a Persona needs for a level (0x7BC30): those of the party follow a table, the others a curve.
+    std::function<int(int)> Needs(int id) const {
+        if (id >= 0xC0 && id < 0xD8) {
+            const int who = Get<u16>(Table(0x880738) + u64(id) * 0x26E - 0x1D280);
+            if (who < 2 || who > 10) throw std::runtime_error("invalid Persona");
+            return [this, at = Table(0x880740) + u64(who) * 0x188 - 0x318](int level) { return level < 2 ? 0 : Get<int>(at + u64(std::min(level, 99)) * 4); };
+        }
+        if (id > 0xFF) throw std::runtime_error("invalid Persona");
+        const float slow = float(Get<u8>(Table(0x880730) + u64(id) * 14 + 3)) * -0.019f + 3.7f;
+        return [slow](int level) { const float l = float(std::min(level, 99)); return level < 2 ? 0 : int(l * 1.4f * l * l * slow + 10); };
+    }
     static Persona ParsePersona(const Bytes& b, size_t at) {
         Persona p{At<u16>(b, at + 2), At<u8>(b, at + 4), {}};
         for (size_t k = 0; k < 8; ++k) p.skills[k] = At<u16>(b, at + 12 + k * 2);
-        for (size_t k = 0; k < 5; ++k) p.stats[k] = At<u8>(b, at + 28 + k);
+        for (size_t k = 0; k < 5; ++k) p.stats[k] = At<u8>(b, at + 28 + k) + At<int8_t>(b, at + 33 + k) + At<int8_t>(b, at + 38 + k);
         return p;
     }
     Unit ReadUnit(u64 action) const {
         const u64 unit = Pointer(action + 0x38);
         const auto stats = Memory(Pointer(unit + 0xCF0), 0x11);
-        Unit u{Get<u8>(unit + 0xA2) != 0, At<u16>(stats, 2), At<u16>(stats, 8), At<u16>(stats, 10), stats[0x10]};
+        Unit u{Get<u8>(unit + 0xA2) != 0, At<u16>(stats, 2), At<u16>(stats, 8), At<u16>(stats, 10), stats[0x10], (At<u32>(stats, 0xC) & 0x80008) != 0}; // silenced or fallen, see 0x26F60
         if (u.enemy ? u.id >= 368 : u.id < 1 || u.id > 8) throw std::runtime_error("invalid unit");
         return u;
     }

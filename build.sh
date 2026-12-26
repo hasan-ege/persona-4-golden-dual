@@ -27,5 +27,5 @@ if [ -n "$NDK" ]; then
     make_module build-android -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-24 -DANDROID_STL=c++_static
     "$NDK"/toolchains/llvm/prebuilt/*/bin/llvm-strip --strip-all build-android/$SO; MODS+=(--module android-arm64-v8a="$W/build-android/$SO")
 fi
-mkdir -p out; cd $C; python3 tools/build_dualscreen_package.py --package packages/Persona4Golden --output "$W/out" --version 0.9.1 --title-id 010062B01525C000 \
+mkdir -p out; cd $C; python3 tools/build_dualscreen_package.py --package packages/Persona4Golden --output "$W/out" --version 0.10.0 --title-id 010062B01525C000 \
     "${MODS[@]}" --build-id 66B2B6D53549A6364A43F69E282E3882F4D7028E000000000000000000000000 --min-runtime 22

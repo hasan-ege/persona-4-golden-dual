@@ -61,7 +61,7 @@ per+=[{**card(40,190,390,58,Y,need_bind='per.{i}.picked'),**rp},
 per+=[pic(842,176,370,370,'pk.pic',need_bind='pk.on'),lab(470,186,50,6,OR,bind_text='pk.hp'),lab(690,186,50,6,GR,bind_text='pk.sp')]
 for k,t in enumerate(STAT):
     y=250+k*56
-    per+=[lab(470,y,46,6,Y,text=t),lab(600,y,46,6,B,bind_text=f'pk.st.{k}',align='right'),{'type':'bar','rect':[620,y+15,210,16],'bind':f'pk.bar.{k}','max':99,'color':Y,'bg':'#40FFFFFF'}]
+    per+=[lab(470,y,46,6,Y,text=t),lab(600,y,46,6,B,bind_text=f'pk.st.{k}',align='right'),{'type':'bar','rect':[620,y+15,210,16],'bind':f'pk.bar.{k}','max':99,'color':GR,'bg':'#40FFFFFF'},{'type':'bar','rect':[620,y+15,210,16],'bind':f'pk.own.{k}','max':99,'color':Y,'bg':'#00000000'}] # green: the part that comes from equipment, as in the game
 per+=[box(470,548,740,2,'#40FFFFFF'),box(470,672,740,2,'#40FFFFFF')]
 for k,s_ in enumerate(AFF):
     x=525+k*105; g=dict(align='center',bind_text=f'pk.a.{k}')
@@ -143,7 +143,8 @@ fight[bas:]=belir(fight[bas:],'list.party')
 MX,MY=60,158
 def mark(n,x,y,s,**k): return {'type':'image','rect':[x,y,s,s],'src':f'module:p4g:mark/{n}','tint':B,**k}
 harita=[*zemin('page',[150],930),lab(60,30,80,9,K,1120,bind_text='place'),
- {'type':'image','rect':[MX,MY,560,792],'src_bind':'map','tint':B},
+ {'type':'image','rect':[MX,MY,560,770],'src_bind':'map','tint':B},
+ *[mark(n,MX-s//2,MY-s//2,s,need_bind=f'{k}.{i}.on',x_bind=f'{k}.{i}.x',y_bind=f'{k}.{i}.y') for k,n,s,c in (('up',4,60,1),('box',7,60,8),('npc',8,56,3)) for i in range(c)],
  *[mark(6,MX-28,MY-28,56,need_bind=f'foe.{i}.on',x_bind=f'foe.{i}.x',y_bind=f'foe.{i}.y') for i in range(15)],
  mark(5,MX-36,MY-36,72,x_bind='me.x',y_bind='me.y',rotate_bind='me.turn'),
  pic(660,190,330,63,'date'),pic(1000,196,120,51,'wday',Y),pic(655,270,315,90,'slot'),pic(1010,256,110,110,'weather'),
@@ -248,19 +249,40 @@ def magaza(ad,susler,tabela,yazi,secim,vurgu,plaka,pano,kenar):
     W+=[*dugme(24,980,300,78,{'text':'Back'},'sh.back','back'),*dugme(916,980,300,78,{'text':'OK'},'sh.fine','fine')]
     for i in range(3): W+=dugme(24+i*404,980,384,78,{'bind_text':f'opt.{i}.text'},f'sh.ask.{i}','choice',payload=str(i))+[{'type':'rect','rect':[24+i*404,980,384,78],'color':B,'frame':6,'need_bind':f'sh.pick.{i}'}]
     return W
+# a battle's result: the top screen has the gains, this one how the party stands and what is left to the next level
+sonuc=[*zemin('page',[150],930),lab(60,30,80,9,K,text='Next level')]
+for i in range(4):
+    y=162+i*102; n=f'won.{i}'; g=dict(need_bind=n+'.on')
+    sonuc+=[pic(34,y,96,96,n+'.pic',**g),lab(146,y+2,50,7,B,250,bind_text=n+'.name',**g),lab(146,y+52,40,5,DIM,bind_text=n+'.lv',need_bind=n+'.same'),lab(146,y+52,40,5,OR,bind_text=n+'.lv',need_bind=n+'.up')]
+    for k,(t,r) in enumerate((('hp',OR),('sp',GR))):
+        sonuc+=[lab(420,y-4+k*47,36,5,r,300,bind_text=f'{n}.{t}',**g),{'type':'bar','rect':[420,y+37+k*47,300,9],'bind':f'{n}.{t}.bar','max':1000,'color':r,'bg':'#40FFFFFF',**g}]
+    sonuc+=[lab(1200,y+2,46,6,Y,bind_text=n+'.gain',align='right',need_bind=n+'.same'),lab(1200,y+2,46,6,OR,bind_text=n+'.gain',align='right',need_bind=n+'.up'),lab(1200,y+47,36,5,B,bind_text=n+'.next',align='right',**g),
+        {'type':'bar','rect':[800,y+85,400,10],'bind':n+'.way','max':1000,'color':Y,'bg':'#40FFFFFF',**g}]
+L=dict(y_bind='grew.y') # the list starts right below the party
+sonuc+=[box(40,576,1160,2,'#40FFFFFF',**L)]
+for i in range(12):
+    x=40+i//6*600; y=588+i%6*56; n=f'grew.{i}'; g=dict(need_bind=n+'.on',**L); same=dict(need_bind=n+'.same',**L); up=dict(need_bind=n+'.up',**L)
+    sonuc+=[lab(x,y,46,5,B,215,bind_text=n+'.name',**g),lab(x+325,y,46,5,DIM,bind_text=n+'.lv',align='right',**same),lab(x+325,y,46,5,OR,bind_text=n+'.lv',align='right',**up),
+        lab(x+560,y,46,5,B,bind_text=n+'.next',align='right',**same),lab(x+560,y,46,5,OR,bind_text=n+'.gain',align='right',**up),
+        {'type':'bar','rect':[x,y+44,560,9],'bind':n+'.way','max':1000,'color':Y,'bg':'#28FFFFFF',**g}]
+sonuc+=[spr(350,980,60,70,'1'),pic(420,980,500,70,'money')]
 SAL=dict(x_bind='sway') # sways like the stripes of the other pages
 silah=magaza('armory',[{**spr(660,30,600,484,'3035','#FF8A4200'),**SAL}],[spr(800,560,400,240,'3001',B,'c'),spr(800,800,260,80,'3002','#FFFFC82A'),spr(960,860,260,80,'3003','#FFFFC82A')],K,'#FFFFC82A','#FFFFB450','#FFFFA014','#C80C0A0A','#FFFF9600')
 eczane=magaza('pharmacy',[{**spr(860,60,380,460,'4003',a='c'),**SAL},{**spr(-60,700,360,420,'4003',a='c'),**SAL}],[spr(790,330,400,400,'4001',a='c')],K,'#FFFFF05A','#FFFFC46E','#FFFFB41E','#F0680000','#FF960E0A')
 kitap=magaza('books',[{**spr(1080,112,110,108,'5003','#FF684420','c'),**SAL},{**spr(1080,112,110,108,'5002',B,'c'),**SAL}],[spr(820,260,360,360,'5001','#FFFFF03C','c'),spr(890,660,220,280,'5003','#FF9A6A28','c'),spr(890,660,220,280,'5002',B,'c')],K,'#FFFFC800','#FFFFE08C','#FFFFC800','#F04A2E14','#FF684420')
 wait=[*load,
  lab(620,1030,40,4,B,bind_text='module_error_message',need_bind='module_error',align='center')]
-pages=[('wait',wait),('home',home),('forecast',fc),('persona',per),('battle',fight),('choice',choose),('map',harita),('title',title),('start',start),('film',film),('loading',load),('camp',kamp),('talk',talk),('idle',idle),('calendar',cal),('rush',hucum),('tunnel',tunel),('armory',silah),('pharmacy',eczane),('books',kitap)]
+pages=[('wait',wait),('home',home),('forecast',fc),('persona',per),('battle',fight),('choice',choose),('map',harita),('title',title),('start',start),('film',film),('loading',load),('camp',kamp),('talk',talk),('idle',idle),('calendar',cal),('rush',hucum),('tunnel',tunel),('result',sonuc),('armory',silah),('pharmacy',eczane),('books',kitap)]
 # 60 Hz: the runtime draws every sample only while a group slides, so an invisible 1 px group never arrives
 for _,W in pages: W.append(box(0,0,1,1,'#01000000',anim={'group':'hz','bind':'hz','from':'fade','ms':5000,'easing':'linear','box':[0,0,1,1]}))
 # the closing circle stands on every page as an invisible dot: Eden Duo drops pictures not drawn for long, and it cannot wait for its
 for _,W in pages: W+=[{'type':'image','rect':[0,0,1,1],'src':f'module:p4g:{k}','tint':'#01FFFFFF'} for k in('iris',*(f'say/{i}' for i in(*range(10),*range(11,18))),*(f'next/{i}' for i in range(9)),*(f'lines/{i}' for i in range(4)),*(f'sweep/i{i}' for i in range(3,18)),*(f'sweep/o{i}' for i in range(8)),*(f'stripe/{i}' for i in('base','wave','shade')))]
 # the game's fade, over everything: flat, a sliding curtain, a closing circle
 KB=dict(tint_bind='fade.white',tint_colors=['#FF000000','#FFFFFFFF'])
+# while pages of the pause menu come and go: the backdrop above, the stripes and the arrow ahead of them (the game's own movements)
+YOL=[{'type':'image','rect':[0,0,1240,1080],'src_bind':'way','tint':B,'need_bind':'way.on'},
+ *[{'type':'image','rect':[0,0,1017,1080],'src_bind':f'arrow.{i}','tint':B,'need_bind':f'arrow.{i}.on','x_bind':'arrow.x'} for i in range(1,5)]]
+YAKIN=[{'type':'image','rect':[0,0,1,1],'src_bind':k,'tint':'#01FFFFFF','need_bind':'way.near'} for k in(*[f'way.{i}' for i in range(20)],*[f'arrow.{i}' for i in range(1,5)])]
 KAR=[box(0,0,1240,1080,'#00000000',need_bind='fade.flat',tint_bind='fade.level',tint_colors=[f'#{i*255//32:02X}{c}' for c in('000000','FFFFFF') for i in range(33)]),
  box(0,0,1240,1080,'#FF000000',need_bind='fade.wipe',x_bind='fade.at',**KB),
  # the circle is centred on the top screen, 784 px above this one: the picture is its lower part, boxes fill the rest
@@ -270,7 +292,7 @@ KAR=[box(0,0,1240,1080,'#00000000',need_bind='fade.flat',tint_bind='fade.level',
 def kar(src,r,a,**k): return {'type':'image','rect':r,'src':'module:p4g:static/'+src,'tint':'#00FFFFFF','need_bind':'skip.on','tint_bind':'skip.level','tint_colors':[f'#{int(a*i/10):02X}FFFFFF' for i in range(11)],**k}
 KASET=[kar('grain',[-256,-256,1752,1592],255,fill='tile',x_bind='skip.x',y_bind='skip.y'),*[kar('band',[-256,y,1752,117],255,x_bind='skip.x') for y in(-30,995)],
  *[kar('band',[-256,0,1752,117],140,x_bind='skip.x',y_bind=f'skip.{i}') for i in range(4)]]
-for n,W in pages: W+=(KAR if n!='tunnel' else [])+KASET # the static is above the curtain in the game too
+for n,W in pages: W+=(YOL if n in('home','forecast','persona','map') else [])+YAKIN+(KAR if n!='tunnel' else [])+KASET # the static is above the curtain in the game too
 # every key the module publishes, collected from what the widgets read
 binds=set()
 def topla(w):

@@ -25,6 +25,7 @@
 //   module:p4g:iris                      to tint: the lower edge of a round hole, radius 1200, centre 732 px above the picture
 //   module:p4g:row/<w>x<h>/<l|c|r|e>/<n.n.n>  sheet sprites side by side in a w x h picture; from 1000
 //                                        on they are the title screen's (data_e.cpk -> title/title.bin)
+#include <array>
 #include <ranges>
 #include "p3p_art.h"
 #include "p5r_font.h"
@@ -34,7 +35,7 @@ namespace p4g_art {
 using p3p_art::Image;
 /// Where a part of the floor, `cols` x `rows` cells, lies in the 560x792 map picture.
 struct MapFit {
-    static constexpr int W = 560, H = 792;
+    static constexpr int W = 560, H = 770;
     int cell, x, y;
     MapFit(int cols, int rows) : cell(std::min({84, W / cols, H / rows})), x((W - cell * cols) / 2), y((H - cell * rows) / 2) {}
 };
@@ -139,6 +140,124 @@ inline int Feet(const Image& img) {
     return img.h ? int(y * 1024 / img.h) : 0;
 }
 
+/// The yellow of the game's menus, turning orange in the upper right corner.
+inline std::array<uint8_t, 3> Yellow(float x, float y) {
+    const float t = std::clamp(1.18f - std::hypot(1240 - x, y - 90) / 620, 0.0f, 1.0f);
+    return {255, uint8_t(244.5f - 66 * t), uint8_t(36.5f - 29 * t)};
+}
+/// The moves of the game's stripes, from its own table (linex2.dat: 43 of 0x650 bytes from 0x65C on, 24 stripes of 0x40 and then the move's settings).
+struct Moves {
+    std::vector<uint8_t> table;
+    static constexpr int ArrowWide = 1017;
+    static float Across(float x) { return (x * 4 / 3 - 285) * Zoom + 12; } // from one of the 960 of the top screen to this one, straight below
+    /// Where the page's edge stands `at` into a move, on this screen, and which way it goes with which of the four arrows; no arrow: 0.
+    struct Front { int arrow{}, way{}; float x{}; };
+    Front Ahead(int move, float at) const {
+        if (!Known(move)) return {};
+        const int arrow = Word(move, 0x60E), ground = Word(move, 0x60A);
+        return arrow >= 1 && arrow <= 4 && (ground == 2 || ground == 3) ? Front{arrow, ground == 2 ? -1 : 1, Across(Edge(move, at, ground))} : Front{};
+    }
+    /// A page of the pause menu coming or going, `half` frames into it: clear where the game's page already has the screen, the bare menu elsewhere, the stripes over both.
+    bool Way(uint32_t set, uint32_t half, Image& out) const {
+        const int move = int(set);
+        if (!Known(move)) return false;
+        const float now = float(half) / 2, part = std::min(1.0f, now / Read<float>(Place(move) + 0x604)), grown = part * (2 - part);
+        const int ground = Word(move, 0x60A), arrow = Word(move, 0x60E);
+        const bool flat = Word(move, 0x608) != 0;
+        std::vector<std::pair<int, Stroke>> strokes;
+        for (int i = 0; i < 24; ++i) if (const Stroke s = At(move, i, now); s.width > 0 && s.moves && s.alpha > 0) strokes.emplace_back(i, s);
+        const float edge = ground == 10 ? Edge(move, now, ground) * 2 : Across(Edge(move, now, ground));
+        // Left, top, right and bottom of the page, and how much of it there is.
+        float box[4]{0, 0, 1240, 1080}, there = 1;
+        const auto middle = [&](float wide, float high) { box[0] = 620 - 620 * wide; box[2] = 620 + 620 * wide; box[1] = 540 - 540 * high; box[3] = 540 + 540 * high; };
+        if (ground == 2 || ground == 8) box[0] = edge;
+        else if (ground == 3 || ground == 7) box[2] = edge;
+        else if (ground == 10) box[1] = edge;
+        else if (ground == 14) there = std::max(0.0f, 2 * part - 1); // the top screen is still covered before, by a fade of its own
+        else if (ground == 16 || ground == 17) { const float g = ground == 16 ? grown : 1 - grown; middle(g, g); }
+        else if (ground == 12 || ground == 13) { there = ground == 12 ? grown : 1 - grown; middle(1, there); }
+        const int W = strokes.empty() ? 310 : 620, H = 270, step = 1240 / W; // 64 MiB of pictures is all the runtime keeps
+        out = {uint32_t(W), uint32_t(H), std::vector<uint8_t>(size_t(W) * size_t(H) * 4)};
+        for (int y = 0; y < H; ++y) {
+            const float row = (float(y) + 0.5f) * 4, tip = arrow ? Tip * Zoom * 4 / 3 * (1 - std::abs(row / 540 - 1)) : 0;
+            const float left = box[0] - (ground == 2 ? tip : 0), right = box[2] + (ground == 3 ? tip : 0), tall = std::clamp(std::min(row - box[1], box[3] - row) / 4 + 0.5f, 0.0f, 1.0f);
+            for (int x = 0; x < W; ++x) {
+                const float at = (float(x) + 0.5f) * float(step), wide = std::clamp(std::min(left <= 0 ? 1.0f : (at - left) / float(step) + 0.5f, right >= 1240 ? 1.0f : (right - at) / float(step) + 0.5f), 0.0f, 1.0f);
+                uint8_t* o = &out.rgba[(size_t(y) * size_t(W) + size_t(x)) * 4];
+                std::ranges::copy(Yellow(at, row), o);
+                o[3] = uint8_t(std::lround(255 * (1 - there * wide * tall)));
+            }
+        }
+        const int along = flat ? W : H, across = flat ? H : W;
+        const float scale = flat ? 0.5f : Zoom * 4 / 3 / 2;
+        for (const auto& [i, s] : strokes) {
+            const size_t p = Place(move) + size_t(i) * 0x40;
+            const uint8_t *dark = &table[0x10 + size_t(Read<uint16_t>(p + 0x1C)) % 370 * 4], *bright = &table[0x10 + size_t(Read<uint16_t>(p + 0x1E)) % 370 * 4];
+            const float start = flat ? s.y * 2 / 4 : Across(s.x) / 2, first = Read<float>(p + 0x38), last = Read<float>(p + 0x3C);
+            for (int a = 0; a < along; ++a) {
+                const float v = (float(a) + 0.5f) / float(along), round = std::sqrt(1 - (2 * v - 1) * (2 * v - 1)), light = std::pow(round, 1.15f);
+                const float off = v < first ? 1 - std::sqrt(v / first) : last > 0 && v > last ? 1 - std::sqrt((1 - v) / (1 - last)) : 0;
+                const float x0 = start + s.bend * scale * off * off, x1 = x0 + s.width * scale;
+                uint8_t rgb[3];
+                for (int c = 0; c < 3; ++c) rgb[c] = uint8_t(std::lround(float(dark[c]) * (1 - light) + float(bright[c]) * light));
+                for (int x = std::max(0, int(std::floor(x0))); x < std::min(across, int(std::ceil(x1))); ++x)
+                    Blend(&out.rgba[(flat ? size_t(x) * size_t(W) + size_t(a) : size_t(a) * size_t(W) + size_t(x)) * 4], rgb, s.alpha * std::clamp(std::min(float(x) + 1 - x0, x1 - float(x)), 0.0f, 1.0f));
+            }
+        }
+        return true;
+    }
+    /// One of the four coloured bands of the arrow ahead of a page (0x119100), a third as large; `way` 0 to the left, 1 to the right.
+    bool Arrow(uint32_t kind, uint32_t band, uint32_t way, Image& out) const {
+        if (!Known(1) || kind < 1 || kind > 4 || band < 1 || band > 4 || way > 1) return false;
+        const size_t p = 0x115DC + size_t(kind) * 0x2C;
+        const auto length = [&](size_t k) { return Read<float>(p + 8 + k * 8); };
+        float from = 30 + length(0);
+        for (uint32_t k = 1; k < band; ++k) from += length(k);
+        const uint8_t* rgb = &table[0x5E8 + size_t(Read<uint32_t>(p + 4 + band * 8) % 25) * 4];
+        constexpr int W = ArrowWide / 3, H = 360;
+        constexpr float Px = Zoom * 4 / 9;
+        out = {W, H, std::vector<uint8_t>(size_t(W) * H * 4)};
+        for (int y = 0; y < H; ++y) {
+            const float a = (from + Tip * (1 - std::abs((float(y) + 0.5f) / (H / 2) - 1))) * Px, b = a + length(band) * Px;
+            for (int x = 0; x < W; ++x)
+                if (const float c = std::clamp(std::min(float(x) + 1 - a, b - float(x)), 0.0f, 1.0f); c > 0) Blend(&out.rgba[(size_t(y) * W + size_t(way ? x : W - 1 - x)) * 4], rgb, c);
+        }
+        return true;
+    }
+private:
+    struct Stroke { float x, y, width, alpha, bend; bool moves; };
+    static constexpr float Tip = 175; // of the arrow, at the slope the top screen has it
+    bool Known(int move) const {
+        return move > 0 && move < 43 && table.size() >= 0x117C8;
+    }
+    template <class T> T Read(size_t at) const { T v; std::memcpy(&v, &table[at], sizeof v); return v; }
+    static size_t Place(int move) { return 0x65C + size_t(move) * 0x650; }
+    int Word(int move, size_t at) const { return Read<int16_t>(Place(move) + at); }
+    /// One stripe `at` into a move, by the game's formulas (0x113EE0).
+    Stroke At(int move, int i, float at) const {
+        const size_t p = Place(move) + size_t(i) * 0x40;
+        const auto f = [&](size_t o) { return Read<float>(p + o); };
+        const float span = Read<float>(Place(move) + 0x604), from = span * f(0x24), to = span * f(0x28);
+        const float u = to > from ? std::clamp((at - from) / (to - from), 0.0f, 1.0f) : float(at >= to);
+        const auto ease = [](float v) { return v * (2 - v); };
+        const float way = u < 0.8f ? ease(u / 0.8f) : 1, half = u < 0.5f ? ease(2 * u) : ease(2 * u - 1);
+        const float bent = u < 0.5f ? half : u < 0.8f ? 1 - 1.2f * ease((u - 0.5f) / 0.3f) : 0.2f * ease((u - 0.8f) / 0.2f) - 0.2f;
+        const auto mix = [](float a, float b, float t) { return a + (b - a) * t; };
+        const float dx = f(8) - f(0), dy = f(12) - f(4), turn = dx != 0 ? dx : dy;
+        return {mix(f(0), f(8), way), mix(f(4), f(12), way), u < 0.5f ? mix(f(0x10), f(0x14), half) : mix(f(0x14), f(0x18), half), mix(table[p + 0x20], table[p + 0x21], way) / 255,
+                f(0x30) * bent * (turn > 0 ? -1.0f : 1.0f), u > 0 && turn != 0};
+    }
+    /// The page's edge: the foremost stripe, or for those that go right the last one's far side.
+    float Edge(int move, float at, int ground) const {
+        const bool low = ground == 2 || ground == 8 || ground == 10;
+        float edge = low ? 960 : 0;
+        for (int i = 0; i < 24; ++i)
+            if (const Stroke s = At(move, i, at); s.width > 0 && table[Place(move) + size_t(i) * 0x40 + 0x21])
+                edge = ground == 10 ? std::min(edge, s.y) : low ? std::min(edge, s.x) : std::max(edge, s.x + s.width);
+        return std::clamp(edge, 0.0f, 960.0f);
+    }
+};
+
 class Library {
 public:
     /// Remembers a portrait for the page to ask for; the game drops its own copy after the conversation.
@@ -191,6 +310,13 @@ public:
         if (uint32_t n{}; key.starts_with("lines/") && p3p_art::Number(key.substr(6), 10, 3, n)) { Lines(float(n) / 4, out); return true; }
         if (key == "eq") return Equaliser(out);
         if (uint32_t n{}; (key.starts_with("sweep/i") || key.starts_with("sweep/o")) && p3p_art::Number(key.substr(7), 10, 20, n)) return Sweep(key[6] == 'o', n, out);
+        if ((key.starts_with("way/") || key.starts_with("arrow/")) && moves_.table.empty()) moves_.table = Nested(host, "init/line.arc", "linex2.dat");
+        if (key.starts_with("way/")) {
+            const auto slash = key.find('/', 4);
+            uint32_t move{}, half{};
+            return slash != key.npos && p3p_art::Number(key.substr(4, slash - 4), 10, 42, move) && p3p_art::Number(key.substr(slash + 1), 10, 60, half) && moves_.Way(move, half, out);
+        }
+        if (uint32_t n{}; key.starts_with("arrow/") && p3p_art::Number(key.substr(6), 10, 599, n)) return moves_.Arrow(n / 100, n / 10 % 10, n % 10, out);
         if (key.starts_with("stripe/")) return Stripe(key.substr(7), out);
         if (key.starts_with("persona/")) return Persona(host, key.substr(8), out);
         if (key.starts_with("rush/")) return Rush(host, key.substr(5), out);
@@ -236,11 +362,7 @@ private:
         constexpr int W = 1240, H = 1080;
         out = {W, H, std::vector<uint8_t>(size_t(W) * H * 4, 0xff)};
         for (int y = 0; y < H; ++y)
-            for (int x = 0; x < W; ++x) {
-                const float t = std::clamp(1.18f - std::hypot(float(W - x), float(y) - 90) / 620, 0.0f, 1.0f);
-                uint8_t* o = &out.rgba[(size_t(y) * W + size_t(x)) * 4];
-                o[1] = uint8_t(244.5f - 66 * t); o[2] = uint8_t(36.5f - 29 * t);
-            }
+            for (int x = 0; x < W; ++x) std::ranges::copy(Yellow(float(x), float(y)), &out.rgba[(size_t(y) * W + size_t(x)) * 4]);
     }
     /// The black sheet and yellow column of the game's change of day.
     static void CalendarSheet(Image& out) {
@@ -542,6 +664,11 @@ public:
         }
         return true;
     }
+    Moves::Front Ahead(int move, float at) {
+        std::scoped_lock guard{lock_};
+        if (moves_.table.empty() && host_) moves_.table = Nested(*host_, "init/line.arc", "linex2.dat");
+        return moves_.Ahead(move, at);
+    }
 private:
     /// A file of data.cpk.
     std::vector<uint8_t> Loose(const EdenDsmodHostApi& host, const std::string& path) {
@@ -720,47 +847,66 @@ private:
         if (marks_.empty() || !p3p_art::SpriteImage(marks_, n, out, 2)) return false;
         return true;
     }
+    /// The dungeon floor out of the game's own room pictures: `cells` is "<cols>x<rows>/" and five letters a piece
+    /// (column, row, kind, part, turn; see Floor::Piece).
     bool Map(std::string_view cells, const EdenDsmodHostApi& host, Image& out) {
         const auto by = cells.find('x'), slash = cells.find('/');
         uint32_t cols{}, rows{};
         if (by == cells.npos || slash == cells.npos || by > slash || !p3p_art::Number(cells.substr(0, by), 10, 16, cols) ||
             !p3p_art::Number(cells.substr(by + 1, slash - by - 1), 10, 24, rows) || !cols || !rows) return false;
         cells.remove_prefix(slash + 1);
-        if (cells.size() != size_t(cols * rows * 3)) return false;
-        const int MapCols = int(cols), MapRows = int(rows);
-        const MapFit fit(MapCols, MapRows);
-        const int S = fit.cell, L = std::max(2, S / 18), D = S / 7, E = S / 5; // wall, door depth, door inset
-        const auto digit = [&](int c, int r, int k) {
-            const char d = cells[size_t((r * MapCols + c) * 3 + k)];
-            return d >= 'a' ? d - 'a' + 10 : d - '0';
-        };
-        static constexpr uint8_t floor[3]{74, 74, 74}, wall[3]{200, 200, 200}, door[3]{255, 255, 255};
+        if (cells.size() % 5) return false;
+        if (rooms_.empty()) {
+            std::vector<uint8_t> pack;
+            std::vector<p5r_assets::PakEntry> members;
+            if (!ReadMember(host, "init_free.bin", "field/fld_smap.bin", pack) || !p5r_assets::ParsePak(pack, members)) return false;
+            for (const char* name : {"01", "02_01", "02_02", "03", "04", "05", "06", "07", "08", "09_01", "09_02", "11_01", "11_02", "13_02"})
+                p3p_art::DecodeTmx(p5r_assets::PakFind(members, "smap" + std::string(name) + ".tmx"), 0, rooms_[name]);
+        }
+        const MapFit fit{int(cols), int(rows)};
         out = {MapFit::W, MapFit::H, {}};
         out.rgba.resize(size_t(out.w) * out.h * 4);
-        const auto fill = [&](int x0, int y0, int w, int h, const uint8_t* rgb) {
-            for (int y = y0; y < y0 + h; ++y) for (int x = x0; x < x0 + w; ++x) Blend(&out.rgba[(size_t(y) * out.w + size_t(x)) * 4], rgb, 1);
-        };
-        for (int r = 0; r < MapRows; ++r)
-            for (int c = 0; c < MapCols; ++c) {
-                const int open = digit(c, r, 0), doors = digit(c, r, 1), x = fit.x + c * S, y = fit.y + r * S;
-                if (!open) continue;
-                fill(x, y, S, S, floor);
-                if (!(open & 1)) fill(x, y, S, L, wall);
-                if (!(open & 2)) fill(x, y, L, S, wall);
-                if (!(open & 4)) fill(x, y + S - L, S, L, wall);
-                if (!(open & 8)) fill(x + S - L, y, L, S, wall);
-                if (doors & 1) fill(x + E, y, S - 2 * E, D, door);
-                if (doors & 2) fill(x, y + E, D, S - 2 * E, door);
-                if (doors & 4) fill(x + E, y + S - D, S - 2 * E, D, door);
-                if (doors & 8) fill(x + S - D, y + E, D, S - 2 * E, door);
-            }
-        for (int r = 0; r < MapRows; ++r) // marks last: they are larger than a cell
-            for (int c = 0; c < MapCols; ++c)
-                if (Image sign; digit(c, r, 2) && Mark(host, digit(c, r, 2) == 2 ? 4 : 7, sign)) {
-                    p3p_art::Resize(sign, uint32_t(std::clamp(S, 36, 60)));
-                    Paste(out, sign, fit.x + c * S + (S - int(sign.w)) / 2, fit.y + r * S + (S - int(sign.h)) / 2);
-                }
+        for (; !cells.empty(); cells.remove_prefix(5)) {
+            int v[5];
+            for (size_t i = 0; i < 5; ++i) v[i] = cells[i] >= 'a' ? cells[i] - 'a' + 10 : cells[i] - '0';
+            Room(v[2], v[3], v[4], fit.x + v[0] * fit.cell, fit.y + v[1] * fit.cell, fit.cell, out);
+        }
         return true;
+    }
+    /// One piece, `cell` pixels to the 36 of its picture. Which picture and where the piece is in it: 0x2BBB80, 0x2BE4B0.
+    void Room(int kind, int part, int turn, int left, int top, int cell, Image& out) {
+        struct Cut { const char* file; int x, y, w, h; };
+        static constexpr const char* whole[]{"01", "", "03", "04", "05", "06", "07", "08"};
+        if (kind < 1 || kind > 14 || (!part && (kind == 2 || kind > 8))) return;
+        const bool door = kind > 8 && kind != 11 && kind != 12 && part != 2; // a cell with a door to the room
+        const Cut cut = !part ? Cut{whole[kind - 1], 2, 2, kind > 6 ? 2 : 1, kind > 6 ? 2 : 1}
+            : kind == 2 ? part == 1 ? Cut{"02_01", 2, 2, 1, 2} : Cut{"02_02", 38, 38, 1, 1}
+            : door ? Cut{"09_01", 2, 2, 1, 1} : part == 1 ? Cut{"11_01", 2, 2, 1, 3}
+            : kind < 11 ? Cut{"09_02", 38, 2, 2, 2} : kind < 13 ? Cut{"11_02", 38, 2, 2, 2} : Cut{"13_02", 38, 38, 2, 2};
+        const auto it = rooms_.find(cut.file);
+        if (it == rooms_.end() || int(it->second.w) < cut.x + cut.w * 36 || int(it->second.h) < cut.y + cut.h * 36) return;
+        const Image& from = it->second;
+        const int wide = (turn % 2 ? cut.h : cut.w) * cell, tall = (turn % 2 ? cut.w : cut.h) * cell, pw = cut.w * 36, ph = cut.h * 36;
+        for (int y = std::max(0, -top); y < tall && top + y < int(out.h); ++y)
+            for (int x = std::max(0, -left); x < wide && left + x < int(out.w); ++x) {
+                const float a = (float(x) + 0.5f) / float(wide), b = (float(y) + 0.5f) / float(tall);
+                float u = turn == 0 ? a : turn == 1 ? 1 - b : turn == 2 ? 1 - a : b, v = turn == 0 ? b : turn == 1 ? a : turn == 2 ? 1 - b : 1 - a;
+                if (part == 3) { const float was = u; u = v; v = 1 - was; }
+                const float px = std::clamp(u * float(pw) - 0.5f, 0.0f, float(pw - 1)), py = std::clamp(v * float(ph) - 0.5f, 0.0f, float(ph - 1));
+                const int x0 = int(px), y0 = int(py), x1 = std::min(x0 + 1, pw - 1), y1 = std::min(y0 + 1, ph - 1);
+                const float fx = px - float(x0), fy = py - float(y0);
+                struct { int x, y; float share; } const near[]{{x0, y0, (1 - fx) * (1 - fy)}, {x1, y0, fx * (1 - fy)}, {x0, y1, (1 - fx) * fy}, {x1, y1, fx * fy}};
+                float sum[4]{};
+                for (const auto& n : near) {
+                    const uint8_t* p = &from.rgba[(size_t(cut.y + n.y) * from.w + size_t(cut.x + n.x)) * 4];
+                    const float alpha = float(p[3]) * n.share;
+                    for (int i = 0; i < 3; ++i) sum[i] += float(p[i]) * alpha;
+                    sum[3] += alpha;
+                }
+                uint8_t* to = &out.rgba[(size_t(top + y) * out.w + size_t(left + x)) * 4];
+                for (int i = 0; i < 3; ++i) to[i] = sum[3] > 0 ? uint8_t(std::lround(sum[i] / sum[3])) : uint8_t{};
+                to[3] = uint8_t(std::lround(sum[3]));
+            }
     }
     /// A shop's sheet of sprites, 3000 and on: weapons, medicine, books.
     std::vector<uint8_t>& Counter(size_t shop) {
@@ -931,7 +1077,9 @@ private:
     std::mutex lock_;
     bool tried_{};
     p5r_assets::Cpk data_;
+    std::map<std::string, Image, std::less<>> rooms_;
     std::vector<uint8_t> sheet_, marks_, title_, listings_;
+    Moves moves_;
     std::array<std::vector<uint8_t>, 3> counters_;
     const EdenDsmodHostApi* host_{}; // of the picture being made
     std::map<std::string, Image> textures_;

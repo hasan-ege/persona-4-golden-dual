@@ -7,7 +7,7 @@ On dual-screen handhelds such as the AYN Thor it makes the game play like a DS g
 |---|---|
 | Title ID | `010062B01525C000` |
 | Game version | update v0.2.0, build `66B2B6D53549A636` (the only build it accepts) |
-| Companion | 0.9.1, `min_runtime` 22, native module (`android-arm64-v8a`, `linux-x86_64`) |
+| Companion | 0.10.0, `min_runtime` 22, native module (`android-arm64-v8a`, `linux-x86_64`) |
 | Status | early; see [Testing](#testing) |
 
 ## What the bottom screen shows
@@ -15,10 +15,13 @@ On dual-screen handhelds such as the AYN Thor it makes the game play like a DS g
 - **Today:** date, weather, level, HP/SP, money and where you are
 - **Weather:** the forecast for the coming days
 - **Persona:** your Personas; the chosen one with its picture, stats, strong and weak sides, skills and what they cost
-- **Dungeon map:** grows as you explore, with enemies, chests and stairs
+- **Dungeon map:** drawn with the game's own room pictures; grows as you explore, with enemies, doors, stairs and chests on the
+  part you have explored
 - **Battle:** turn order, the enemy affinities you have discovered and which skill to use; the enemies from left to right
   as they stand, with raised and lowered At/Df/Hit, who is down, and what protects them (guarding, element walls, reflecting
   shields, charges); the Persona you are about to change to; tap to pick commands, skills, items, Personas and targets
+- **After a battle:** everyone's level, HP and SP, the EXP they gain and what is left to the next level, and the same for your
+  Personas, while the top screen shows the Result
 - **All-Out Attack:** a page of its own, with everyone who takes part, while it runs
 - **Conversations:** who speaks, the words and the answers to choose from; tap to go on or to answer
 - **Shops:** the weapon shop, the medicine shop and the bookstore each have a page in the look of their own screen: goods, prices,
@@ -76,17 +79,18 @@ any other play and is saved the next time you save. Keep a backup of your save.
 - A native module reads the game's memory. It writes to its own mailbox and to the game's menu cursors
   (in a shop also how many you want).
 - A tap puts the game's own cursor on the entry and presses A for you, so the game does the rest itself.
-- A load plan (43 hooks) stops the top screen from drawing what the bottom screen shows. If the module stops, a
+- A load plan (44 hooks) stops the top screen from drawing what the bottom screen shows. If the module stops, a
   countdown runs out and the game draws everything again.
 
 ## Testing
 
-- **PC (Eden Duo, Linux):** 0.9.1 opening and closing the pause menu, compared with the top screen frame by frame. 0.9.0 in
+- **PC (Eden Duo, Linux):** 0.10.0 on dungeon floors, in battles and on the Result screen, and in the pages of the pause menu; the
+  Result page with four party members only with their data filled in by hand. 0.9.1 opening and closing the pause menu, compared with the top screen frame by frame. 0.9.0 in
   the three shops. 0.8.0 on the way into a dungeon and in battles with two party
   members, including the All-Out Attack and changing Persona. Conversations, choices and the pause menu were gone through
   in 0.7. A boss conversation has not been seen since 0.8.0 put it on the bottom screen.
 - **AYN Thor:** up to 0.7.2, in conversations and in battles with a party, a boss among them. 0.9.0 on the day page and
-  in the pause menu, with the game at 60 fps. Its shops and 0.9.1 have not been tried there yet.
+  in the pause menu, with the game at 60 fps. Its shops, 0.9.1 and 0.10.0 have not been tried there yet.
 
 ## Known limits
 

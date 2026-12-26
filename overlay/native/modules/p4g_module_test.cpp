@@ -14,7 +14,14 @@ int main() {
     CHECK(Advice(fire, {weak, null}) == 1 && Advice(fire, {null}) == -1 && Advice(fire, {null, unknown}) == 0);
     CHECK(Advice(heal, {weak}) == 0 && Advice(almighty, {weak}) == 0 && Advice(fire, {}) == 0);
     CHECK(!std::strcmp(AffinityLabel(0x0800), "Wk") && !std::strcmp(AffinityLabel(0x0014), "-") && !std::strcmp(AffinityLabel(0x0100), "Nul"));
-    CHECK((Skill{0, 0, 14, 1, "a"}).Cost(408) == "58 HP" && (Skill{0, 0, 18, 1, "a"}).Cost(408) == "74 HP" && (Skill{0, 0, 16, 1, "a"}).Cost(408) == "66 HP"); // as the game lists them
+    CHECK((Skill{0, 0, 14, 1, "a", 1}).Cost(408) == "58 HP" && (Skill{0, 0, 18, 1, "a", 1}).Cost(408) == "74 HP" && (Skill{0, 0, 16, 1, "a", 1}).Cost(408) == "66 HP"); // as the game lists them
+    // Exact shares cost one more; Arms and Spell Master halve; the last HP cannot be spent.
+    CHECK((Skill{0, 0, 10, 1, "a", 1}).Hp(100) == 11 && (Skill{0, 0, 10, 1, "a", 1, true}).Hp(100) == 5 && (Skill{0, 0, 9, 2, "a", 0, true}).Sp() == 4 && (Skill{0, 0, 1, 2, "a", 0, true}).Sp() == 1 && (Skill{0, 0, 4, 2, "a", 0, false, true}).Sp() == 12);
+    const auto needs = [](int level) { return level * 100; };
+    CHECK(Grow(4, 450, needs).level == 4 && Grow(4, 450, needs).left == 50 && Grow(4, 450, needs).way == 500);
+    CHECK(Grow(4, 700, needs).level == 7 && Grow(4, 700, needs).left == 100 && Grow(98, 99999, needs).level == 99 && Grow(99, 99999, needs).left == 0);
+    CHECK((Skill{0, 0, 10, 1, "a", 1}).Beyond(11, 100, 0) && !(Skill{0, 0, 10, 1, "a", 1}).Beyond(12, 100, 0) && (Skill{0, 0, 9, 2, "a"}).Beyond(1, 1, 8) && !(Skill{0, 0, 9, 2, "a"}).Beyond(1, 1, 9));
+    CHECK(StatEffect(1, 0) == 1 && StatEffect(0x0F, 1) == 5 && StatEffect(0x5A, 4) == 10 && StatEffect(0x41, 2) == 3 && StatEffect(0x8B, 3) == 10 && StatEffect(26, 0) == 0);
     CHECK((Skill{0, 0, 14, 1, "a"}).Cost(99).find('%') == std::string::npos && (Skill{0, 0, 4, 2, "a"}).Cost(408) == "4 SP");
     // A tap puts the cursor on the row and confirms it only once the game has kept it there.
     const auto run = [](int from, int goal, int kept, int closes, int& presses) {
@@ -63,7 +70,8 @@ int main() {
     const Condition walled = ConditionOf(status);
     CHECK(walled.power && walled.wall[0] && !walled.wall[1] && !walled.wall[2] && walled.broken[3] && !walled.broken[2]);
     CHECK(Protection(walled) == "Red Wall (Fire), Power Charge" && Protection({}).empty());
-    CHECK(Affinity("Wk", Fire, walled) == "Str" && Affinity("Nul", Fire, walled) == "Nul" && Affinity("Abs", Wind, walled) == "-" && Affinity("?", Wind, walled) == "?" && Affinity("Wk", Ice, walled) == "Wk");
+    CHECK(Affinity("Wk", Fire, walled) == "Str" && Affinity("Nul", Fire, walled) == "Nul" && Affinity("Abs", Wind, walled) == "-" && Affinity("?", Wind, walled) == "?" && Affinity("Wk", Ice, walled) == "Wk" && Affinity("?", Fire, walled) == "?");
+    { auto held = status; held[1] = 2; const Condition c = ConditionOf(held); CHECK(c.guard && Affinity("Wk", Ice, c) == "-" && Affinity("Wk", Fire, c) == "Str" && Affinity("Wk", Light, c) == "-"); }
     // Portraits: only a slot that is shown and holds a plain picture counts; the clearest one wins.
     static std::vector<uint8_t> ram; // stands in for the game's memory from the table on
     constexpr uint64_t Slots = 0x4A70DB8, Slot = 0x250, Picture = Slot * 10;
@@ -109,6 +117,17 @@ int main() {
     CHECK(till.Move(goods, 5) && word(0x34) == 3 && word(0x9E) == 2 && word(0x32) == 2);
     CHECK(till.Move(goods, 12) && word(0x34) == 7 && word(0x9E) == 5 && till.Move(goods, 0) && word(0x34) == 0 && word(0x9E) == 0 && !till.Move(goods, 20));
     // The pause menu's stripes: a picture per frame on the way, none at rest or gone, and at rest where the band stands.
+    std::vector<u8> grid(0xE0 + Floor::Rows * 0x100);
+    CHECK(Floor::Stairs(grid).first == -1);
+    grid[0xCE] = 6; grid[0xCF] = 9; // the room starts at 6, 9; its square of 2 x 2 one cell further right
+    for (const auto& [c, r] : {std::pair{7, 9}, {8, 9}, {7, 10}, {8, 10}}) grid[0xDC + size_t(r) * 0x100 + size_t(c) * 0x10 + 1] = 0x20;
+    CHECK((Floor::Stairs(grid) == std::pair{7, 9}));
+    grid[0xDC + 9 * 0x100 + 6 * 0x10] = 1; grid[0xDC + 9 * 0x100 + 6 * 0x10 + 1] |= 1; // a corridor of three cells along the square's side
+    grid[0xDC + 9 * 0x100 + 6 * 0x10 + 4] = 12;
+    const auto room = Floor::Pieces(grid);
+    CHECK(room.size() == 2 && room[0].col == 6 && room[0].Wide() == 1 && room[0].Tall() == 3 && room[1].col == 7 && room[1].row == 9 && room[1].Wide() == 2);
+    grid[0xDC + 9 * 0x100 + 6 * 0x10 + 5] = 1;
+    CHECK(Floor::Pieces(grid)[0].row == 11 && Floor::Pieces(grid)[0].Wide() == 3);
     const auto pic = [](int move, float at) { return Reader::Stripes{move, at}.Picture(); };
     const Reader::Stripes almost{1, 6.9f}, listed{1, 7}, still{1, 9}, gone{2, 3.9f};
     CHECK(pic(1, 1).empty() && pic(1, 1.5f) == "module:p4g:sweep/i3" && pic(1, 8.4f) == "module:p4g:sweep/i17" && pic(1, 9).empty());
@@ -118,6 +137,26 @@ int main() {
     const auto alike = [&](int top) { const int x = int((float(top) - 285) * p4g_art::Zoom); const auto *a = &way.rgba[(135 * 620 + size_t(x + 12) / 2) * 4], *b = &band.rgba[(540 * 642 + size_t(x)) * 4]; return a[3] == 255 && std::abs(a[0] - b[0]) < 12 && std::abs(a[1] - b[1]) < 12 && std::abs(a[2] - b[2]) < 12; };
     CHECK(alike(299) && alike(332) && alike(355) && alike(542) && alike(566) && alike(614) && alike(633));
     CHECK(p4g_art::Library::Sweep(false, 0, way) && std::ranges::all_of(way.rgba, [](uint8_t v) { return v == 0; }));
+    // Its pages: which moves are theirs, when this screen changes with them, and one drawn from a table with a single stripe.
+    const auto step = [](int move, float at, bool chosen = false) { Reader::Stripes s; s.move = move; s.at = at; s.span = 10; s.chosen = chosen; return s; };
+    CHECK(step(8, 0).Entry() == 0 && step(29, 0).Entry() == 7 && step(30, 0).Exit() == 7 && step(2, 0).Entry() == -1 && step(2, 0).Exit() == -1);
+    CHECK(step(2, 3).First(true) && !step(2, 5).First(true) && !step(2, 5).Between() && step(2, 5, true).Between() && !step(2, 3, true).Between() && !step(11, 0).First(true) && !step(13, 9).First(false) && step(13, 10).First(false) && step(1, 0).First(true) && !step(1, 0).First(false));
+    CHECK(step(11, 3).Over() == "module:p4g:way/11/6" && step(11, 10).Over().empty() && step(4, 1).Over().empty());
+    {
+        std::vector<uint8_t> table(0x118A8);
+        const auto set = [&](size_t at, auto v) { std::memcpy(&table[at], &v, sizeof v); };
+        const size_t move = 0x65C + 11 * 0x650; // from the left edge to the right one, an arrow ahead
+        set(move + 8, 960.0f); for (size_t o : {0x10, 0x14, 0x18}) set(move + o, 8.0f);
+        table[move + 0x20] = table[move + 0x21] = 255; set(move + 0x28, 1.0f); set(move + 0x604, 10.0f); set(move + 0x60A, int16_t(3)); set(move + 0x60E, int16_t(1));
+        set(0x115DC + 0x2C + 8 + 8, 46.0f); std::ranges::fill(table.begin() + 0x5E8, table.begin() + 0x5EC, uint8_t(200));
+        const p4g_art::Moves lib{table};
+        const auto first = lib.Ahead(11, 0), last = lib.Ahead(11, 10);
+        CHECK(first.arrow == 1 && first.way == 1 && first.x < 0 && std::abs(last.x - p4g_art::Moves::Across(960)) < 1 && !lib.Ahead(10, 0).arrow);
+        p4g_art::Image way; const auto clear = [&](int x) { return way.rgba[(size_t(way.h) / 2 * way.w + size_t(x)) * 4 + 3]; };
+        CHECK(lib.Way(11, 0, way) && clear(int(way.w) - 1) == 255 && lib.Way(11, 20, way) && clear(int(way.w) - 1) == 0);
+        CHECK(lib.Way(11, 4, way) && way.w == 620 && clear(2) == 0 && clear(619) == 255); // half across: the page behind it, the menu ahead
+        CHECK(lib.Arrow(1, 1, 1, way) && way.w == 339 && !lib.Arrow(1, 5, 1, way) && !lib.Way(99, 0, way));
+    }
     // Lettering fades in evenly and ends as the plain text.
     CHECK(FadeIn(0) == 0 && FadeIn(1) == 85 && FadeIn(3) == 255 && FadeIn(30) == 255);
     CHECK(Appearing("a\u00e9b", 127) == "{c:#7FFFFFFF}a\u00e9b{/c}" && Appearing("Yu", 0, "4B2A14") == "{c:#004B2A14}Yu{/c}" && Appearing("Good.", 255) == "Good.");

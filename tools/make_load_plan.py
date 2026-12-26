@@ -12,6 +12,7 @@ NDK=next(Path(os.environ['NDK']).glob('toolchains/llvm/prebuilt/*/bin'))
 GIZLE=[(0xd3070,0,None),(0xd3570,0,None),(0xd3760,0,None),(0x1e7484,1,0x1e7714),
  # dungeon map: frame; mask, pieces, player, stairs, enemy, chest
  (0x2bba10,2,0x2bba24),*((a,2,None) for a in (0x2c0460,0x2bde00,0x2c07b0,0x2c0b50,0x2c0ee0,0x2c1470)),
+ (0x1d5844,2,0x1d585c), # map button: do not open the hidden large map, which pauses the game
  # battle: command ring and lists; conversation choices
  (0x8afa0,3,'sus'),(0x8b380,3,'sus'),(0x2dcabc,4,0x2dcac0), # returns 1: opened, the game places the cursor
  (0x206970,4,0x2077fc),(0x20a6c0,4,0x20ac18),(0x2084b8,4,0x208424), # choice box, three window styles
