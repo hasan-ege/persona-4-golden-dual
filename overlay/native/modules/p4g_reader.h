@@ -75,7 +75,7 @@ struct Battle {
 struct Menu { Mode mode{Mode::None}; int cursor{-1}, count{}; uint64_t at{}, top{}; int seen{}; std::vector<int> targets; bool all{}; }; // where the cursor and the first visible row are kept
 struct Choice { std::vector<std::string> options; int cursor{-1}; uint64_t at{}; };
 /// The page of a conversation the game shows now; key 0 = no message window is open.
-struct Talk { u64 key{}; std::string speaker, text; bool window{}; u64 at{}; bool open{}; }; // window: the usual brown one, not a help box or a film's subtitle; at: that window; open: it is done unfolding and writes
+struct Talk { u64 key{}; std::string speaker, text; bool window{}; u64 at{}; bool open{}, done{}; }; // window: the usual brown one, not a help box or a film's subtitle; at: that window; open: it is done unfolding and writes; done: past its last page, about to close
 /// The largest text size from `most` down to `least` at which every line fits, so that they all share one.
 /// `advance`: the letters' widths from ' ' on, at size 1.
 inline int TextSize(const std::string& lines, const std::array<float, 96>& advance, float room, int most, int least) {
@@ -448,6 +448,12 @@ public:
         }
         return f;
     }
+    /// Whether a portrait is on the screen or on its way: its window waits for it.
+    bool Portrayed() const {
+        const auto slots = Memory(Main(0x4A70DB8), 0x250 * 10);
+        for (size_t at = 0; at < slots.size(); at += 0x250) if (At<u16>(slots, at)) return true;
+        return false;
+    }
     Bytes Pixels(u64 at, u32 w, u32 h) const { return Memory(at, size_t(w) * h * 4); }
     Talk ReadTalk() const {
         const auto table = Memory(Main(0x4A82F38), 64 * 0x40);
@@ -475,7 +481,7 @@ public:
                     if (!p3p_talk::Decode(name, names, t.speaker)) t.speaker.clear();
                 }
             }
-            t.at = at; t.open = (Get<u32>(at) & 7) >= 3;
+            t.at = at; t.open = (Get<u32>(at) & 7) >= 3; t.done = At<u16>(w, 0x48) >= pages;
             return t;
         }
         return {};

@@ -143,12 +143,13 @@ film=[bg('film'),pic(300,150,640,640,'static')]
 load=[*zemin('load',[885]),pic(300,-10,640,640,'static'),pic(0,618,300,300,'runner',x_bind='run.x',y_bind='run.y'),
  spr(440,930,360,100,'2099',Y,'c')]
 rl=dict(repeat=8,repeat_dy=62)
-say=dict(bind_text='say.{i}',repeat=3,repeat_dy=90)
+say=dict(bind_text='say.{i}',repeat=3)
 # conversations and choices share one layout: the portrait where the game has it (520,32 of 960x544, twice the size here), the game's window below
-YUZ=pic(360,16,1024,1024,'face',need_bind='face.on',tint_bind='face.level',tint_colors=[f'#{min(255,i*32):02X}FFFFFF' for i in range(9)])
-GOZ=pic(360,16,1024,256,'lids',need_bind='lids.on',y_bind='lids.y',tint_bind='lids.level',tint_colors=[f'#{min(255,i*32):02X}FFFFFF' for i in range(9)])
-SOZ=[{**bg('say'),'need_bind':'say.on'},lab(64,644,70,7,BR,760,bind_text='say.name',need_bind='say.named'),
- *[{**lab(78,742,84,z,B,1000,need_bind='say.{i}.s'+str(z),color_markup=True),**say} for z in range(4,9)]]
+YUZ=pic(360,122,1024,1024,'face',need_bind='face.on',tint_bind='face.level',tint_colors=[f'#{min(255,i*32):02X}FFFFFF' for i in range(9)])
+GOZ=pic(360,122,1024,256,'lids',need_bind='lids.on',y_bind='lids.y',tint_bind='lids.level',tint_colors=[f'#{min(255,i*32):02X}FFFFFF' for i in range(9)])
+# line pitch and letter size in the game's proportion: capitals 29 high, 45 apart (1280x720)
+SOZ=[pic(0,756,1240,324,'say.frame',need_bind='say.on'),lab(66,796,70,7,'#FF4B2A14',760,bind_text='say.name',need_bind='say.named'),
+ *[{**lab(80,858,84,z,B,1120,need_bind='say.{i}.s'+str(z),color_markup=True),**say,'repeat_dy':round(55*z/7)} for z in range(4,8)]]
 ro=dict(repeat=32,repeat_dy=110,scroll='choice')
 choose=[*zemin(None,[],430),YUZ,GOZ,*SOZ,
  {**card(40,46,620,94,'#FF3A3A42',need_bind='opt.{i}.on'),**ro},{**card(40,46,620,94,'#FFFFA81E',need_bind='opt.{i}.sel'),**ro},{**box(46,54,10,78,'#FFFFF525',need_bind='opt.{i}.sel'),**ro},
@@ -161,7 +162,7 @@ talk=[*zemin(None,[],430),pic(370,170,480,480,'static',need_bind='talk.empty'),
    *[lab(36,90+j*42,42,4,B,610,bind_text=f'prev.t{j}',need_bind=f'prev.{n}') for j in range(n)])],
  card(40,40,1160,540,'#FF3A3A42',need_bind='talk.log'),
  *SOZ,
- {'type':'image','rect':[1086,944,84,84],'src':'module:p4g:next','tint':B,'need_bind':'say.on','rotate_bind':'say.turn'},
+ pic(1136,987,62,62,'say.ring',need_bind='say.ringing'),
  *[{**lab(80,62,60,z,c,1060,bind_text='log.{i}.text',need_bind='log.{i}.'+n),**rl} for n,z,c in(('who',6,'#FFFFB428'),('old',6,'#FFC8BB9C'),('new',6,B))],
  tus(0,0,1240,1080,'a')]
 idle=[*zemin('idle',[1080],70),star(0,1080,200,220),star(1,1090,900,170),star(2,450,150,100),pic(300,200,640,640,'static')] # settings, saves, name entry: the menu stays on the top screen
@@ -177,6 +178,8 @@ wait=[*load,
 pages=[('wait',wait),('home',home),('forecast',fc),('persona',per),('battle',fight),('choice',choose),('map',harita),('title',title),('start',start),('film',film),('loading',load),('talk',talk),('idle',idle),('calendar',cal)]
 # 60 Hz: the runtime draws every sample only while a group slides, so an invisible 1 px group never arrives
 for _,W in pages: W.append(box(0,0,1,1,'#01000000',anim={'group':'hz','bind':'hz','from':'fade','ms':5000,'easing':'linear','box':[0,0,1,1]}))
+# the window's frames stand on every page as an invisible dot: Eden Duo drops pictures not drawn for long, and the window cannot wait for them
+for _,W in pages: W+=[{'type':'image','rect':[0,0,1,1],'src':f'module:p4g:{k}','tint':'#01FFFFFF'} for k in(*(f'say/{i}' for i in(*range(10),*range(11,18))),*(f'next/{i}' for i in range(9)))]
 # the game's fade, over everything: flat, a sliding curtain, a closing circle
 KB=dict(tint_bind='fade.white',tint_colors=['#FF000000','#FFFFFFFF'])
 KAR=[box(0,0,1240,1080,'#00000000',need_bind='fade.flat',tint_bind='fade.level',tint_colors=[f'#{i*255//32:02X}{c}' for c in('000000','FFFFFF') for i in range(33)]),

@@ -71,6 +71,9 @@ struct Module {
     unsigned turned{};         // when the calendar page went on to the new one
     bool started{};
     Scene stage;
+    int unfold{}, folding{}, frame{-1}, ring{-1}; // of the message window: frames since it began to open and to close, its picture and its ring's
+    Face leaving;            // the portrait the open window has
+    int faceless{60};        // frames without a portrait
     std::vector<uint8_t> alpha; u64 writing{}; int written{}, missed{}; // of the page's letters, that page, its frames so far and those without its letters
     Talk talk, before_;       // the page being said (the last one stays for a moment), and the one before it
     Face face;
@@ -188,13 +191,15 @@ struct Module {
             live("lids.on", 1); live("lids.y", face.lids_y); live("lids.level", face.shut ? face.level : 0);
         }
         const bool told = talk.key && talk.window && !talk.text.empty();
-        if (told || choosing) {
+        if (const int art = choosing ? 9 : frame; art >= 0) { live("say.on", 1); text("say.frame", "module:p4g:say/" + std::to_string(art)); }
+        if (!choosing && ring >= 0) { live("say.ringing", 1); text("say.ring", "module:p4g:next/" + std::to_string(ring)); }
+        if (choosing || (told && written)) {
             const std::string said = told || Question() ? talk.text : "What will you do?";
             const int count = lines("say.", said, choosing ? std::vector<uint8_t>{} : alpha);
-            const std::string size = ".s" + std::to_string(TextSize(said, Letters(), 1000, 8, 4));
+            const std::string size = ".s" + std::to_string(TextSize(said, Letters(), 1120, 7, 4));
             for (int i = 0; i < count; ++i) live("say." + std::to_string(i) + size, 1);
             const bool named = told && !talk.speaker.empty();
-            live("say.on", 1); live("say.turn", int64_t(clock * 4 % 360)); live("say.named", named);
+            live("say.named", named);
             if (named) text("say.name", talk.speaker);
         }
         if (!choosing && face.level && !before_.text.empty()) {
@@ -273,6 +278,19 @@ struct Module {
         for (auto& a : alpha) a = uint8_t(std::min(255, a * written));
     }
     /// Picks the page for everything that is not play: title, films, loading, conversations.
+    /// The window and its ring, frame by frame as the game moves them: it is seen from the eighth frame of its opening on, or at once without a portrait to load.
+    void Unfold(const Talk& now) {
+        const bool up = now.key && now.window && !now.text.empty();
+        if (up) {
+            if (unfold == 2 && !reader.Portrayed()) unfold = 7;
+            unfold = std::max(unfold + 1, now.open ? 17 : 0); folding = 0;
+        }
+        else if (unfold) { folding = unfold > 8; unfold = 0; }
+        else if (folding && ++folding > 9) folding = 0; // the text goes first
+        frame = up ? std::clamp(unfold - 8, -1, 9) : folding > 2 ? 8 + folding : folding ? 9 : -1;
+        if (up && !now.done && written > 3) ring = std::min(written - 4, 5);
+        else if (ring >= 0) ring = ring < 6 ? 6 : ring < 8 ? ring + 1 : -1;
+    }
     void ReadStage() {
         ++clock;
         Scene& s = stage;
@@ -284,6 +302,7 @@ struct Module {
             talk = now; titled = false;
         } else if (now.key) talk = now;
         Write(now);
+        try { Unfold(now); } catch (const std::exception&) {}
         quiet = now.key ? 0 : quiet + 1;
         if (quiet > 120 && !s.event) { heard.clear(); before_ = {}; }
         try {
@@ -294,6 +313,11 @@ struct Module {
                 art.Keep(face.id, std::move(copy)); // last: Has() stands for both
             }
         } catch (const std::exception&) { face = {}; }
+        // Its slot is emptied sooner than the game's screen shows: it goes along with the window.
+        static constexpr int Leaving[6]{0, 8, 8, 6, 4, 1};
+        if (!folding) leaving = face;
+        else if (const int level = folding < 6 && leaving.level ? Leaving[folding] : 0; level > face.level) { face = leaving; face.level = level; }
+        faceless = face.level ? 0 : std::min(faceless + 1, 60);
         if (s.title >= 0) started = true;
         fade = {};
         try { fade = reader.ReadFade(); } catch (const std::exception&) {} // before the game has set it up
@@ -346,13 +370,14 @@ struct Module {
         if (now == Calendar) ShowCalendar();
         if (scene >= 0 || view == Wait) {
             const auto text = [&](const std::string& key, const std::string& v) { host.publish_text(host.userdata, key.c_str(), v.c_str()); };
-            live("talk.empty", heard.empty() && !face.level && !talk.key);
-            live("talk.log", !heard.empty() && !face.level);
+            const bool alone = faceless > 45; // not between two lines of one talk
+            live("talk.empty", heard.empty() && alone && !talk.key);
+            live("talk.log", !heard.empty() && alone);
             live("talk.event", stage.event);
             for (int i = 0; i < 4; ++i) live("star." + std::to_string(i), 800 + std::lround(250 * std::sin(clock * 0.045 + i * 1.7)));
             text("runner", "module:p4g:run/" + std::to_string(clock / 4 % 12));
             text("static", "module:p4g:tv/" + std::to_string(clock / 5 % 4));
-            for (size_t i = 0; scene == Talking && !face.level && i < heard.size(); ++i) {
+            for (size_t i = 0; scene == Talking && alone && i < heard.size(); ++i) {
                 const auto p = "log." + std::to_string(i);
                 live(p + (heard[i].name ? ".who" : i >= latest ? ".new" : ".old"), 1); text(p + ".text", heard[i].text);
             }

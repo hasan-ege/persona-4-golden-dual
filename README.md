@@ -7,7 +7,7 @@ On dual-screen handhelds such as the AYN Thor it makes the game play like a DS g
 |---|---|
 | Title ID | `010062B01525C000` |
 | Game version | update v0.2.0, build `66B2B6D53549A636` (the only build it accepts) |
-| Companion | 0.6.4, `min_runtime` 22, native module (`android-arm64-v8a`, `linux-x86_64`) |
+| Companion | 0.6.5, `min_runtime` 22, native module (`android-arm64-v8a`, `linux-x86_64`) |
 | Status | early; see [Testing](#testing) |
 
 ## What the bottom screen shows
@@ -66,9 +66,9 @@ any other play and is saved the next time you save. Keep a backup of your save.
 
 ## Testing
 
-- **PC (Eden Duo, Linux):** 0.6.4 in conversations and choices, 0.6.2 also on a dungeon floor and in a battle, including blinking, the text
+- **PC (Eden Duo, Linux):** 0.6.5 in conversations and choices, 0.6.2 also on a dungeon floor and in a battle, including blinking, the text
   fading in and long lines.
-- **AYN Thor:** 0.3.0 ran at 60 FPS outside battle. 0.6.4 has not been run on the Thor yet; neither have battles and
+- **AYN Thor:** 0.3.0 ran at 60 FPS outside battle. 0.6.5 has not been run on the Thor yet; neither have battles and
   dungeons.
 
 ## Known limits

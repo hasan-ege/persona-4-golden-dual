@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include "p4g_art.h"
 #include "p4g_reader.h"
 #include <cstdio>
 #include <cstring>
@@ -66,5 +67,17 @@ int main() {
     CHECK(LetterCount("a\u00e9b\nc") == 4);
     CHECK(Appearing("a\u00e9b", fading, letter_at) == "{c:#6AFFFFFF}a\u00e9{/c}b" && letter_at == 3);
     CHECK(Appearing("c", fading, letter_at) == "{c:#07FFFFFF}c{/c}" && Appearing("Good.", {}, letter_at) == "Good.");
+    // The font halved: advances by the game's units, full white, empty pixels clear.
+    p5r_font::Atlas font;
+    font.width = 64 * p5r_font::AtlasColumns; font.height = 64; font.line_height = 40;
+    font.rgba.assign(size_t(font.width) * font.height * 4, 16);
+    font.glyphs.assign(2, {});
+    font.glyphs[1].x = 64; font.glyphs[1].w = 21; font.glyphs[1].h = 40;
+    for (int y = 0; y < 40; ++y) for (int x = 0; x < 10; ++x) font.rgba[(size_t(y) * font.width + 64 + x) * 4 + 3] = 240;
+    p4g_art::Fit(font, 20);
+    const auto& bar = font.glyphs[1];
+    const auto shade = [&](int x, int y) { return font.rgba[(size_t(bar.y + y) * font.width + bar.x + x) * 4 + 3]; };
+    CHECK(font.line_height == 20 && font.glyphs[0].advance == 14 && bar.advance == 10);
+    CHECK(shade(0, 0) == 255 && shade(4, 19) == 255 && shade(5, 0) == 0 && shade(0, 20) == 0);
     std::puts("ok");
 }

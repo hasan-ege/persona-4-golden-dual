@@ -5,7 +5,7 @@
 //   data_e.cpk -> init_free.bin -> init/camp.arc -> c_main01x2.spr  the menu sheet
 // Picture keys:
 //   module:p4g:fill                      white, tinted by the manifest
-//   module:p4g:bg/<menu|title|film|say>  1240x1080 page background; menu is the pause menu's
+//   module:p4g:bg/<menu|title|film>  1240x1080 page background; menu is the pause menu's
 //   module:p4g:lines, eq/<n>             what moves on it: the coloured lines, an equaliser column n blocks high
 //   module:p4g:fg/<home|page|battle|orders|load|idle>  the dark areas over that background
 //   module:p4g:bg/calendar, sky/<a>.<b>.<lit>, month/<n>  the change of day: its sheet, one day's weather
@@ -46,13 +46,49 @@ inline bool ReadMember(const EdenDsmodHostApi& host, const char* archive, const 
     out.assign(found.begin(), found.end());
     return !out.empty();
 }
+/// Redraws the font with letters `cap` pixels high, the size conversations use here: the host only ever picks the nearest
+/// pixel, so any other size comes out ragged. The game's own measures go in with it: a letter moves on by half its
+/// width in the 64 pixel cell, rounded down, and a space by 14 of those units. Empty pixels are ramp step 1 of 15, not 0,
+/// and the last step is 240: stretched to the full range, or every cell shows as a box and white comes out grey.
+inline void Fit(p5r_font::Atlas& font, uint32_t cap) {
+    const float scale = float(cap) / float(font.line_height);
+    p5r_font::Atlas out;
+    const uint32_t rows = uint32_t(font.glyphs.size() + p5r_font::AtlasColumns - 1) / p5r_font::AtlasColumns, cell = font.width / p5r_font::AtlasColumns;
+    const uint32_t size = uint32_t(std::ceil(float(cell) * scale)) + 1;
+    out.width = size * p5r_font::AtlasColumns; out.height = size * rows; out.line_height = cap;
+    out.rgba.assign(size_t(out.width) * out.height * 4, 255);
+    for (size_t i = 3; i < out.rgba.size(); i += 4) out.rgba[i] = 0;
+    for (size_t i = 0; i < font.glyphs.size(); ++i) {
+        const p5r_font::Glyph& from = font.glyphs[i];
+        p5r_font::Glyph to = from;
+        to.advance = uint16_t(std::lround(float(i == 0 ? 28 : from.w / 2 * 2) * scale));
+        to.x = uint16_t(i % p5r_font::AtlasColumns * size); to.y = uint16_t(i / p5r_font::AtlasColumns * size);
+        to.w = from.w ? uint16_t(std::ceil(float(from.w) * scale)) : uint16_t(0); to.h = from.w ? uint16_t(size) : uint16_t(0);
+        to.bearing_y = int16_t(std::lround(float(from.bearing_y) * scale));
+        const float down = float(from.bearing_y) - float(to.bearing_y) / scale; // the baseline stays on a whole pixel
+        const auto ink = [&](int x, int y) {
+            if (x < 0 || y < 0 || x >= int(from.w) || y >= int(from.h)) return 0.0f;
+            return std::max(0.0f, (float(font.rgba[(size_t(from.y + y) * font.width + from.x + size_t(x)) * 4 + 3]) - 16) / 224);
+        };
+        for (uint32_t y = 0; y < to.h; ++y)
+            for (uint32_t x = 0; x < to.w; ++x) { // the average of what the pixel covers
+                const float x0 = float(x) / scale, x1 = float(x + 1) / scale, y0 = float(y) / scale + down, y1 = float(y + 1) / scale + down;
+                float sum = 0;
+                for (int v = int(std::floor(y0)); float(v) < y1; ++v)
+                    for (int u = int(x0); float(u) < x1; ++u)
+                        sum += ink(u, v) * (std::min(x1, float(u + 1)) - std::max(x0, float(u))) * (std::min(y1, float(v + 1)) - std::max(y0, float(v)));
+                out.rgba[(size_t(to.y + y) * out.width + to.x + x) * 4 + 3] = uint8_t(std::lround(255 * std::min(1.0f, sum * scale * scale)));
+            }
+        out.glyphs.push_back(to);
+    }
+    font = std::move(out);
+}
 inline bool BuildFont(const EdenDsmodHostApi& host, p5r_font::Atlas& out) {
     std::vector<uint8_t> bytes;
     if (!ReadMember(host, "init.bin", "system/font/font0.fnt", bytes) ||
         !p5r_font::DecodeAtlas(bytes.data(), bytes.size(), out, GlyphIndex))
         return false;
-    // This font's empty pixels are ramp step 1 (16), not 0: drop them or every cell shows as a box.
-    for (size_t i = 3; i < out.rgba.size(); i += 4) if (out.rgba[i] <= 17) out.rgba[i] = 0;
+    Fit(out, 35);
     return true;
 }
 
@@ -130,11 +166,12 @@ public:
         if (uint32_t n{}; key.starts_with("month/") && p3p_art::Number(key.substr(6), 10, 12, n) && n) return Month(n, out);
         if (key.starts_with("sky/")) return Sky(key.substr(4), out);
         if (key == "static/band" || key == "static/grain") return Tape(host, key == "static/band" ? 2 : 3, out);
-        if (key == "next") { Next(out); return true; }
+        if (uint32_t n{}; key.starts_with("next/") && p3p_art::Number(key.substr(5), 10, 8, n)) { Next(n, out); return true; }
+        if (uint32_t n{}; key.starts_with("say/") && p3p_art::Number(key.substr(4), 10, 17, n)) { Window(n, out); return true; }
         if (key == "iris") { Iris(out); return true; }
         if (key == "lines") { Lines(out); return true; }
         if (uint32_t n{}; key.starts_with("eq/") && p3p_art::Number(key.substr(3), 10, 7, n)) return Equaliser(n, out);
-        if (key == "bg/title" || key == "fg/load" || key == "bg/film" || key == "bg/say" || key == "fg/idle") {
+        if (key == "bg/title" || key == "fg/load" || key == "bg/film" || key == "fg/idle") {
             Scenery(key.substr(3), out);
             return true;
         }
@@ -198,17 +235,70 @@ private:
         const auto sheet = Nested(host, "init/camp.arc", "event_skip.spr");
         return p3p_art::ParseSpr(sheet, textures, sprites) && texture < textures.size() && p3p_art::DecodeTmx(sheet, textures[texture], out);
     }
-    static void Next(Image& out) {
-        constexpr int Size = 100;
+    /// The ring of a message that waits for a button, by the game's frame: 0 to 5 it turns in, 5 it rests, 6 to 8 it turns away.
+    static void Next(uint32_t n, Image& out) {
+        static constexpr int Turn[9]{-131, -87, -52, -28, -12, 0, 94, 181, 256}, Shown[9]{20, 39, 56, 71, 84, 100, 74, 50, 29};
+        constexpr int Size = 62;
+        const float angle = float(Turn[n]) * 3.14159265f / 180, cos = std::cos(angle), sin = std::sin(angle);
         out = {Size, Size, std::vector<uint8_t>(Size * Size * 4)};
         for (int y = 0; y < Size; ++y)
             for (int x = 0; x < Size; ++x) {
-                const float dx = float(x) + 0.5f - Size / 2, dy = float(y) + 0.5f - Size / 2, r = std::hypot(dx, dy);
-                const float gap = dy > 0 ? 18 - std::abs(dx) : -9.0f; // the ring is open at the bottom
-                const float in = std::max(23 - r, std::min(5 - std::abs(r - 42), -gap));
+                const float px = float(x) + 0.5f - Size / 2, py = float(y) + 0.5f - Size / 2, r = std::hypot(px, py);
+                const float dx = px * cos + py * sin, dy = py * cos - px * sin;
+                const float gap = dy > 0 ? 9.8f - std::abs(dx) : -9.0f; // the ring is open at the bottom
+                const float in = std::max(14.6f - r, std::min(2.45f - std::abs(r - 26.8f), -gap));
                 uint8_t* o = &out.rgba[size_t(y * Size + x) * 4];
-                o[0] = 255; o[1] = 160; o[2] = 10; o[3] = uint8_t(255 * std::clamp(in + 0.5f, 0.0f, 1.0f));
+                o[0] = 255; o[1] = 162; o[2] = 0; o[3] = uint8_t(2.55f * float(Shown[n]) * std::clamp(in + 0.5f, 0.0f, 1.0f));
             }
+    }
+    /// The message window as the game's own frames have it: 0 to 9 its three sheets rise and turn into place, 9 it stands,
+    /// 11 to 17 they fade one after the other. Measured in the top screen's 1280x720 (rows from 400 on), drawn 1.22 times
+    /// as high here so that the lettering stays readable. The moving frames, on for a sixtieth of a second each, are half
+    /// the size: all of them have to stay in the host's 64 MB of pictures along with the portraits. What lies outside is clear: the portrait stands behind it.
+    static constexpr int WindowTop = 756;
+    static void Window(uint32_t n, Image& out) {
+        constexpr int W = 1240, H = 1080 - WindowTop;
+        constexpr float Wide = W / 1280.0f, High = 1.22f;
+        struct Rgb { float r, g, b; };
+        struct Edge { float x0, y0, x1, y1; float at(float x) const { return y0 + (y1 - y0) * (x - x0) / (x1 - x0); } };
+        static constexpr float Tops[10][6]{ // the upper edges of yellow at x = 110 and 1200, orange at 70 and 1200, brown at 60 and 1220
+            {279, 280, 309, 290, 359, 293}, {226, 233, 253, 251, 313, 261}, {180, 196, 203, 218, 273, 233}, {137, 169, 162, 192, 237, 209}, {99, 151, 126, 169, 207, 187},
+            {67, 145, 99, 155, 183, 171}, {61, 146, 81, 146, 165, 157}, {61, 146, 77, 144, 151, 148}, {61, 146, 77, 144, 143, 143}, {61, 146, 77, 144, 141, 141}};
+        static constexpr float Fades[8][3]{{1, 1, 1}, {0.36f, 1, 1}, {0.13f, 1, 1}, {0.05f, 0.37f, 1}, {0.02f, 0.14f, 1}, {0, 0.05f, 0.5f}, {0, 0.02f, 0.17f}, {0, 0, 0.05f}};
+        const float* top = Tops[std::min(n, 9u)];
+        const float* fade = Fades[n > 10 ? n - 10 : 0];
+        const float turned = std::min(float(n) / 6, 1.0f);
+        const auto lerp = [&](float a, float b) { return a + (b - a) * turned; };
+        const int step = n == 9 ? 1 : 2;
+        out = {uint32_t(W / step), uint32_t(H / step), std::vector<uint8_t>(size_t(W / step) * (H / step) * 4)};
+        const auto sheet = [&](const Edge& edge, float left, float right, float low_left, float low_right, float bottom, float round, float alpha, auto&& paint) {
+            std::array<std::array<float, 2>, 4> p{{{left, edge.at(left)}, {right, edge.at(right)}, {low_right, bottom}, {low_left, bottom}}}; // clockwise
+            if (alpha <= 0) return;
+            for (auto& [x, y] : p) { x *= Wide; y = float(H) - (320 - y) * High; }
+            for (int y = 0; y < H / step; ++y)
+                for (int x = 0; x < W / step; ++x) {
+                    const float px = (float(x) + 0.5f) * step, py = (float(y) + 0.5f) * step;
+                    float a = 1e9f, b = 1e9f; // how far inside the two nearest edges
+                    for (size_t i = 0; i < 4; ++i) {
+                        const auto s = p[i], e = p[(i + 1) % 4];
+                        const float dx = e[0] - s[0], dy = e[1] - s[1], d = (dx * (py - s[1]) - dy * (px - s[0])) / std::hypot(dx, dy);
+                        if (d < a) { b = a; a = d; } else b = std::min(b, d);
+                    }
+                    if (b < round && a > -step) a = round - std::hypot(round - a, round - b);
+                    a /= step;
+                    if (a <= -0.5f) continue;
+                    const Rgb c = paint(px / Wide, 320 - (float(H) - py) / High);
+                    const uint8_t rgb[3]{uint8_t(c.r + 0.5f), uint8_t(c.g + 0.5f), uint8_t(c.b + 0.5f)};
+                    Blend(&out.rgba[(size_t(y) * out.w + size_t(x)) * 4], rgb, std::min(1.0f, a + 0.5f) * alpha);
+                }
+        };
+        sheet({110, top[0], 1200, top[1]}, lerp(93, 99), lerp(1264, 1268), 93, lerp(1264, 1255), 322, 4, fade[0], [](float, float) { return Rgb{255, 245, 37}; });
+        sheet({70, top[2], 1200, top[3]}, lerp(47, 51), lerp(1256, 1263), 47, lerp(1256, 1251), 317, 4, fade[1],
+              [](float x, float) { return Rgb{255, 182.6f - 0.0768f * x, std::max(0.0f, 24 - 0.028f * x)}; });
+        sheet({60, top[4], 1220, top[5]}, 30, 1248, 30, 1248, 313 + std::max(0.0f, top[5] - 141) , 6, fade[2], [&](float x, float y) {
+            const float t = std::min(1.0f, std::hypot((x - 640) / 610, (y - 86 - (top[4] + top[5]) / 2) / 566));
+            return Rgb{149 - 59 * t, 127 - 51 * t, 82 - 36 * t};
+        });
     }
     static void Iris(Image& out) {
         constexpr int W = 1900, H = 468, Above = 732;
@@ -520,32 +610,6 @@ private:
             each([&](float x, float y, Rgb& c) { c = mix({62, 62, 78}, {5, 5, 8}, std::hypot(x - W / 2, y - 430) / 680); });
             static constexpr uint8_t glow[3]{120, 120, 150};
             over(pool(742), glow);
-        } else { // say: the message window, its name tab and coloured edges. What lies outside stays clear: the portrait stands behind it.
-            std::vector<uint8_t> solid(size_t(W) * H);
-            const Rgb yellow{255, 245, 37};
-            const auto quad = [&](std::array<std::array<float, 2>, 4> p, auto&& paint) { // clockwise
-                each([&](float x, float y, Rgb& c) {
-                    float d = 1e9f;
-                    for (size_t i = 0; i < 4; ++i) {
-                        const auto a = p[i], b = p[(i + 1) % 4];
-                        const float dx = b[0] - a[0], dy = b[1] - a[1];
-                        d = std::min(d, (dx * (y - a[1]) - dy * (x - a[0])) / std::hypot(dx, dy));
-                    }
-                    if (d <= -0.5f) return;
-                    c = mix(c, paint(x, y), d + 0.5f);
-                    solid[size_t(y) * W + size_t(x)] = 255;
-                });
-            };
-            const auto orange = [&](float x, float) { return mix({255, 172, 20}, {255, 118, 0}, x / 1000); };
-            each([&](float, float, Rgb& c) { c = yellow; }); // no dark seam around the edges
-            quad({{{128, 622}, {1240, 700}, {1240, 760}, {118, 760}}}, [&](float, float) { return yellow; });
-            quad({{{44, 640}, {1240, 716}, {1240, 760}, {34, 760}}}, orange);
-            quad({{{1196, 712}, {1232, 716}, {1214, 1064}, {700, 1068}}}, [&](float, float) { return yellow; });
-            quad({{{1190, 708}, {1216, 712}, {1200, 1054}, {760, 1058}}}, [&](float, float) { return Rgb{255, 84, 0}; });
-            quad({{{16, 712}, {1192, 712}, {1192, 1046}, {16, 1046}}}, [&](float x, float y) {
-                return mix({148, 126, 81}, {90, 76, 46}, std::hypot((x - 604) / 590, (y - 880) / 380));
-            });
-            for (size_t i = 0; i < solid.size(); ++i) if (!solid[i]) out.rgba[i * 4 + 3] = 0;
         }
     }
     void Background(std::string_view kind, Image& out) {
