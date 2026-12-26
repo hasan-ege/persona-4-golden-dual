@@ -7,22 +7,24 @@ On dual-screen handhelds such as the AYN Thor it makes the game play like a DS g
 |---|---|
 | Title ID | `010062B01525C000` |
 | Game version | update v0.2.0, build `66B2B6D53549A636` (the only build it accepts) |
-| Companion | 0.7.2, `min_runtime` 22, native module (`android-arm64-v8a`, `linux-x86_64`) |
+| Companion | 0.8.0, `min_runtime` 22, native module (`android-arm64-v8a`, `linux-x86_64`) |
 | Status | early; see [Testing](#testing) |
 
 ## What the bottom screen shows
 
 - **Today:** date, weather, level, HP/SP, money and where you are
 - **Weather:** the forecast for the coming days
-- **Persona:** your Personas and their skills
+- **Persona:** your Personas; the chosen one with its picture, stats, strong and weak sides, skills and what they cost
 - **Dungeon map:** grows as you explore, with enemies, chests and stairs
 - **Battle:** turn order, the enemy affinities you have discovered and which skill to use; the enemies from left to right
-  as they stand, with raised and lowered At/Df/Hit, reflecting shields and who is down; tap to pick commands, skills, items,
-  Personas and targets
+  as they stand, with raised and lowered At/Df/Hit, who is down, and what protects them (guarding, element walls, reflecting
+  shields, charges); the Persona you are about to change to; tap to pick commands, skills, items, Personas and targets
+- **All-Out Attack:** a page of its own, with everyone who takes part, while it runs
 - **Conversations:** who speaks, the words and the answers to choose from; tap to go on or to answer
 - **Quick travel:** its places, by touch
 - **Pause menu:** its entries, by touch; the pages behind them are on the top screen
-- **Between scenes:** title menu, loading and calendar pages; the bottom screen fades with the top one
+- **Between scenes:** title menu, loading and calendar pages; the bottom screen fades with the top one, and the tunnel into
+  a dungeon goes on down here
 
 What the bottom screen shows is no longer drawn on the top screen. While people talk, the top
 screen is left to the scene. Help boxes and notes nobody says in a dungeon stay on the top screen. Without a second screen the game draws everything
@@ -30,7 +32,7 @@ on top as usual.
 
 ## Screenshots
 
-Top screen on the left, bottom screen on the right. Taken on PC; conversation from 0.7.2, the rest from 0.4.0.
+Top screen on the left, bottom screen on the right. Taken on PC; conversation from 0.7.2, All-Out Attack from 0.8.0, the rest from 0.4.0; 0.8.0 changed the battle and Persona pages.
 
 | Title menu | Loading |
 |---|---|
@@ -45,6 +47,10 @@ Conversation:
 Battle commands (lower half of the bottom screen):
 
 <img src="docs/screenshots/battle-commands.jpg" alt="Battle command buttons" width="560">
+
+**All-Out Attack** (bottom screen)
+
+<img src="docs/screenshots/all-out.jpg" alt="Everyone who takes part in the All-Out Attack" width="380">
 
 ## Install
 
@@ -70,10 +76,11 @@ any other play and is saved the next time you save. Keep a backup of your save.
 
 ## Testing
 
-- **PC (Eden Duo, Linux):** 0.7.2 in conversations and choices, 0.7.1 on the way into a battle; the pause menu and battles,
-  including a lost one, in 0.7.0; alone, not with a full party.
-- **AYN Thor:** 0.3.0 ran at 60 FPS outside battle. Choices were tried in 0.7.0, where the chosen answer could not be read
-  (fixed in 0.7.1). 0.7.2 has not been run on the Thor yet; neither have battles and dungeons.
+- **PC (Eden Duo, Linux):** 0.8.0 on the way into a dungeon and in battles with two party members, including the
+  All-Out Attack and changing Persona. Conversations, choices and the pause menu were gone through in 0.7. A boss
+  conversation has not been seen with 0.8.0.
+- **AYN Thor:** up to 0.7.2, in conversations and in battles with a party, a boss among them. 0.8.0 has not been run
+  there yet, and its frame rate there has not been measured.
 
 ## Known limits
 

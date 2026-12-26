@@ -47,25 +47,50 @@ inline const char* AffinityLabel(u16 raw) {
 }
 struct Skill {
     int id{}, element{}, cost{}, type{}; // type 1: % of max HP, 2: SP
+    int Hp(int max_hp) const { return type == 1 ? (max_hp * cost + 99) / 100 : 0; }
     std::string Cost(int max_hp) const {
         if (type == 2 && cost) return std::to_string(cost) + " SP";
-        if (type != 1) return {};
-        return max_hp ? std::to_string((max_hp * cost + 99) / 100) + " HP" : std::to_string(cost) + "% HP";
+        return type == 1 ? std::to_string(Hp(max_hp)) + " HP" : std::string{};
     }
     std::string name;
     bool Attack() const { return element >= Phys && element <= Dark; }
 };
-struct Persona { int id{}, level{}; std::array<int, 8> skills{}; };
+struct Persona { int id{}, level{}; std::array<int, 8> skills{}; std::array<int, 5> stats{}; }; // St, Ma, En, Ag, Lu
 /// What a battle has done to someone for now: the status record's flags at +0xC and +0x14, and its stages, four bits each, from +0x1C on.
 struct Condition {
     int attack{}, defense{}, agility{}; // above 0 raised, below lowered
     bool down{}, mirror{}, veil{};      // mirror: Tetrakarn throws physical attacks back, veil: Makarakarn the others
+    bool power{}, mind{}, shield{}, tetraja{}, guard{}; // shield: Shield of Justice; guard: until its next turn
+    std::array<bool, 4> wall{}, broken{}; // Fire, Ice, Elec, Wind: a wall resists for a while, a break takes the resistance away
 };
 inline Condition ConditionOf(const Bytes& status) {
     const auto stage = [&](size_t half) { const int v = At<u8>(status, 0x1C + half / 2) >> (half % 2 * 4) & 15; return v > 7 ? v - 15 : v; };
     const auto either = [&](size_t a, size_t b) { return stage(a) ? stage(a) : stage(b); };
     const u32 flags = At<u32>(status, 0x14);
-    return {either(0, 1), stage(3), either(2, 4), (At<u32>(status, 0xC) >> 20 & 1) != 0, (flags >> 17 & 1) != 0, (flags >> 18 & 1) != 0};
+    const auto on = [&](int bit) { return (flags >> bit & 1) != 0; };
+    const auto half = [&](size_t at, bool high) { return (At<u8>(status, at) >> (high ? 4 : 0) & 15) != 0; };
+    Condition c{either(0, 1), stage(3), either(2, 4), (At<u32>(status, 0xC) >> 20 & 1) != 0, on(17), on(18), on(19), on(20), on(16), on(24)};
+    c.wall = {half(0x22, false), half(0x22, true), half(0x23, false), half(0x23, true)};
+    c.broken = {half(0x20, false), half(0x20, true), half(0x21, true), half(0x21, false)}; // stored Fire, Ice, Wind, Elec
+    return c;
+}
+/// What an affinity comes to under a condition; `element` 0 to 7, `label` as AffinityLabel() gives it or "?".
+inline std::string Affinity(std::string label, int element, const Condition& c) {
+    if (element == Phys ? c.mirror : c.veil) return "Rpl";
+    if (element < Fire || element > Wind) return label;
+    const size_t i = size_t(element - Fire);
+    if (c.broken[i] && label != "Wk" && label != "?") return "-";
+    return c.wall[i] && (label == "Wk" || label == "-" || label == "?") ? "Str" : label;
+}
+/// What protects someone or makes the next blow stronger, for a line under the name.
+inline std::string Protection(const Condition& c) {
+    std::string out;
+    const auto add = [&](bool is, const char* what) { if (is) out += (out.empty() ? "" : ", ") + std::string(what); };
+    add(c.guard, "Guarding"); add(c.shield, "Shield of Justice"); add(c.mirror, "Tetrakarn"); add(c.veil, "Makarakarn"); add(c.tetraja, "Tetraja");
+    static constexpr const char* walls[4]{"Red Wall (Fire)", "White Wall (Ice)", "Blue Wall (Elec)", "Green Wall (Wind)"};
+    for (size_t i = 0; i < 4; ++i) add(c.wall[i], walls[i]);
+    add(c.power, "Power Charge"); add(c.mind, "Mind Charge");
+    return out;
 }
 struct Enemy { int id{}; std::string name; std::array<std::string, 7> affinity; u64 action{}; Condition state{}; float side{}; }; // affinity "?": not discovered yet; side: how far right of the others the party sees it
 /// The stages as a line for a label with colour tags: raised ones orange, lowered ones blue.
@@ -76,7 +101,7 @@ inline std::string Stages(const Condition& c) {
     return out;
 }
 struct Turn { std::string name; bool ally{}; };
-struct Ally { int id{}; std::string name; int hp{}, most{}, sp{}, orders{}; u64 action{}; };
+struct Ally { int id{}; std::string name; int hp{}, most{}, sp{}, orders{}; u64 action{}; bool down{}; };
 struct Item { int id{}, count{}; std::string name; };
 struct Battle {
     bool active{};
@@ -86,7 +111,7 @@ struct Battle {
     int actor{};             // party member whose attacks to list
     std::string actor_name;
     bool now{};              // it is that member's turn
-    int sp{};
+    int sp{}, hp{};
     bool lost{};             // the player's own character has fallen, which ends the game
     std::vector<Skill> skills;
 };
@@ -120,10 +145,40 @@ inline int FadeIn(int n) { return std::clamp(n * 85, 0, 255); }
 /// `lids`: the closed eyes, a picture of their own that belongs `lids_y` pixels down the portrait; `shut`: the game shows them right now.
 struct Face { std::string id; int level{}; u32 w{}, h{}; u64 pixels{}; bool shut{}; u32 lids_w{}, lids_h{}; u64 lids{}; int lids_y{}, slide{}; };
 /// What the game is doing outside of play. `title` is the title screen's state, -1 without it.
+/// The tunnel of tilted frames the game falls through on the way into a dungeon: 0 dark, 1 falling, 2 the white after it; -1 none.
+struct Tunnel {
+    int state{-1}; float at{}, turn{}, grow{};
+    struct Part { bool on{}; float size{}, angle{}; }; // `size` in the game's own scale, degrees clockwise
+    static constexpr int Frames = 18;
+    /// The light that opens before the frames come, `at` 0 to 40. shortcut: grows up to 1.8 times the game's, whose shape only has to fill the top screen.
+    Part Light() const {
+        const float x = std::clamp(at / 40, 0.0f, 1.0f), y = 1 - x, e = 0.03f * x * y * y + 0.3f * x * x * y + x * x * x;
+        return {state == 1 && at <= 40, 3 * e * (1 + 0.8f * e), 53.5f * e - 45};
+    }
+    /// Frame i in the order the game paints them, only while it reaches the lower screen.
+    Part Frame(int i) const {
+        static constexpr float Size[Frames]{1.4286f, 0.75f, 0.55f, 0.315f, 0.1386f, 0.0983f, 0.0639f, 0.0415f, 0.0249f, 0.0249f, 0.0149f, 0.0063f, 0.0038f, 0.0024f, 0.0015f, 0.001f, 0.0006f, 0.0003f};
+        const float size = Size[i] * grow;
+        return {state == 1 && turn <= 140 && size > 1.2f && size < 7, size, turn - 116 + (i == 0 ? -40.0f : i == 1 ? -55.0f : i < 9 ? -40.0f : 0.0f)};
+    }
+    /// 0 black, then 24 steps from grey to white; white again once it is over, for as long as the page stays.
+    int Ground() const { return state == 2 || state < 0 ? 24 : state != 1 || at <= 40 ? 0 : 1 + int(23 * std::clamp((at - 40) / 93, 0.0f, 1.0f)); }
+};
+/// A flat shape of triangles, in the game's 1/4096 units.
+struct Mesh { std::vector<int16_t> points; std::vector<u16> corners; };
+/// How far to the right each spot is for somebody at `eye` who faces the middle of them. Floor coordinates x, z.
+inline std::vector<float> LeftToRight(std::pair<float, float> eye, const std::vector<std::pair<float, float>>& spots) {
+    float x{}, z{};
+    for (const auto& s : spots) { x += s.first / float(spots.size()); z += s.second / float(spots.size()); }
+    std::vector<float> out;
+    for (const auto& s : spots) out.push_back((eye.second - z) * s.first + (x - eye.first) * s.second);
+    return out;
+}
 struct Scene {
     static constexpr int PressAny = 9, TitleMenu = 29;
     int title{-1}, cursor{}; uint64_t at{};
     bool field{}, calendar{}, movie{}, saves{}, naming{}, event{}, loading{}, black{};
+    Tunnel tunnel;
     int noise{};                 // how strong the static of a skipped scene is, 0 to 10
     std::array<float, 4> bands{}; // its rolling bands, in the game's 544 lines
 };
@@ -214,6 +269,13 @@ public:
         if (w > 7) throw std::runtime_error("invalid weather");
         return w;
     }
+    /// What a Persona makes of each element, in the order of Shown.
+    std::array<std::string, 7> PersonaAffinity(int id) const {
+        const auto row = Memory(Table(0x880750) + u64(id) * 0x20, 0x20);
+        std::array<std::string, 7> out;
+        for (size_t k = 0; k < Shown.size(); ++k) out[k] = AffinityLabel(At<u16>(row, size_t(Shown[k]) * 2));
+        return out;
+    }
     std::string PersonaName(int id) const { return Text(0x880728, 0x15, id, 256, "Persona"); }
     std::vector<Skill> Skills(const std::array<int, 8>& ids) const {
         const u64 kinds = Table(0x8806D0), records = Table(0x8805A0);
@@ -229,6 +291,17 @@ public:
         }
         return out;
     }
+    /// How many fight in the All-Out Attack that is on, 0: none. The panels of its cut-in stay loaded while it lasts.
+    int Rush() const {
+        const u64 work = Get<u64>(Pointer(Main(0x880528)));
+        if (!work) return 0;
+        // The panels (+0x1090, one each) are loaded while the question (+0x10D8) is up, and freed when the cut-in ends.
+        const auto w = Memory(work + 0x1090, 0x50);
+        if (At<u64>(w, 0x48)) return 0;
+        int n = 0;
+        while (n < 4 && At<u64>(w, size_t(n) * 8)) ++n;
+        return n;
+    }
     Battle ReadBattle(const Snapshot& hero) const {
         Battle b;
         const u64 work = Get<u64>(Pointer(Main(0x880528)));
@@ -236,47 +309,48 @@ public:
         b.active = true;
         // The unit list: every action holds its unit, and the unit its status record.
         std::set<u64> seen;
-        std::array<std::vector<std::pair<float, float>>, 2> where; // on the floor: the party, the enemies
+        const auto floor = [&](u64 action) { const u64 unit = Pointer(action + 0x38); return std::pair{Get<float>(unit + 4), Get<float>(unit + 12)}; };
         const u64 affinity = Table(0x8806E0), known = Pointer(Main(0x885630));
         for (u64 a = Get<u64>(work + 0x1C0); a; a = Get<u64>(a + 0x520)) {
             if (!seen.insert(a).second || seen.size() > 32) throw std::runtime_error("unit list changed");
             const Unit u = ReadUnit(a);
-            auto& side = where[u.enemy];
-            if (u.hp || !u.enemy) side.push_back({Get<float>(Pointer(a + 0x38) + 4), Get<float>(Pointer(a + 0x38) + 12)});
             if (!u.enemy && u.id == 1) b.lost = !u.hp;
-            if (!u.enemy) b.allies.push_back({u.id, Name(u), u.hp, 0, u.sp, u.orders, a});
+            if (!u.enemy) b.allies.push_back({u.id, Name(u), u.hp, 0, u.sp, u.orders, a, ConditionOf(Memory(Pointer(Pointer(a + 0x38) + 0xCF0), 0x26)).down});
             if (!u.enemy || !u.hp) continue;
             Enemy e; e.id = u.id; e.name = Name(u); e.action = a;
             const auto row = Memory(affinity + u64(u.id) * 0x20, 0x20);
             const u8 bits = Get<u8>(known + u64(u.id)); // one bit per element, set once discovered (0x54610)
             for (size_t k = 0; k < Shown.size(); ++k)
                 e.affinity[k] = bits >> Shown[k] & 1 ? AffinityLabel(At<u16>(row, size_t(Shown[k]) * 2)) : "?";
-            e.state = ConditionOf(Memory(Pointer(Pointer(a + 0x38) + 0xCF0), 0x20));
-            for (size_t k = 0; k < Shown.size(); ++k) if (Shown[k] == Phys ? e.state.mirror : e.state.veil) e.affinity[k] = "Rpl";
+            e.state = ConditionOf(Memory(Pointer(Pointer(a + 0x38) + 0xCF0), 0x26));
+            e.state.guard = Get<u16>(a + 0xBC) == 7 && !e.state.down; // what it did last: 7, guard
+            for (size_t k = 0; k < Shown.size(); ++k) e.affinity[k] = Affinity(e.affinity[k], Shown[k], e.state);
             b.enemies.push_back(std::move(e));
         }
-        // Seen from the party towards the enemies, right is across that line.
-        const auto middle = [](const auto& all) { std::pair<float, float> m{}; for (const auto& [x, z] : all) { m.first += x / float(all.size()); m.second += z / float(all.size()); } return m; };
-        const auto us = middle(where[0]), them = middle(where[1]);
-        for (size_t i = 0; i < b.enemies.size(); ++i)
-            b.enemies[i].side = (us.second - them.second) * where[1][i].first + (them.first - us.first) * where[1][i].second;
         // The unit list has them in no useful order; the HP panel has the party's.
         const auto party = Party();
         const auto place = [&](int id) { size_t i = 0; while (i < party.size() && party[i].first != id) ++i; return i; };
         std::sort(b.allies.begin(), b.allies.end(), [&](const Ally& x, const Ally& y) { return place(x.id) < place(y.id); });
         for (auto& a : b.allies) if (place(a.id) < party.size()) a.most = party[place(a.id)].second;
         // Extra turns (+0x3F8) come before the round order (+0x398); each holds 12 actions.
-        std::vector<Unit> order;
+        std::vector<Unit> order; u64 lead{};
         for (const u64 list : {u64(0x3F8), u64(0x398)}) {
             const auto raw = Memory(work + list, 12 * 8);
             for (size_t i = 0; i < 12; ++i)
-                if (const u64 a = At<u64>(raw, i * 8)) order.push_back(ReadUnit(a));
+                if (const u64 a = At<u64>(raw, i * 8)) { order.push_back(ReadUnit(a)); if (!lead && !order.back().enemy) lead = a; }
                 else break;
+        }
+        // The game looks over the shoulder of whoever is next: the party stands around the enemies, not on one side.
+        if (lead && !b.enemies.empty()) {
+            std::vector<std::pair<float, float>> at;
+            for (const auto& e : b.enemies) at.push_back(floor(e.action));
+            const auto sides = LeftToRight(floor(lead), at);
+            for (size_t i = 0; i < sides.size(); ++i) b.enemies[i].side = sides[i];
         }
         for (const auto& u : order) b.order.push_back({Name(u), !u.enemy});
         const auto ally = std::find_if(order.begin(), order.end(), [](const Unit& u) { return !u.enemy; });
         if (ally != order.end()) {
-            b.actor = ally->id; b.actor_name = Name(*ally); b.sp = ally->sp; b.now = ally == order.begin();
+            b.actor = ally->id; b.actor_name = Name(*ally); b.sp = ally->sp; b.hp = ally->hp; b.now = ally == order.begin();
             if (ally->id == 1) {
                 if (!hero.stock.empty()) b.skills = Skills(hero.stock[size_t(hero.selected)].skills);
             } else {
@@ -389,9 +463,14 @@ public:
         for (size_t at = 0; at < rows.size(); at += 0x48) if (At<u16>(rows, at + 0x30)) out.push_back({At<u16>(rows, at + 0x3A), At<u16>(rows, at + 0x34)});
         return out;
     }
-    int MaxHp(int id) const {
-        for (const auto& [member, most] : Party()) if (member == id) return most;
-        return 0;
+    /// A member's maximum HP: from the game's HP panel, or as it was there last; never less than `hp`, what they have now.
+    int MaxHp(int id, int hp) {
+        if (const u64 panel = Task("cmpPartyPanelDraw")) {
+            const auto rows = Memory(panel, 4 * 0x48);
+            for (size_t at = 0; at < rows.size(); at += 0x48)
+                if (const u16 who = At<u16>(rows, at + 0x3A), most = At<u16>(rows, at + 0x34); who >= 1 && who < most_.size() && most && most <= 999) most_[who] = most;
+        }
+        return id >= 1 && size_t(id) < most_.size() ? std::max(most_[size_t(id)], hp) : hp;
     }
     /// Whose orders are being changed: the row of the list under the orders, 0 = everyone.
     int OrdersFor() const { return Get<u16>(Task("battle_panel") + 0x684); }
@@ -442,11 +521,35 @@ public:
                 for (size_t i = 0; i < 4; ++i) s.bands[i] = At<float>(w, 0x48 + i * 0x10);
             }
             else if (name == "fadeCalc") s.black = Get<u32>(work + 4) == 3; // 2 fading out, 5 fading in
+            else if (name == "cldDungeonIn" && work) {
+                const auto w = Memory(work, 0x18), frames = Memory(At<u64>(w, 0x10), 0x18);
+                if (At<u32>(w, 0) < 3) s.tunnel = {At<int>(w, 0), At<float>(w, 4), At<float>(frames, 8), At<float>(frames, 0x10)};
+            }
             else if (name == "titleDrawProc") { s.title = Get<int32_t>(work); s.cursor = Get<int16_t>(work + 0x14); s.at = work + 0x14; }
             return true;
         });
         s.loading = Get<u16>(Main(0x4A1B9D8)) & 1;
         return s;
+    }
+    Mesh TunnelFrame(uint32_t n) const {
+        const auto entry = Memory(Main(0x758858) + n * 0x30, 0x30);
+        const size_t corners = At<u16>(entry, 0x18), points = At<u16>(entry, 0x1C);
+        const auto p = Memory(At<u64>(entry, 0x10), points * 4), c = Memory(At<u64>(entry, 0), corners * 2);
+        Mesh m;
+        for (size_t i = 0; i < points * 2; ++i) m.points.push_back(At<int16_t>(p, i * 2));
+        for (size_t i = 0; i + 2 < corners; i += 3)
+            for (size_t k = i; k < i + 3; ++k) {
+                if (At<u16>(c, k * 2) >= points) throw std::runtime_error("tunnel shape changed");
+                m.corners.push_back(At<u16>(c, k * 2));
+            }
+        return m;
+    }
+    /// The outline of the light before the frames, 43 points around a centre.
+    std::array<float, 86> TunnelLight() const {
+        const auto raw = Memory(Main(0x62F950), 86 * 4);
+        std::array<float, 86> out;
+        for (size_t i = 0; i < 86; ++i) out[i] = At<float>(raw, i * 4);
+        return out;
     }
     Fade ReadFade() const {
         const auto w = Memory(Get<u64>(Main(0x4A72770)), 20), hue = Memory(Main(0x4A72760), 12);
@@ -606,6 +709,7 @@ private:
         if (end == raw.end() || std::any_of(raw.begin(), end, [](u8 c) { return c < 32 || c > 126; })) return {};
         return {raw.begin(), end};
     }
+    std::array<int, 9> most_{};
     static constexpr u64 Members = 0x4A1C6AC, Stock = 0x4A1C468;
     struct Unit { bool enemy{}; int id{}, hp{}, sp{}, orders{}; };
     u64 Main(u64 offset) const { return host.main_base + offset; }
@@ -625,6 +729,7 @@ private:
     static Persona ParsePersona(const Bytes& b, size_t at) {
         Persona p{At<u16>(b, at + 2), At<u8>(b, at + 4), {}};
         for (size_t k = 0; k < 8; ++k) p.skills[k] = At<u16>(b, at + 12 + k * 2);
+        for (size_t k = 0; k < 5; ++k) p.stats[k] = At<u8>(b, at + 28 + k);
         return p;
     }
     Unit ReadUnit(u64 action) const {

@@ -15,7 +15,7 @@ int main() {
     CHECK(Advice(heal, {weak}) == 0 && Advice(almighty, {weak}) == 0 && Advice(fire, {}) == 0);
     CHECK(!std::strcmp(AffinityLabel(0x0800), "Wk") && !std::strcmp(AffinityLabel(0x0014), "-") && !std::strcmp(AffinityLabel(0x0100), "Nul"));
     CHECK((Skill{0, 0, 14, 1, "a"}).Cost(408) == "58 HP" && (Skill{0, 0, 18, 1, "a"}).Cost(408) == "74 HP" && (Skill{0, 0, 16, 1, "a"}).Cost(408) == "66 HP"); // as the game lists them
-    CHECK((Skill{0, 0, 14, 1, "a"}).Cost(0) == "14% HP" && (Skill{0, 0, 4, 2, "a"}).Cost(408) == "4 SP");
+    CHECK((Skill{0, 0, 14, 1, "a"}).Cost(99).find('%') == std::string::npos && (Skill{0, 0, 4, 2, "a"}).Cost(408) == "4 SP");
     // A tap puts the cursor on the row and confirms it only once the game has kept it there.
     const auto run = [](int from, int goal, int kept, int closes, int& presses) {
         Drive d; d.Start(Mode::Ring, goal); int cursor = from, writes = 0; presses = 0;
@@ -35,9 +35,22 @@ int main() {
     std::array<float, 96> letter; letter.fill(3); letter['W' - ' '] = 6;
     CHECK(TextSize("short", letter, 1000, 8, 4) == 8 && TextSize(std::string(50, 'a') + "\nb", letter, 1000, 8, 4) == 6);
     CHECK(TextSize("b\n" + std::string(25, 'W'), letter, 1000, 8, 4) == 6 && TextSize(std::string(500, 'a'), letter, 1000, 8, 4) == 4);
+    {
+        const Tunnel none, dark{0, 5, 0, 0.01f}, open{1, 40, 0, 0.01f}, fall{1, 87, 82, 22}, white{2, 1, 140, 1e9f};
+        CHECK(none.Ground() == 24 && dark.Ground() == 0 && !dark.Light().on && open.Light().on && open.Ground() == 0 && white.Ground() == 24);
+        CHECK(std::abs(open.Light().size - 5.4f) < 0.01f && std::abs(open.Light().angle - 8.5f) < 0.01f);
+        CHECK(fall.Ground() == 12 && !fall.Light().on && !fall.Frame(0).on && fall.Frame(3).on && std::abs(fall.Frame(3).size - 6.93f) < 0.01f && fall.Frame(3).angle == -74);
+        CHECK(!(Tunnel{1, 165, 150, 22}).Frame(3).on); // the game starts its count anew once all have passed
+        CHECK(!fall.Frame(8).on && !white.Frame(3).on); // too small to reach this screen; over
+    }
+    {   // two of the party on both sides of three enemies: seen on the top screen as second, third, first
+        const std::vector<std::pair<float, float>> foes{{325, 0}, {-225, 125}, {-100, -350}};
+        const auto hero = LeftToRight({225, 550}, foes), friend_ = LeftToRight({-300, -800}, foes);
+        CHECK(hero[1] < hero[2] && hero[2] < hero[0] && friend_[0] < friend_[1]);
+    }
     CHECK(WhiteOut(0) == 0 && WhiteOut(57) == 0 && WhiteOut(147) == 0.5f && WhiteOut(171) == 1 && WhiteOut(900) == 1);
     // What the game wrote for a Miss Gene that was knocked down after Matarukaja and Marakukaja, for a raised shield, and for lowered stages.
-    Bytes status(0x20); status[0xE] = 0x10; status[0x14] = 0x0B; status[0x1C] = 0x11; status[0x1D] = 0x10;
+    Bytes status(0x26); status[0xE] = 0x10; status[0x14] = 0x0B; status[0x1C] = 0x11; status[0x1D] = 0x10;
     const Condition hurt = ConditionOf(status);
     CHECK(hurt.down && !hurt.mirror && !hurt.veil && hurt.attack == 1 && hurt.defense == 1 && hurt.agility == 0);
     CHECK(Stages(hurt) == "{c:#FFFFA83C}At+{/c} {c:#FFFFA83C}Df+{/c}" && Stages({}).empty());
@@ -45,6 +58,12 @@ int main() {
     const Condition weakened = ConditionOf(status);
     CHECK(!weakened.down && weakened.mirror && !weakened.veil && weakened.attack == -1 && weakened.defense == 0 && weakened.agility == -1);
     status[0x16] = 4; CHECK(!ConditionOf(status).mirror && ConditionOf(status).veil);
+    // A Red Wall and a broken resistance to wind; what is unknown stays unknown under a break.
+    status[0x16] = 0x08; status[0x22] = 3; status[0x21] = 3;
+    const Condition walled = ConditionOf(status);
+    CHECK(walled.power && walled.wall[0] && !walled.wall[1] && !walled.wall[2] && walled.broken[3] && !walled.broken[2]);
+    CHECK(Protection(walled) == "Red Wall (Fire), Power Charge" && Protection({}).empty());
+    CHECK(Affinity("Wk", Fire, walled) == "Str" && Affinity("Nul", Fire, walled) == "Nul" && Affinity("Abs", Wind, walled) == "-" && Affinity("?", Wind, walled) == "?" && Affinity("Wk", Ice, walled) == "Wk");
     // Portraits: only a slot that is shown and holds a plain picture counts; the clearest one wins.
     static std::vector<uint8_t> ram; // stands in for the game's memory from the table on
     constexpr uint64_t Slots = 0x4A70DB8, Slot = 0x250, Picture = Slot * 10;

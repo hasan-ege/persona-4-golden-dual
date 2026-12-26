@@ -6,7 +6,11 @@
 // Picture keys:
 //   module:p4g:fill                      white, tinted by the manifest
 //   module:p4g:bg/<menu|title|film>  1240x1080 page background; menu is the pause menu's
-//   module:p4g:lines, eq/<n>             what moves on it: the coloured lines, an equaliser column n blocks high
+//   module:p4g:lines/<n>, eq             what moves on it: the coloured lines, n quarters of a pixel to the right, and an equaliser column
+//   module:p4g:stripe/<base|wave|shade>  the pause menu's wide stripe where it leaves the top screen: what stands still, the
+//                                        wave that runs up in it, and the dark that comes and goes over the wave
+//   module:p4g:persona/<id>/<w>x<h>      a Persona's picture (data.cpk -> card/persona)
+//   module:p4g:rush/<slot>of<n>/<id><S|W>  one member's panel of the All-Out Attack (data.cpk -> battle/cutin), summer or winter clothes
 //   module:p4g:fg/<home|page|battle|orders|load|idle>  the dark areas over that background
 //   module:p4g:bg/calendar, sky/<a>.<b>.<lit>, month/<n>  the change of day: its sheet, one day's weather
 //   module:p4g:run/<n>, tv/<n>           loading screen: the running Teddie, the television with noise
@@ -16,6 +20,7 @@
 //   module:p4g:static/<band|grain>       a skipped scene's static (init_free.bin -> init/camp.arc -> event_skip.spr)
 //   module:p4g:face/<who_expression_clothes>  a portrait the game has open, copied out of its memory (Keep)
 //   module:p4g:next                      the message window's ring, "press to go on"
+//   module:p4g:tunnel/<n>               frame n of the tunnel into a dungeon with its coloured edges, 9 the light before them (white, to tint)
 //   module:p4g:iris                      to tint: the lower edge of a round hole, radius 1200, centre 732 px above the picture
 //   module:p4g:row/<w>x<h>/<l|c|r|e>/<n.n.n>  sheet sprites side by side in a w x h picture; from 1000
 //                                        on they are the title screen's (data_e.cpk -> title/title.bin)
@@ -32,6 +37,9 @@ struct MapFit {
     int cell, x, y;
     MapFit(int cols, int rows) : cell(std::min({84, W / cols, H / rows})), x((W - cell * cols) / 2), y((H - cell * rows) / 2) {}
 };
+
+/// Px here for one of the top screen's, 1280 wide, on the Thor.
+constexpr float Zoom = 1.713f;
 
 inline int GlyphIndex(uint32_t cp) { return cp >= 0x20 && cp <= 0x7E ? int(cp - 0x20) : -1; }
 
@@ -178,8 +186,11 @@ public:
         if (uint32_t n{}; key.starts_with("next/") && p3p_art::Number(key.substr(5), 10, 8, n)) { Next(n, out); return true; }
         if (uint32_t n{}; key.starts_with("say/") && p3p_art::Number(key.substr(4), 10, 17, n)) { Window(n, out); return true; }
         if (key == "iris") { Iris(out); return true; }
-        if (key == "lines") { Lines(out); return true; }
-        if (uint32_t n{}; key.starts_with("eq/") && p3p_art::Number(key.substr(3), 10, 7, n)) return Equaliser(n, out);
+        if (uint32_t n{}; key.starts_with("lines/") && p3p_art::Number(key.substr(6), 10, 3, n)) { Lines(float(n) / 4, out); return true; }
+        if (key == "eq") return Equaliser(out);
+        if (key.starts_with("stripe/")) return Stripe(key.substr(7), out);
+        if (key.starts_with("persona/")) return Persona(host, key.substr(8), out);
+        if (key.starts_with("rush/")) return Rush(host, key.substr(5), out);
         if (key == "bg/title" || key == "fg/load" || key == "bg/film" || key == "fg/idle") {
             Scenery(key.substr(3), out);
             return true;
@@ -308,6 +319,43 @@ private:
             return Rgb{149 - 59 * t, 127 - 51 * t, 82 - 36 * t};
         });
     }
+public:
+    /// 1152x816, four pixels to a unit of the game's 544 lines, the shape's own centre in the middle.
+    using Corner = std::array<float, 2>;
+    static Image Sheet() { return {1152, 816, std::vector<uint8_t>(size_t(1152) * 816 * 4)}; }
+    static void Triangle(Image& out, Corner a, Corner b, Corner c, const uint8_t (&rgb)[3]) {
+        const auto side = [](Corner p, Corner q, float x, float y) { return (q[0] - p[0]) * (y - p[1]) - (q[1] - p[1]) * (x - p[0]); };
+        if (side(a, b, c[0], c[1]) < 0) std::swap(b, c);
+        const int x0 = std::max(0, int(std::min({a[0], b[0], c[0]}))), x1 = std::min(int(out.w) - 1, int(std::max({a[0], b[0], c[0]})));
+        const int y0 = std::max(0, int(std::min({a[1], b[1], c[1]}))), y1 = std::min(int(out.h) - 1, int(std::max({a[1], b[1], c[1]})));
+        for (int y = y0; y <= y1; ++y)
+            for (int x = x0; x <= x1; ++x) {
+                const float px = float(x) + 0.5f, py = float(y) + 0.5f;
+                if (side(a, b, px, py) < 0 || side(b, c, px, py) < 0 || side(c, a, px, py) < 0) continue;
+                auto* to = &out.rgba[(size_t(y) * out.w + size_t(x)) * 4];
+                std::copy_n(rgb, 3, to); to[3] = 255;
+            }
+    }
+    static Image TunnelFrame(const std::vector<int16_t>& points, const std::vector<uint16_t>& corners) {
+        static constexpr struct { float angle; uint8_t rgb[3]; } Layers[]{{4, {0x48, 0xBF, 0x76}}, {2, {0xBF, 0x83, 0x48}}, {-2, {0x48, 0x48, 0xBF}}, {0, {41, 41, 41}}}; // the game's order
+        Image out = Sheet();
+        for (const auto& layer : Layers) {
+            const float turn = layer.angle * 0.01745329f, cos = std::cos(turn), sin = std::sin(turn);
+            const auto at = [&](uint16_t i) -> Corner {
+                const float x = (points[i * 2u] * 200 / 4096.0f - 104) * 3.2f, y = (points[i * 2u + 1] * 200 / 4096.0f - 90) * 4;
+                return {576 + x * cos - y * sin, 408 + x * sin + y * cos};
+            };
+            for (size_t i = 0; i + 2 < corners.size(); i += 3) Triangle(out, at(corners[i]), at(corners[i + 1]), at(corners[i + 2]), layer.rgb);
+        }
+        return out;
+    }
+    static Image TunnelLight(const std::array<float, 86>& p) {
+        Image out = Sheet();
+        const auto at = [&](size_t i) -> Corner { return {576 + (p[i * 2] - 292) * 2.4f, 408 + (p[i * 2 + 1] - 200) * 2.4286f}; };
+        for (size_t i = 1; i + 1 < 43; ++i) Triangle(out, at(0), at(i), at(i + 1), {255, 255, 255});
+        return out;
+    }
+private:
     static void Iris(Image& out) {
         constexpr int W = 1900, H = 468, Above = 732;
         out.w = W; out.h = H; out.rgba.assign(size_t(W) * H * 4, 255);
@@ -380,18 +428,18 @@ private:
         return true;
     }
     /// The coloured lines that run beside the pause menu: {left edge at 1280 wide, colour from, to}.
-    static void Lines(Image& out) {
+    static void Lines(float shift, Image& out) {
         struct Line { float x; uint32_t from, to; };
         static constexpr Line lines[]{{53, 0xFF9C22, 0xFF9C22}, {60, 0, 0}, {69, 0xFF9238, 0xFFB311}, {99, 0xFFC10E, 0xFFC10E}, {107, 0xBEB8AE, 0xC4BEB3},
             {115, 0xFFF424, 0xFFF424}, {120, 0xC8CACA, 0xF7FBFB}, {144, 0xB6968C, 0xB6968C}, {165, 0x5B30FF, 0x5B30FF}, {173, 0xF4F7F7, 0xF4F7F7}, {179, 0xF9A200, 0xF9A200},
             {187, 0xDEF269, 0xDEF269}, {192, 0xFFF424, 0xFFF424}, {200, 0x9468F0, 0x7A3AA8}, {219, 0xFF6A10, 0xFF9620}, {235, 0xFFF424, 0xFFF424}, {245, 0xE8E8E8, 0xB4B4B4},
             {261, 0x252525, 0x252525}, {269, 0x707070, 0x8C8C8C}, {278, 0, 0}};
-        constexpr int W = 256, H = 8; // the same in every row
+        constexpr int W = 257, H = 8; // the same in every row
         out = {W, H, std::vector<uint8_t>(size_t(W) * H * 4)};
-        const float scale = float(W) / (278 - 53);
+        const float scale = 256.0f / (278 - 53);
         for (size_t i = 0; i + 1 < std::size(lines); ++i)
             for (int x = 0; x < W; ++x) {
-                const float left = (lines[i].x - 53) * scale, right = (lines[i + 1].x - 53) * scale;
+                const float left = (lines[i].x - 53) * scale + shift, right = (lines[i + 1].x - 53) * scale + shift;
                 const float cover = std::min({1.0f, float(x) + 1 - left, right - float(x)}), t = std::clamp((float(x) - left) / (right - left), 0.0f, 1.0f);
                 if (cover <= 0 || !lines[i].from) continue;
                 uint8_t rgb[3];
@@ -399,20 +447,161 @@ private:
                 for (int y = 0; y < H; ++y) Blend(&out.rgba[size_t(y * W + x) * 4], rgb, cover);
             }
     }
-    /// One column of the pause menu's equaliser, n of 7 blocks high, the top one bright. The block is the game's.
-    bool Equaliser(uint32_t n, Image& out) {
-        constexpr int W = 100, H = 259, Step = 37, BlockH = 33;
+    /// One column of the pause menu's equaliser, the top block bright. The block is the game's.
+    bool Equaliser(Image& out) {
+        constexpr int W = 100, Blocks = 7, Step = 37, BlockH = 33, H = Blocks * Step;
         const Image* block = Sprite(420);
         if (!block) return false;
         out = {W, H, std::vector<uint8_t>(size_t(W) * H * 4)};
         static constexpr uint8_t white[3]{255, 255, 255};
-        for (uint32_t i = 0; i < n; ++i)
+        for (int i = 0; i < Blocks; ++i)
             for (int y = 0; y < BlockH; ++y)
                 for (int x = 0; x < W; ++x) {
                     const size_t sx = size_t(x) * block->w / W, sy = size_t(y) * block->h / BlockH;
-                    const float a = float(block->rgba[(sy * block->w + sx) * 4 + 3]) / 255 * (i + 1 == n ? 0.34f : 0.13f);
-                    if (a > 0) Blend(&out.rgba[(size_t(H - int(i + 1) * Step + y) * W + size_t(x)) * 4], white, a);
+                    const float a = float(block->rgba[(sy * block->w + sx) * 4 + 3]) / 255 * (i ? 0.13f : 0.34f);
+                    if (a > 0) Blend(&out.rgba[(size_t(i * Step + y) * W + size_t(x)) * 4], white, a);
                 }
+        return true;
+    }
+    /// The band beside the pause menu's entries. Its wave repeats every 360 px of the top screen.
+    static bool Stripe(std::string_view part, Image& out) {
+        struct Band { float x; uint32_t dark, bright; };
+        static constexpr Band bands[]{{285, 0xFFF424, 0xFFF424}, {291, 0x9E0000, 0xFC1B00}, {307, 0xC7C7C7, 0xFFFFFF}, {317, 0x958E0D, 0x958E0D}, {325, 0x85A300, 0xD3FD00},
+            {339, 0x678015, 0x678015}, {347, 0xECC800, 0xFFFFA1}, {363, 0xFFF424, 0xFFF424}, {368, 0xFFFFA1, 0xFFFFA1}, {373, 0xFFBC0A, 0xFFBC0A}, {467, 0xFFB316, 0xFFB316},
+            {475, 0xFFF424, 0xFFF424}, {480, 0xFFB316, 0xFFB316}, {528, 0xFF7207, 0xFF7207}, {536, 0xE0F700, 0xE0F700}, {549, 0x00AD44, 0x00AD44}, {557, 0xECC800, 0xFFFFA1},
+            {576, 0xFF7207, 0xFF7207}, {584, 0xFFFFFF, 0xFFFFFF}, {592, 0xFFF424, 0xFFF424}, {600, 0xFFFFFF, 0xFFFFFF}, {605, 0x00AEE8, 0x6DFFFF}, {624, 0x939C00, 0xC8F600},
+            {643, 0x007607, 0x007607}, {651, 0xFFFFFF, 0xFFFFFF}, {659, 0, 0}};
+        const bool base = part == "base", wave = part == "wave";
+        if (!base && !wave && part != "shade") return false;
+        const int from = base ? 0 : 151, W = base ? 642 : 266, H = wave ? 1080 + 617 : 1080; // the wave lies between 373 and 528
+        out = {uint32_t(W), uint32_t(H), std::vector<uint8_t>(size_t(W) * size_t(H) * 4)};
+        const auto put = [&](int x, int y, uint32_t c, float a) {
+            const uint8_t rgb[3]{uint8_t(c >> 16), uint8_t(c >> 8), uint8_t(c)};
+            if (a > 0) Blend(&out.rgba[(size_t(y) * size_t(W) + size_t(x)) * 4], rgb, std::min(a, 1.0f));
+        };
+        for (int y = 0; y < H; ++y) {
+            const float row = (float(y) + 0.5f) / Zoom; // rows on from the top screen's lower edge, where it is at its darkest
+            const float light = std::pow(std::abs(std::sin(row / 720 * 3.14159265f)), 1.15f), turn = std::sin(row / 360 * 6.2831853f);
+            for (int x = 0; x < W; ++x) {
+                const float at = float(from + x);
+                const auto cover = [&](float left, float right) { return std::min({1.0f, at + 1 - (left - 285) * Zoom, (right - 285) * Zoom - at}); };
+                if (wave) { put(x, y, 0xFFF424, cover(388 + 11.5f * turn, 467)); put(x, y, 0xFFFF3E, cover(480, 494 - 9.5f * turn)); }
+                else if (!base) { put(x, y, 0xFFA700, cover(373, 467) * (1 - light)); put(x, y, 0xF14400, cover(480, 528) * (1 - light)); }
+                else for (size_t i = 0; i + 1 < std::size(bands); ++i)
+                    if (const float a = cover(bands[i].x, bands[i + 1].x); a > 0) {
+                        uint32_t c = 0;
+                        for (int shift : {16, 8, 0}) c |= uint32_t(std::lround(float(bands[i].dark >> shift & 255) * (1 - light) + float(bands[i].bright >> shift & 255) * light)) << shift;
+                        put(x, y, c, a);
+                    }
+            }
+        }
+        return true;
+    }
+    /// A file of data.cpk.
+    std::vector<uint8_t> Loose(const EdenDsmodHostApi& host, const std::string& path) {
+        p5r_assets::Cpk::Entry entry;
+        std::vector<uint8_t> out;
+        if (!data_.IsOpen() && !data_.Open(p5r_assets::HostReader(host), "data.cpk")) return {};
+        if (!data_.Find(path, entry) || entry.extract > (size_t(16) << 20) || !data_.ReadEntry(entry, out)) return {};
+        return out;
+    }
+    bool Persona(const EdenDsmodHostApi& host, std::string_view spec, Image& out) {
+        const auto slash = spec.find('/'), by = spec.find('x');
+        uint32_t id{}, w{}, h{};
+        if (slash == spec.npos || by == spec.npos || by < slash || !p3p_art::Number(spec.substr(0, slash), 10, 0xFFF, id) ||
+            !p3p_art::Number(spec.substr(slash + 1, by - slash - 1), 10, 1024, w) || !p3p_art::Number(spec.substr(by + 1), 10, 1024, h) || !w || !h) return false;
+        char name[40];
+        std::snprintf(name, sizeof name, "card/persona/i_prc%03x.tmx", id);
+        const auto tmx = Loose(host, name);
+        Image picture;
+        if (tmx.empty() || !p3p_art::DecodeTmx(tmx, 0, picture)) return false;
+        Trim(picture);
+        p3p_art::Resize(picture, std::max(1u, uint32_t(float(picture.h) * std::min(float(w) / float(picture.w), float(h) / float(picture.h)))));
+        out = {w, h, std::vector<uint8_t>(size_t(w) * h * 4)};
+        Paste(out, picture, (int(w) - int(picture.w)) / 2, (int(h) - int(picture.h)) / 2);
+        return true;
+    }
+    /// One member's strip of the All-Out Attack, leaning to the right, between lines in the member's two colours.
+    bool Rush(const EdenDsmodHostApi& host, std::string_view spec, Image& out) {
+        uint32_t slot{}, n{}, id{};
+        if (spec.size() != 7 || spec.substr(1, 2) != "of" || spec[4] != '/' || !p3p_art::Number(spec.substr(0, 1), 10, 3, slot) || !p3p_art::Number(spec.substr(3, 1), 10, 4, n) ||
+            !p3p_art::Number(spec.substr(5, 1), 10, 8, id) || n < 2 || slot >= n || !id) return false;
+        const std::string name = "battle/cutin/boko/koma2/2KOMA_" + std::string(id == 1 ? "A_" : "B_") + std::to_string(id) + "_";
+        auto file = Loose(host, name + spec[6] + ".EPL");
+        if (file.empty()) return false;
+        Image who;
+        std::vector<std::array<uint8_t, 3>> colours;
+        static constexpr std::string_view magic = "TIM2";
+        for (auto at = file.begin(); (at = std::search(at, file.end(), magic.begin(), magic.end())) != file.end(); ++at) {
+            Image t;
+            if (!DecodeTim2(std::span<const uint8_t>(file).subspan(size_t(at - file.begin())), t)) continue;
+            if (t.w >= 256 && !who.w) who = std::move(t);
+            else if (const uint8_t* c = &t.rgba[(size_t(t.h / 2) * t.w + t.w / 2) * 4]; !who.w && t.w <= 32 && std::max({c[0], c[1], c[2]}) > 40) colours.push_back({c[0], c[1], c[2]});
+        }
+        if (!who.w) return false;
+        while (colours.size() < 2) colours.push_back({255, 244, 36});
+        constexpr int H = 1080, Lean = 120;
+        const int wide = 1240 / int(n), W = wide + Lean;
+        out = {uint32_t(W), H, std::vector<uint8_t>(size_t(W) * H * 4)};
+        const float size = n == 2 ? 940 : n == 3 ? 820 : 760, left = (float(W) - size) / 2, top = float(H) - size;
+        for (int y = 0; y < H; ++y)
+            for (int x = 0; x < W; ++x) {
+                const float edge = Lean * (1 - (float(y) + 0.5f) / H), l = float(x) + 0.5f - edge, r = float(wide) - l, in = std::min(slot ? l : 1e6f, slot + 1 < n ? r : 1e6f);
+                if (in < -0.5f) continue;
+                uint8_t* o = &out.rgba[(size_t(y) * size_t(W) + size_t(x)) * 4];
+                const auto& c = colours[in < 9 ? 1 : 0];
+                static constexpr uint8_t ink[3]{12, 12, 12};
+                Blend(o, ink, 1);
+                // light in the member's colour behind them, from the top
+                Blend(o, colours[0].data(), 0.55f * std::clamp(1 - float(y) / 620, 0.0f, 1.0f));
+                const float u = (float(x) + 0.5f - left) / size * float(who.w) - 0.5f, v = (float(y) + 0.5f - top) / size * float(who.h) - 0.5f;
+                if (u >= 0 && v >= 0 && u < float(who.w - 1) && v < float(who.h - 1)) {
+                    const size_t ux = size_t(u), vy = size_t(v);
+                    const float fx = u - float(ux), fy = v - float(vy);
+                    float sum[4]{};
+                    for (const auto& [dx, dy, k] : {std::tuple{0, 0, (1 - fx) * (1 - fy)}, {1, 0, fx * (1 - fy)}, {0, 1, (1 - fx) * fy}, {1, 1, fx * fy}}) {
+                        const uint8_t* p = &who.rgba[((vy + size_t(dy)) * who.w + ux + size_t(dx)) * 4];
+                        for (int i = 0; i < 3; ++i) sum[i] += k * float(p[i]) * float(p[3]);
+                        sum[3] += k * float(p[3]);
+                    }
+                    if (sum[3] > 0) {
+                        const uint8_t rgb[3]{uint8_t(sum[0] / sum[3]), uint8_t(sum[1] / sum[3]), uint8_t(sum[2] / sum[3])};
+                        Blend(o, rgb, sum[3] / 255);
+                    }
+                }
+                if (in < 22) Blend(o, c.data(), std::min(1.0f, 22 - in));
+                o[3] = uint8_t(std::lround(255 * std::clamp(in + 0.5f, 0.0f, 1.0f)));
+            }
+        return true;
+    }
+    /// The PlayStation 2's TIM2, 8 bits a pixel. Some have black where nothing is: that goes clear from the edges in.
+    static bool DecodeTim2(std::span<const uint8_t> d, Image& out) {
+        const auto get = [&](size_t at, int bytes) { uint32_t v = 0; for (int i = 0; i < bytes; ++i) v |= uint32_t(d[at + size_t(i)]) << (8 * i); return v; };
+        if (d.size() < 64) return false;
+        const size_t palette = get(20, 4), pixels = get(24, 4), header = get(28, 2);
+        const uint32_t w = get(36, 2), h = get(38, 2);
+        if (d[35] != 5 || !w || !h || w > 1024 || h > 1024 || pixels < size_t(w) * h || palette < 1024 || 16 + header + pixels + 1024 > d.size()) return false;
+        const uint8_t *px = &d[16 + header], *pal = px + pixels;
+        out = {w, h, std::vector<uint8_t>(size_t(w) * h * 4)};
+        for (size_t i = 0; i < size_t(w) * h; ++i) {
+            size_t c = px[i];
+            if (!(d[34] & 0x80)) if (const size_t block = c & 0x18; block == 8 || block == 16) c ^= 0x18; // the console's own order
+            for (size_t k = 0; k < 3; ++k) out.rgba[i * 4 + k] = pal[c * 4 + k];
+            out.rgba[i * 4 + 3] = uint8_t(std::min(255, pal[c * 4 + 3] * 2));
+        }
+        if (w < 256) return true;
+        std::vector<size_t> todo;
+        const auto visit = [&](size_t i) { uint8_t* o = &out.rgba[i * 4]; if (o[3] == 255 && !(o[0] | o[1] | o[2])) { o[3] = 0; todo.push_back(i); } };
+        for (size_t x = 0; x < w; ++x) visit(x);
+        for (size_t y = 0; y < h / 2; ++y) { visit(y * w); visit(y * w + w - 1); }
+        while (!todo.empty()) {
+            const size_t i = todo.back(), x = i % w, y = i / w;
+            todo.pop_back();
+            if (x) visit(i - 1);
+            if (x + 1 < w) visit(i + 1);
+            if (y) visit(i - w);
+            if (y + 1 < h) visit(i + w);
+        }
         return true;
     }
     bool Runner(const EdenDsmodHostApi& host, uint32_t n, Image& out) {
@@ -674,6 +863,7 @@ private:
     }
     std::mutex lock_;
     bool tried_{};
+    p5r_assets::Cpk data_;
     std::vector<uint8_t> sheet_, marks_, title_, listings_;
     std::map<std::string, Image> textures_;
     std::map<uint32_t, Image> sprites_;

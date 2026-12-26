@@ -1,5 +1,5 @@
 """Writes the companion's manifest (1240x1080). Art and font are read from the game at runtime, never shipped."""
-import json,os,re
+import json,re
 G='overlay/packages/Persona4Golden/dualscreen/'
 Y,K,B='#FFFFD800','#FF1A1A1A','#FFFFFFFF'
 OR,GR,RED,DIM='#FFFF9628','#FF5ADC78','#FFFF5A3C','#FF8C8C8C'
@@ -14,11 +14,12 @@ def box(x,y,w,h,c,**k): return {'type':'image','rect':[x,y,w,h],'src':FILL,'tint
 def card(x,y,w,h,c,**k): return {'type':'image','rect':[x-12,y-12,w+24,h+24],'src':f'module:p4g:card/{w}x{h}','tint':c,**k}
 DK='#FF54545E'
 def bg(n): return {'type':'image','rect':[0,0,1240,1080],'src':f'module:p4g:bg/{n}','tint':B}
-def zemin(on,taban,serit=None):
+def zemin(on,taban,serit=None,kapak=None):
     """The game menu's backdrop: yellow gradient, swaying coloured stripes, an equaliser standing on 'taban'; 'on' = shaded black areas on top."""
     W=[bg('menu')]
-    if serit is not None: W.append({'type':'image','rect':[serit,0,256,1080],'src':'module:p4g:lines','tint':B,'x_bind':'sway'})
-    for t in taban: W+=[{'type':'image','rect':[i*104-2,t-259,100,259],'src_bind':f'eq.{i}','tint':B} for i in range(12)]
+    S=[] if serit is None else [{'type':'image','rect':[serit,0,257,1080],'src_bind':'lines','tint':B,'x_bind':'sway'}]
+    E=[{'type':'image','rect':[i*104-2,t-259,100,259],'src':'module:p4g:eq','tint':B,'y_bind':f'eq.{i}'} for t in taban for i in range(12)]
+    W+=E+[box(0,kapak,1240,1080-kapak,'#FFFFF424')]+S if kapak else S+E # kapak: where the columns come out from behind
     return W+([{**bg(on),'src':'module:p4g:fg/'+on}] if on else [])
 def nav(on):
     W=[]
@@ -29,7 +30,7 @@ def nav(on):
     return W
 def icons(x,y,i,c=B,**k): return {'type':'image','rect':[x,y,56,56],'src_bind':i,'tint':c,**k}
 def press(x,y,w,h,t,on,act): return [card(x,y,w,h,DK,need_bind=on),lab(x+w//2,y,h,6,Y,text=t,align='center',need_bind=on),box(x,y,w,h,'#00000000',need_bind=on,on_tap=act)]
-home=[*zemin('home',[965],590),pic(60,105,580,110,'date'),pic(670,152,150,64,'wday',Y),pic(70,268,420,120,'slot'),
+home=[*zemin('home',[965],590,1065),pic(60,105,580,110,'date'),pic(670,152,150,64,'wday',Y),pic(70,268,420,120,'slot'),
  spr(985,60,190,190,'259',a='c'),pic(1005,80,150,150,'weather'),lab(1080,268,56,7,K,bind_text='weather.name',align='center'),
  spr(50,535,110,60,'305',Y),pic(175,526,150,76,'lv'),
  spr(365,532,120,62,'301',OR),pic(500,526,290,76,'hp'),
@@ -46,20 +47,32 @@ fc=[*zemin('page',[150],930),lab(60,30,80,9,K,text='Weather forecast'),
 for x,p in((560,'am'),(870,'pm')):
     fc+=[{**pic(x,234,84,84,'day.{i}.'+p),**rep},{**lab(x+100,248,56,6,B,bind_text='day.{i}.'+p+'.name'),**rep}]
 fc+=[{**box(60,330,1120,2,'#40FFFFFF',need_bind='day.{i}.on'),**rep},*nav(1)]
+AFF=(67,68,69,70,71,73,74); STAT=('St','Ma','En','Ag','Lu')
 per=[*zemin('page',[150],930),lab(60,30,80,9,K,text='Persona')]
-rp=dict(repeat=12,repeat_dy=62)
-liste=[{**card(50,192,560,58,Y,need_bind='per.{i}.picked'),**rp},
- {**lab(70,192,58,6,K,360,bind_text='per.{i}.name',need_bind='per.{i}.picked'),**rp},
- {**lab(70,192,58,6,B,360,bind_text='per.{i}.name',need_bind='per.{i}.on',hide_bind='per.{i}.picked',hide_eq=1),**rp},
- {**lab(590,192,58,5,K,bind_text='per.{i}.lv',need_bind='per.{i}.picked',align='right'),**rp},
- {**lab(590,192,58,5,DIM,bind_text='per.{i}.lv',need_bind='per.{i}.on',hide_bind='per.{i}.picked',hide_eq=1,align='right'),**rp},
- {**box(38,192,8,58,OR,need_bind='per.{i}.used'),**rp},
- {**box(50,192,560,58,'#00000000',on_tap='persona',payload='{i}',need_bind='per.{i}.on'),**rp}]
-per+=liste
-rk=dict(repeat=8,repeat_dy=92)
-per+=[{**icons(650,196,'sk.{i}.icon',Y,need_bind='sk.{i}.on'),**rk},{**lab(724,196,56,6,B,300,bind_text='sk.{i}.name',need_bind='sk.{i}.on'),**rk},
- {**lab(1200,196,56,5,OR,bind_text='sk.{i}.cost',need_bind='sk.{i}.on',align='right'),**rk}]+nav(2)
-fight=[*zemin('battle',[215,1080]),{**bg(''),'src':'module:p4g:fg/orders','need_bind':'mode.on'},lab(40,12,44,6,K,text='Turn order')]
+rp=dict(repeat=12,repeat_dy=64)
+per+=[{**card(40,190,390,58,Y,need_bind='per.{i}.picked'),**rp},
+ {**lab(58,190,58,6,K,262,bind_text='per.{i}.name',need_bind='per.{i}.picked'),**rp},
+ {**lab(58,190,58,6,B,262,bind_text='per.{i}.name',need_bind='per.{i}.on',hide_bind='per.{i}.picked',hide_eq=1),**rp},
+ {**lab(418,190,58,5,K,bind_text='per.{i}.lv',need_bind='per.{i}.picked',align='right'),**rp},
+ {**lab(418,190,58,5,DIM,bind_text='per.{i}.lv',need_bind='per.{i}.on',hide_bind='per.{i}.picked',hide_eq=1,align='right'),**rp},
+ {**box(26,190,8,58,OR,need_bind='per.{i}.used'),**rp},
+ {**box(40,188,390,62,'#00000000',on_tap='persona',payload='{i}',need_bind='per.{i}.on'),**rp}]
+# the chosen one: picture, stats, affinities, skills
+per+=[pic(842,176,370,370,'pk.pic',need_bind='pk.on'),lab(470,186,50,6,OR,bind_text='pk.hp'),lab(690,186,50,6,GR,bind_text='pk.sp')]
+for k,t in enumerate(STAT):
+    y=250+k*56
+    per+=[lab(470,y,46,6,Y,text=t),lab(600,y,46,6,B,bind_text=f'pk.st.{k}',align='right'),{'type':'bar','rect':[620,y+15,210,16],'bind':f'pk.bar.{k}','max':99,'color':Y,'bg':'#40FFFFFF'}]
+per+=[box(470,548,740,2,'#40FFFFFF'),box(470,672,740,2,'#40FFFFFF')]
+for k,s_ in enumerate(AFF):
+    x=525+k*105; g=dict(align='center',bind_text=f'pk.a.{k}')
+    per+=[spr(x-26,560,52,52,str(s_),Y,'c'),box(x-42,618,84,46,OR,need_bind=f'pk.wk.{k}'),lab(x,616,50,6,K,need_bind=f'pk.wk.{k}',**g),
+     lab(x,616,50,6,GR,need_bind=f'pk.good.{k}',**g),lab(x,616,50,6,B,need_bind='pk.on',hide_bind=f'pk.any.{k}',hide_eq=1,**g)]
+for i in range(8):
+    x=460+(i//4)*385; y=686+(i%4)*68; n=f'sk.{i}'
+    per+=[icons(x,y,n+'.icon',Y,need_bind=n+'.on'),lab(x+62,y,56,5,B,205,bind_text=n+'.name',need_bind=n+'.on'),lab(x+368,y,56,4,OR,bind_text=n+'.cost',need_bind=n+'.on',align='right')]
+per+=nav(2)
+YAKIN=[{'type':'image','rect':[0,0,1,1],'src_bind':f'rush.{i}','tint':'#01FFFFFF','need_bind':f'rush.{i}.near'} for i in range(4)] # onceden yuklensin
+fight=[*YAKIN,*zemin('battle',[215,1080]),{**bg(''),'src':'module:p4g:fg/orders','need_bind':'mode.on'},lab(40,12,44,6,K,text='Turn order',hide_bind='pk.on',hide_eq=1)]
 sira=[]
 for i in range(6):
     x=30+i*199; w=187; n=f'turn.{i}'
@@ -69,18 +82,26 @@ for i in range(6):
      lab(x+w//2,150,34,4,Y if i==0 else DIM,text='NOW' if i==0 else str(i+1),align='center',need_bind=n+'.on')]
 fight+=sira
 COL=[545+k*97 for k in range(7)]
-fight+=[lab(50,232,44,5,Y,text='Enemies')]+[spr(COL[k]-24,230,48,48,str(s),Y,'c') for k,s in enumerate((67,68,69,70,71,73,74))]
+# the Persona under the cursor, in place of the turn order; its affinities in the enemies' columns
+fight+=[card(20,10,1200,186,DK,need_bind='pk.on'),pic(20,10,240,186,'pk.pic',need_bind='pk.on'),*(lab(*r,bind_text='pk.'+n,need_bind='pk.on') for n,r in dict(name=(275,16,50,7,Y,325),lv=(608,16,50,5,B),hp=(275,150,40,3,OR),sp=(396,150,40,3,GR)).items())] # an unpublished text would show as a dash
+for k,t in enumerate(STAT): fight+=[lab(742+k*94,16,50,4,Y,text=t,need_bind='pk.on'),lab(830+k*94,16,50,5,B,bind_text=f'pk.st.{k}',align='right',need_bind='pk.on')]
+for i in range(8): fight.append(lab(275+(i%4)*236,68+(i//4)*36,34,4,B,226,bind_text=f'sk.{i}.name',need_bind=f'sk.{i}.on'))
+for k in range(7):
+    g=dict(align='center',bind_text=f'pk.a.{k}')
+    fight+=[box(COL[k]-38,148,76,42,OR,need_bind=f'pk.wk.{k}'),lab(COL[k],146,46,5,K,need_bind=f'pk.wk.{k}',**g),lab(COL[k],146,46,5,GR,need_bind=f'pk.good.{k}',**g),lab(COL[k],146,46,5,B,need_bind='pk.on',hide_bind=f'pk.any.{k}',hide_eq=1,**g)]
+fight+=[lab(50,232,44,5,Y,text='Enemies')]+[spr(COL[k]-24,230,48,48,str(s),Y,'c') for k,s in enumerate(AFF)]
 dus=[]
 for i in range(5):
-    y=288+i*53
-    dus+=[lab(50,y,50,5,B,275,bind_text=f'en.{i}.name',need_bind=f'en.{i}.on'),lab(396,y,50,4,B,bind_text=f'en.{i}.stages',need_bind=f'en.{i}.on',align='right',color_markup=True),
-     box(403,y+6,97,38,'#FF46E6F0',need_bind=f'en.{i}.down'),lab(451,y+6,38,4,K,text='DOWN',align='center',need_bind=f'en.{i}.down')]
+    y=288; r=dict(y_bind=f'en.{i}.y') # the rows spread with the number of enemies; protections under the name
+    dus+=[lab(50,y,50,5,B,275,bind_text=f'en.{i}.name',need_bind=f'en.{i}.on',y_bind=f'en.{i}.ny'),lab(396,y,50,4,B,bind_text=f'en.{i}.stages',need_bind=f'en.{i}.on',align='right',color_markup=True,**r),
+     lab(50,y+42,36,5,'#FF7FE8FF',1130,bind_text=f'en.{i}.aid',need_bind=f'en.{i}.aid.l',**r),lab(50,y+30,20,3,'#FF7FE8FF',440,bind_text=f'en.{i}.aid',need_bind=f'en.{i}.aid.s',**r),
+     box(403,y+6,97,38,'#FF46E6F0',need_bind=f'en.{i}.down',**r),lab(451,y+6,38,4,K,text='DOWN',align='center',need_bind=f'en.{i}.down',**r)]
     for k in range(7):
         a=f'en.{i}.a.{k}'; wk=f'en.{i}.wk.{k}'
-        dus+=[box(COL[k]-38,y+2,76,46,OR,need_bind=wk),lab(COL[k],y,50,5,K,bind_text=a,need_bind=wk,align='center'),
-                lab(COL[k],y,50,5,B,bind_text=a,need_bind=f'en.{i}.on',hide_bind=wk,hide_eq=1,align='center')]
-    dus+=[{'type':'rect','rect':[40,y,1160,50],'color':Y,'frame':4,'need_bind':f'en.{i}.sel'},
-            box(40,y,1160,50,'#00000000',need_bind='mode.target',on_tap='target.'+str(i))]
+        dus+=[box(COL[k]-38,y+2,76,46,OR,need_bind=wk,**r),lab(COL[k],y,50,5,K,bind_text=a,need_bind=wk,align='center',**r),
+                lab(COL[k],y,50,5,B,bind_text=a,need_bind=f'en.{i}.on',hide_bind=wk,hide_eq=1,align='center',**r)]
+    dus+=[{'type':'rect','rect':[40,y,1160,50],'color':Y,'frame':4,'need_bind':f'en.{i}.sel',**r},
+            box(40,y,1160,50,'#00000000',need_bind='mode.target',on_tap='target.'+str(i),**r)]
 fight+=dus
 fight+=[lab(40,576,56,7,K,560,bind_text='act.title',need_bind='mode.on',hide_bind='mode.help',hide_eq=1),lab(40,576,56,6,K,920,bind_text='act.help',need_bind='mode.help'),lab(40,576,56,7,K,560,bind_text='act.aim',need_bind='mode.target'),
  *press(980,582,230,62,'Back','mode.back','back')]
@@ -131,7 +152,7 @@ harita=[*zemin('page',[150],930),lab(60,30,80,9,K,1120,bind_text='place'),
  spr(660,580,115,62,'302',GR),pic(800,574,280,76,'sp'),
  mark(6,664,690,60),lab(750,690,60,6,B,text='Shadow'),mark(7,664,770,60),lab(750,770,60,6,B,text='Treasure'),mark(4,664,850,60),lab(750,850,60,6,B,text='Stairs'),
  *[dict(w,text='Map') if w.get('text')=='Today' else w for w in nav(0)]]
-# scenes outside of play: title menu, film, loading
+# scenes outside of play: title menu, film, loading, conversation
 KEYS=['a','y']
 def tus(x,y,w,h,k,**w_): return box(x,y,w,h,'#00000000',on_tap=f'key.{KEYS.index(k)}',**w_)
 def star(i,x,y,s,c=B): return {**spr(x-s//2,y-s//2,s,s,'1004',c,'c'),'scale_bind':f'star.{i}'}
@@ -146,7 +167,7 @@ film=[bg('film'),pic(300,150,640,640,'static')]
 load=[*zemin('load',[885]),pic(300,-10,640,640,'static'),pic(0,618,300,300,'runner',x_bind='run.x',y_bind='run.y'),
  spr(440,930,360,100,'2099',Y,'c')]
 say=dict(bind_text='say.{i}',repeat=3)
-# conversations and choices share one layout: the portrait where the game has it (520,32 of 960x544, twice the size here); the window is at the top, next to the scene, and the portrait stands under it
+# conversations and choices share one layout: the portrait where the game has it (520,32 of 960x544, twice the size here), the game's window below
 YUZ=pic(360,0,1024,1024,'face',need_bind='face.on',x_bind='face.x',y_bind='face.y',tint_bind='face.level',tint_colors=[f'#{i*17:02X}FFFFFF' for i in range(16)])
 GOZ=pic(360,0,1024,256,'lids',need_bind='lids.on',x_bind='face.x',y_bind='lids.y',tint_bind='lids.level',tint_colors=[f'#{i*17:02X}FFFFFF' for i in range(16)])
 # line pitch and letter size in the game's proportion: capitals 29 high, 45 apart (1280x720)
@@ -161,7 +182,8 @@ choose=[*zemin(None,[1080],430),YUZ,GOZ,*SOZ,
  {**box(0,384,720,110,'#00000000',need_bind='opt.{i}.on',on_tap='choice',payload='{i}'),**ro}]
 talk=[*zemin(None,[1080],430),YUZ,GOZ,*SOZ,pic(1136,239,62,62,'say.ring',need_bind='say.ringing'),tus(0,0,1240,1080,'a')]
 # pause menu: the game's own lettering, the chosen entry large
-kamp=[*zemin(None,[1080],930)]
+# the top screen's wide stripe (its pixels 285 to 659) goes on in line; the wave runs up in it
+kamp=[*zemin(None,[1080]),*[{'type':'image','rect':[12+x,0,w,h],'src':'module:p4g:stripe/'+n,'tint':B,**k} for n,x,w,h,k in(('base',0,642,1080,{}),('wave',151,266,1697,dict(y_bind='wave')),('shade',151,266,1080,{}))]]
 for i in range(8):
     y=46+i*124; n=f'camp.{i}'
     kamp+=[pic(120,y+18,700,96,n+'.small',need_bind=n+'.on'),pic(96,y+2,900,138,n+'.large',need_bind=n+'.sel'),box(60,y,1120,120,'#00000000',on_tap=n)]
@@ -173,13 +195,27 @@ for c in range(7):
     renk={0:'#FFB45A5A',6:'#FF5A7D96'}.get(c,'#FF8C8C8C'); x=350+c*124; ry=dict(repeat=6,repeat_dy=155); p=f'cal.{c}.{{i}}'
     cal+=[spr(x+17,70,90,34,str(170+c),renk,'c'),{**pic(x+4,146,116,36,p+'.num',renk,need_bind=p+'.on',hide_bind=p+'.now',hide_eq=1),**ry},{**pic(x+4,146,116,36,p+'.num',K,need_bind=p+'.now'),**ry},
           {**pic(x+22,196,80,80,p+'.sky',need_bind=p+'.on'),**ry}]
+# All-Out Attack: a slanted panel each
+hucum=[box(0,0,1240,1080,'#FF0C0C0C')]
+for n in(2,3,4):
+    w=1240//n
+    hucum+=[pic(i*w-60,-12,w+120,1104,f'rush.{i}',need_bind=f'rush.n{n}',x_bind=f'rush.{i}.x',y_bind=f'rush.{i}.y') for i in range(n)]
+# the tilted frames on the way into a dungeon, in the game's order; their centre is on the top screen, 789 px above this one
+# each frame's bounds and empty middle in its 1152x816 picture: four strips, so that the middle costs nothing
+CERCEVE=(((239, 42, 985, 736), (393, 228, 790, 613)), ((240, 43, 960, 734), (414, 252, 688, 517)), ((246, 46, 989, 745), (453, 288, 715, 541)), ((239, 42, 982, 727), (387, 228, 781, 607)), ((234, 40, 1100, 742), (396, 231, 886, 604)), ((232, 38, 1010, 730), (375, 219, 805, 622)), ((240, 37, 1048, 761), (426, 258, 916, 670)), ((243, 40, 1030, 760), (345, 189, 862, 646)), ((243, 42, 1104, 737), (354, 147, 847, 613)))
+def halka(n,b,r=(0,0,1152,816),**k): return {'type':'image','rect':[-26+r[0],-1197+r[1],r[2]-r[0],r[3]-r[1]],'pivot':[576-r[0],408-r[1]],'src_rect':[(v+.25)/t for v,t in zip(r,(1152,816)*2)] if r[2]<1152 else [0,0,1,1],
+ 'src':f'module:p4g:tunnel/{n}','need_bind':b,'scale_bind':b+'.size','rotate_bind':b+'.angle',**k}
+def seritler(n): (x0,y0,x1,y1),(a,b,c,d)=CERCEVE[n]; return (x0,y0,x1,b),(x0,b,a,d),(c,b,x1,d),(x0,d,x1,y1)
+tunel=[box(0,0,1240,1080,'#FF000000',tint_bind='fall.ground',tint_colors=['#FF000000',*('#FF'+f'{163+i*4:02X}'*3 for i in range(24))]),
+ *[{'type':'image','rect':[0,0,1,1],'src':f'module:p4g:tunnel/{i}','tint':'#01FFFFFF'} for i in range(10)], # loaded 2 s before the fall
+ halka(9,'fall.light',tint='#FFA3A3A3'),*[halka(n,f'fall.{i}',r) for i,n in enumerate((2,0,1,2,3,4,5,6,7,1,2,3,4,5,6,7,8,8)) for r in seritler(n)]]
 wait=[*load,
  lab(620,1030,40,4,B,bind_text='module_error_message',need_bind='module_error',align='center')]
-pages=[('wait',wait),('home',home),('forecast',fc),('persona',per),('battle',fight),('choice',choose),('map',harita),('title',title),('start',start),('film',film),('loading',load),('camp',kamp),('talk',talk),('idle',idle),('calendar',cal)]
+pages=[('wait',wait),('home',home),('forecast',fc),('persona',per),('battle',fight),('choice',choose),('map',harita),('title',title),('start',start),('film',film),('loading',load),('camp',kamp),('talk',talk),('idle',idle),('calendar',cal),('rush',hucum),('tunnel',tunel)]
 # 60 Hz: the runtime draws every sample only while a group slides, so an invisible 1 px group never arrives
 for _,W in pages: W.append(box(0,0,1,1,'#01000000',anim={'group':'hz','bind':'hz','from':'fade','ms':5000,'easing':'linear','box':[0,0,1,1]}))
 # the closing circle stands on every page as an invisible dot: Eden Duo drops pictures not drawn for long, and it cannot wait for its
-for _,W in pages: W+=[{'type':'image','rect':[0,0,1,1],'src':f'module:p4g:{k}','tint':'#01FFFFFF'} for k in('iris',*(f'say/{i}' for i in(*range(10),*range(11,18))),*(f'next/{i}' for i in range(9)))]
+for _,W in pages: W+=[{'type':'image','rect':[0,0,1,1],'src':f'module:p4g:{k}','tint':'#01FFFFFF'} for k in('iris',*(f'say/{i}' for i in(*range(10),*range(11,18))),*(f'next/{i}' for i in range(9)),*(f'lines/{i}' for i in range(4)))]
 # the game's fade, over everything: flat, a sliding curtain, a closing circle
 KB=dict(tint_bind='fade.white',tint_colors=['#FF000000','#FFFFFFFF'])
 KAR=[box(0,0,1240,1080,'#00000000',need_bind='fade.flat',tint_bind='fade.level',tint_colors=[f'#{i*255//32:02X}{c}' for c in('000000','FFFFFF') for i in range(33)]),
@@ -191,7 +227,7 @@ KAR=[box(0,0,1240,1080,'#00000000',need_bind='fade.flat',tint_bind='fade.level',
 def kar(src,r,a,**k): return {'type':'image','rect':r,'src':'module:p4g:static/'+src,'tint':'#00FFFFFF','need_bind':'skip.on','tint_bind':'skip.level','tint_colors':[f'#{int(a*i/10):02X}FFFFFF' for i in range(11)],**k}
 KASET=[kar('grain',[-256,-256,1752,1592],255,fill='tile',x_bind='skip.x',y_bind='skip.y'),*[kar('band',[-256,y,1752,117],255,x_bind='skip.x') for y in(-30,995)],
  *[kar('band',[-256,0,1752,117],140,x_bind='skip.x',y_bind=f'skip.{i}') for i in range(4)]]
-for _,W in pages: W+=KAR+KASET # the static is above the curtain in the game too
+for n,W in pages: W+=(KAR if n!='tunnel' else [])+KASET # the static is above the curtain in the game too
 # every key the module publishes, collected from what the widgets read
 binds=set()
 def topla(w):
@@ -203,7 +239,7 @@ for _,W in pages: [topla(w) for w in W]
 BTN={'a':'A','b':'B','x':'X','y':'Y'}
 SCROLL={'forecast':(DAY,[40,222,1160,700],'day.count',108),'choice':('choice',[0,384,720,660],'opt.count',110,'opt.at'),'battle':('item',[40,660,1160,400],'item.count',80,'item.at')}
 assert not [w for _,W in pages for w in W if w['type'] in('label','value','button') and any(k in w for k in('tint','tint_bind','scale_bind'))] # min_runtime 22 ignores them
-M={'format':1,'title_id':'010062B01525C000','name':'Persona 4 Golden Dual','min_runtime':22,'requires_module':True,'poll_hz':60,
+M={'format':1,'title_id':'010062B01525C000','name':'Persona 4 Golden Dual','min_runtime':22,'requires_module':True,'poll_hz':60,'anim_hz':60,
  'canvas_w':1240,'canvas_h':1080,'background':Y,'font':'file:p4g_font.txt','font_atlas':'module:p4g_font',
  'module':{'abi':1,'build_ids':['66B2B6D53549A6364A43F69E282E3882F4D7028E'+'0'*24],'libraries':{}},
  'load_plan':'guest/66B2B6D53549A6364A43F69E282E3882F4D7028E'+'0'*24+'/load-plan.json',
@@ -215,5 +251,5 @@ M={'format':1,'title_id':'010062B01525C000','name':'Persona 4 Golden Dual','min_
  'enforce':[{'action':'press.'+b,'every_ms':1} for b in BTN],'enforce_gate':{'point':'drv.pending','max':1},
  'haptics':{'enabled':True,'respect_system':True,'tap':'click'},
  'pages':[{'id':n,'title':n.upper(),'widgets':W,**({'scrolls':[{'id':SCROLL[n][0],'rect':SCROLL[n][1],'count_bind':SCROLL[n][2],**({'follow_bind':SCROLL[n][4]} if len(SCROLL[n])>4 else {}),'row_h':SCROLL[n][3],'bar':Y,'bar_track':'#33FFFFFF','bar_w':8}]} if n in SCROLL else {})} for n,W in pages],
- 'page_binds':[{'point':'ui.page','equals':i,'when_equal':{'page':n,**({'transition':'fade','duration_ms':130} if n not in('battle','choice') else {})}} for i,(n,_) in enumerate(pages)]}
+ 'page_binds':[{'point':'ui.page','equals':i+plain,'when_equal':{'page':n,**({'transition':'fade','duration_ms':130} if not plain and n not in('battle','choice','rush','tunnel') else {})}} for plain in(0,32) for i,(n,_) in enumerate(pages)]}
 json.dump(M,open(G+'manifest.json','w'),indent=1); open(G+'p4g_font.txt','w').write('P4GFONT\n')

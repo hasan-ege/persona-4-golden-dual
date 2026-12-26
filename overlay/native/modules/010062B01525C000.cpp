@@ -10,7 +10,7 @@ namespace {
 using namespace p4g;
 constexpr char Build[] = "66B2B6D53549A6364A43F69E282E3882F4D7028E000000000000000000000000";
 constexpr u64 Title = UINT64_C(0x010062B01525C000);
-enum Page { Wait, Home, Forecast, Personas, Fight, Choose, Map, Title_, Start, Film, Loading, Camp, Talking, Idle, Calendar }; // the manifest's page order
+enum Page { Wait, Home, Forecast, Personas, Fight, Choose, Map, Title_, Start, Film, Loading, Camp, Talking, Idle, Calendar, AllOut, Falling }; // the manifest's page order
 constexpr int ForecastDays = 14;
 enum Hidden : u32 { HideDate = 1, HidePlace = 2, HideMap = 4, HideCommands = 8, HideChoice = 16, HideTitle = 32, HideCamp = 64, HideTalk = 128 }; // bits tested by the load plan's hooks
 
@@ -58,7 +58,8 @@ struct Module {
     Button once{Button::None}; // a button drawn here: Back, Rush, go on, Skip
     int scene{-1};             // the page for what goes on outside of play, -1 = none
     int waited{};              // samples of loading or black so far
-    Fade fade;
+    Fade fade; bool bright{};
+    bool plain{};              // the page came without a transition
     float cover{};             // how much of this screen is blacked out along with the top one
     bool soft{};               // the calendar is on, or this screen still darkens behind it
     int linger{};              // samples left of the loading page, so that it never just flashes
@@ -82,6 +83,9 @@ struct Module {
     int answered{};            // samples since that choice closed
     int fallen{};              // samples since the battle was lost
     bool lost_battle{};
+    int rush{};                // how many fight in the All-Out Attack that is on
+    unsigned charged{};        // when its cut-in was last seen
+    std::vector<int> fighters; // who would
     std::map<u64, float> places; // where the enemies stand, by unit: they run about while they attack
     explicit Module(const EdenDsmodHostApi& h) : host(h), font_host(h), reader(h) {}
 
@@ -136,13 +140,17 @@ struct Module {
         // Keeps a hidden group of the page sliding: only then is every sample drawn, not every other one. From the page's
         // first moments on, and a little further out than back: it stands still for a frame whenever it arrives.
         live("hz", in >= 4 && (in - 4) % 239 < 120);
-        live("sway", std::lround(40 * std::sin(clock * 0.022)));
-        // Two waves over twelve columns, like an equaliser, a step every tenth of a second.
-        const double at = clock / 6 * 0.1;
+        // Positions are whole pixels, so the last quarters are in the picture: slow as they are, the lines move every sample.
+        const auto quarters = std::lround(160 * std::sin(clock * 0.022));
+        live("sway", (quarters + 400) / 4 - 100);
+        host.publish_text(host.userdata, "lines", ("module:p4g:lines/" + std::to_string((quarters + 400) % 4)).c_str());
+        live("wave", -std::lround(std::fmod(clock * 0.0205 / 6.2831853, 1.0) * 360 * p4g_art::Zoom)); // the wave in the pause menu's stripe
+        // Two waves over twelve columns, like an equaliser; each slides up from behind what it stands on.
+        const double at = clock / 60.0;
         const bool low = now == Forecast || now == Personas || (now == Fight && menu.mode != Mode::None) || now == Map; // little room there
         for (int i = 0; i < 12; ++i) {
             const double wave = 0.5 + 0.3 * std::sin(at * 1.9 + i * 0.75) + 0.2 * std::sin(at * 3.1 - i * 1.3);
-            host.publish_text(host.userdata, ("eq." + std::to_string(i)).c_str(), ("module:p4g:eq/" + std::to_string(1 + std::lround(wave * (low ? 3 : 6)))).c_str());
+            live(("eq." + std::to_string(i)).c_str(), std::lround(37 * (6 - wave * (low ? 3 : 6))));
         }
         live("run.x", 1280 - int64_t(in * 11 % 1600)); // facing left, he runs to the left
         live("run.y", -std::lround(16 * std::abs(std::sin(float(in) * 0.26f))));
@@ -154,7 +162,7 @@ struct Module {
         // The calendar comes and goes in the middle of the game's darkness: a plain fade of its own, once its many pictures are there.
         if (stage.calendar) soft = true; else if (f.amount <= 0 || cover >= 1) soft = false;
         const float pace = soft ? 0.06f : 0.12f;
-        const bool lit = (stage.calendar && now == Calendar && clock - entered > 24) || stage.movie || stage.saves || stage.naming || talk.key || now == Choose || (now == Loading && waited);
+        const bool lit = (stage.calendar && now == Calendar && clock - entered > 24) || stage.movie || stage.saves || stage.naming || talk.key || now == Choose || (now == Loading && waited && !f.white);
         cover += std::clamp((lit ? 0.0f : f.amount) - cover, -pace, pace);
         const double shut = std::sin(cover * 1.5707963);
         const bool flat = (soft || f.shape == Fade::Flat) && cover > 0, wipe = !soft && f.shape == Fade::Wipe && cover > 0, iris = !soft && f.shape == Fade::Iris && cover > 0;
@@ -206,6 +214,36 @@ struct Module {
         live("say.named", !talk.speaker.empty());
         if (!talk.speaker.empty()) text("say.name", Appearing(talk.speaker, FadeIn(unfold - 17), "4B2A14")); // only as the window opens
     }
+    /// The way into a dungeon, carried on from the top screen: its frames grow past the edge between the two.
+    void ShowTunnel() {
+        const auto part = [&](const std::string& p, const Tunnel::Part& v) {
+            host.publish_i64(host.userdata, p.c_str(), v.on);
+            host.publish_i64(host.userdata, (p + ".size").c_str(), std::lround(v.size * 1132)); // 4.528 pixels here to a unit, four in the picture
+            host.publish_f64(host.userdata, (p + ".angle").c_str(), v.angle);
+        };
+        host.publish_i64(host.userdata, "fall.ground", stage.tunnel.Ground());
+        part("fall.light", stage.tunnel.Light());
+        for (int i = 0; i < Tunnel::Frames; ++i) part("fall." + std::to_string(i), stage.tunnel.Frame(i));
+    }
+    static std::string Panel(size_t slot, size_t n, int id, bool summer) {
+        return "module:p4g:rush/" + std::to_string(slot) + "of" + std::to_string(n) + "/" + std::to_string(id) + (summer ? "S" : "W");
+    }
+    /// The All-Out Attack: a panel for everyone in it shoots in, from above and below in turn, and shakes while they strike.
+    void ShowRush() {
+        const auto live = [&](const std::string& key, int64_t v) { host.publish_i64(host.userdata, key.c_str(), v); };
+        const int in = int(clock - entered);
+        const size_t n = size_t(rush);
+        live("rush.n" + std::to_string(n), 1);
+        for (size_t i = 0; i < n; ++i) {
+            const auto p = "rush." + std::to_string(i);
+            const float left = 1 - std::clamp(float(in - 4 * int(i)) / 9, 0.0f, 1.0f), away = left * left * left; // of the way still to go
+            const bool there = in > 4 * int(n) + 9;
+            host.publish_text(host.userdata, p.c_str(), Panel(i, n, fighters[i], summer).c_str());
+            live(p + ".x", there ? std::lround(7 * std::sin(clock * 1.9 + double(i) * 2.1)) : 0);
+            live(p + ".y", std::lround((i % 2 ? 1100 : -1100) * away) + (there ? std::lround(9 * std::sin(clock * 2.3 + double(i) * 1.3)) : 0));
+        }
+    }
+    bool summer{};
     /// The month around the change of day: the mark moves from the day that ends to the one that begins.
     void ShowCalendar() {
         const auto I = [&](const std::string& key, int64_t v) { host.publish_i64(host.userdata, key.c_str(), v); };
@@ -243,11 +281,11 @@ struct Module {
     /// Words in the usual message window, and readable.
     bool Said() const { return talk.key && talk.window && !talk.text.empty(); }
     /// Whether the message window is this screen's. Armed before one opens, or it would flash; but in a dungeon, where
-    /// notes nobody says stay on the top screen, only for a conversation.
+    /// notes nobody says stay on the top screen, and in battle only for a conversation.
     bool Told() const {
         if (stage.saves || stage.naming) return false;
         if (talk.key && talk.window) return Said() && (scene == Talking || !asked.options.empty());
-        return view != Fight && (view != Map || scene == Talking); // also while the last one folds away under a help box
+        return (view != Fight && view != Map) || scene == Talking; // also while the last one folds away under a help box
     }
     /// The words of a page fade in as one, in frames of this screen.
     void Write(const Talk& now) {
@@ -296,6 +334,10 @@ struct Module {
         // A lost battle turns white by itself, before that fade: the game's steps, counted from the battle's last state on.
         try { fallen = lost_battle && view == Fight && reader.Over() ? fallen + 1 : 0; } catch (const std::exception&) {}
         if (const float white = WhiteOut(fallen); white > 0 && fade.amount <= 0) { fade = {Fade::Flat, white}; fade.white = true; }
+        // The tunnel ends in white, which the game's record calls black until it opens again.
+        bright = s.tunnel.state >= 0 || (bright && fade.amount > 0 && !fade.opening);
+        if (bright) fade.white = true;
+        if (s.tunnel.state >= 0) { scene = Falling; lost = 0; return; }
         if (fade.amount > 0 && fade.amount < 1 && !fade.opening && shown >= Title_ && scene >= 0) return; // the page stays while the curtain falls
         const bool wait = s.loading || s.calendar || (s.black && !s.event && !talk.key);
         waited = wait ? waited + 1 : 0;
@@ -309,7 +351,7 @@ struct Module {
         else if (s.calendar || (scene == Calendar && linger)) scene = Calendar;
         else if (linger) scene = Loading;
         // Through the short silences of a scene, but not under a help box; in play the day is back as soon as the window is gone.
-        else if (view != Fight && ((Said() && (view != Map || !talk.speaker.empty())) || (scene == Talking && quiet < (s.event && !talk.key ? 120 : 10)))) scene = Talking;
+        else if ((Said() && ((view != Map && view != Fight) || (!talk.speaker.empty() && menu.mode == Mode::None))) || (scene == Talking && quiet < (s.event && !talk.key ? 120 : 10))) scene = Talking;
         // Neither in the field nor in battle: some menu of its own, or the logos before the title.
         else if (view == Wait && (s.event || talk.key)) scene = Idle; // a scene before there is anything to show about the day
         else if (started && view != Fight && !s.field && !s.event && !talk.key) { if (++lost > 30) scene = Idle; return; }
@@ -338,12 +380,18 @@ struct Module {
              (stage.title >= 24 ? HideTitle : 0) | // 24 to 27: the licences, over the menu
              (Told() ? HideTalk : 0) | (!unread ? HideChoice : 0) | HideCamp); // the last two armed beforehand, or they would flash while they open
         const auto live = [&](const std::string& key, int64_t v) { host.publish_i64(host.userdata, key.c_str(), v); };
-        const int now = !asked.options.empty() ? int(Choose) : scene >= 0 ? scene : menu.mode == Mode::Camp ? int(Camp) : view;
-        live("ui.page", now);
+        // From the cut-in until the blow lands and nobody is down any more.
+        try { if (const int n = view == Fight ? reader.Rush() : 0) { rush = std::max(rush, n); charged = clock; } } catch (const std::exception&) {}
+        if (view != Fight || menu.mode != Mode::None || clock - charged > 900 || std::ranges::none_of(foes, [](const Enemy& e) { return e.state.down; })) rush = 0;
+        const int now = !asked.options.empty() ? int(Choose) : scene >= 0 ? scene : menu.mode == Mode::Camp ? int(Camp) : rush > 1 && rush <= int(fighters.size()) ? int(AllOut) : view;
+        if (now != shown) plain = shown == Falling || (fade.white && cover > 0); // a page fades in from black: not under a white screen
+        live("ui.page", now + (plain ? 32 : 0));
         Animate(now);
         Curtain(now);
         Static();
         if (now == Calendar) ShowCalendar();
+        if (now == AllOut) ShowRush();
+        if (now == Falling) ShowTunnel();
         if (scene >= 0 || view == Wait) {
             const auto text = [&](const std::string& key, const std::string& v) { host.publish_text(host.userdata, key.c_str(), v.c_str()); };
             for (int i = 0; i < 4; ++i) live("star." + std::to_string(i), 800 + std::lround(250 * std::sin(clock * 0.045 + i * 1.7)));
@@ -412,6 +460,16 @@ struct Module {
                 T(p + ".cost", s.Cost(max_hp));
             }
         };
+        // Everything about one Persona; it fights with the player's own HP and SP.
+        const auto about = [&](const Persona& who, const char* box, const Snapshot& s) {
+            I("pk.on", 1); T("pk.name", reader.PersonaName(who.id)); T("pk.lv", "Lv " + std::to_string(who.level));
+            T("pk.pic", "module:p4g:persona/" + std::to_string(who.id) + "/" + box);
+            T("pk.hp", "HP " + std::to_string(s.hp)); T("pk.sp", "SP " + std::to_string(s.sp));
+            for (size_t k = 0; k < who.stats.size(); ++k) { T("pk.st." + std::to_string(k), std::to_string(who.stats[k])); I("pk.bar." + std::to_string(k), std::min(who.stats[k], 99)); }
+            const auto of = reader.PersonaAffinity(who.id);
+            for (size_t k = 0; k < of.size(); ++k) { const auto n = std::to_string(k); T("pk.a." + n, of[k]); I("pk.wk." + n, of[k] == "Wk"); I("pk.good." + n, of[k] != "Wk" && of[k] != "-"); I("pk.any." + n, of[k] != "-"); }
+            skills("sk.", reader.Skills(who.skills), reader.MaxHp(1, s.hp));
+        };
         const Snapshot s = reader.Read();
         Battle b = reader.ReadBattle(s);
         if (!b.active) places.clear();
@@ -421,12 +479,24 @@ struct Module {
         foes = b.enemies; friends = b.allies;
         if (b.active) {
             view = Fight;
-            for (size_t i = 0; i < std::min<size_t>(b.order.size(), 6); ++i) {
+            fighters.clear();
+            for (const auto& a : b.allies) if (a.hp && !a.down) fighters.push_back(a.id);
+            if (fighters.size() > 4) fighters.resize(4);
+            const int month = ToDate(s.day).month;
+            summer = month >= 6 && month <= 9;
+            // The panels are fetched as soon as someone is down: the attack itself leaves no time for that.
+            if (fighters.size() > 1 && std::ranges::any_of(b.enemies, [](const Enemy& e) { return e.state.down; }))
+                for (size_t i = 0; i < fighters.size(); ++i) { I("rush." + std::to_string(i) + ".near", 1); T("rush." + std::to_string(i), Panel(i, fighters.size(), fighters[i], summer)); }
+            for (size_t i = 0; menu.mode != Mode::Personas && i < std::min<size_t>(b.order.size(), 6); ++i) {
                 const auto p = "turn." + std::to_string(i);
                 I(p + ".on", 1); T(p + ".name", b.order[i].name); I(p + ".ally", b.order[i].ally); I(p + ".enemy", !b.order[i].ally);
             }
+            const bool room = b.enemies.size() < 4; // for a line under every name
             for (size_t i = 0; i < std::min<size_t>(b.enemies.size(), 5); ++i) {
                 const auto p = "en." + std::to_string(i);
+                const std::string aid = Protection(b.enemies[i].state);
+                const int64_t y = int64_t(i) * (room ? 92 : 53);
+                I(p + ".y", y); I(p + ".ny", y - (aid.empty() || room ? 0 : 9)); I(p + ".aid" + (room ? ".l" : ".s"), !aid.empty()); T(p + ".aid", aid);
                 I(p + ".on", 1); T(p + ".name", b.enemies[i].name); I(p + ".down", b.enemies[i].state.down); T(p + ".stages", Stages(b.enemies[i].state));
                 for (size_t k = 0; k < Shown.size(); ++k) {
                     const auto& a = b.enemies[i].affinity[k];
@@ -476,12 +546,14 @@ struct Module {
                 I(p + ".on", 1); I(p + ".used", int(i) == s.selected);
                 T(p + ".name", reader.PersonaName(s.stock[i].id)); T(p + ".lv", "Lv " + std::to_string(s.stock[i].level));
             }
+            if (m == Mode::Personas && size_t(menu.cursor) < s.stock.size()) about(s.stock[size_t(menu.cursor)], "240x186", s);
             if (m != Mode::Skills) return out; // nothing to choose from while the others act
-            skills("atk.", usable, reader.MaxHp(b.actor));
+            const int most = reader.MaxHp(b.actor, b.hp);
+            skills("atk.", usable, most);
             for (size_t i = 0; i < usable.size(); ++i) {
                 const auto p = "atk." + std::to_string(i); const int advice = Advice(usable[i], b.enemies);
                 I(p + ".best", advice > 0); I(p + ".bad", advice < 0);
-                I(p + ".poor", usable[i].type == 2 && usable[i].cost > b.sp);
+                I(p + ".poor", usable[i].type == 2 ? usable[i].cost > b.sp : usable[i].type == 1 && usable[i].Hp(most) >= b.hp);
             }
             return out;
         }
@@ -551,7 +623,7 @@ struct Module {
                 I(p + ".on", 1); I(p + ".picked", int(i) == shown); I(p + ".used", int(i) == s.selected);
                 T(p + ".name", reader.PersonaName(s.stock[i].id)); T(p + ".lv", "Lv " + std::to_string(s.stock[i].level));
             }
-            if (!s.stock.empty()) skills("sk.", reader.Skills(s.stock[size_t(shown)].skills), reader.MaxHp(1));
+            if (!s.stock.empty()) about(s.stock[size_t(shown)], "370x370", s);
         }
         return out;
     }
@@ -586,6 +658,13 @@ EdenDsmodBool LoadImage(void* p, const EdenDsmodHostApi* h, const char* key, voi
             return EDEN_DSMOD_TRUE;
         }
         p4g_art::Image image;
+        if (uint32_t n{}; std::string_view{key}.starts_with("module:p4g:tunnel/") && p3p_art::Number(key + 18, 10, 9, n)) {
+            const Reader reader{*h};
+            if (n == 9) image = p4g_art::Library::TunnelLight(reader.TunnelLight());
+            else { const Mesh m = reader.TunnelFrame(n); image = p4g_art::Library::TunnelFrame(m.points, m.corners); }
+            sink(receiver, image.w, image.h, image.rgba.data(), image.rgba.size());
+            return EDEN_DSMOD_TRUE;
+        }
         if (!static_cast<Module*>(p)->art.Load(*h, key, image)) return EDEN_DSMOD_FALSE;
         sink(receiver, image.w, image.h, image.rgba.data(), image.rgba.size());
         return EDEN_DSMOD_TRUE;
