@@ -585,7 +585,7 @@ struct Module {
             text("sh.need." + std::to_string(k), tint(have < need ? "FF78A0" : "FFFFFF", reader.ItemName(id) + "  x" + std::to_string(need) + "   own " + std::to_string(have)));
         }
         on("sh.total", s.step >= Shop::Count && s.kind != Shop::Trader);
-        on("sh.number", s.step >= Shop::Count); on("sh.adjust", s.step == Shop::Count);
+        on("sh.number", s.step >= Shop::Count); on("sh.adjust", s.step == Shop::Count); on("sh.more", s.step == Shop::Count && s.amount < Most()); on("sh.full", s.step == Shop::Count && s.amount >= Most());
         if (s.step >= Shop::Count) {
             text("sh.n", std::to_string(s.amount)); text("sh.sum", number(uint32_t(w.price * u32(s.amount))));
             text("sh.most", s.step == Shop::Count ? "of " + std::to_string(Most()) : "");

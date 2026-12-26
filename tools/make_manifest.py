@@ -241,7 +241,7 @@ def magaza(ad,susler,tabela,yazi,secim,vurgu,plaka,pano,kenar):
     W+=[lab(620,250,90,9,B,1100,bind_text='sh.name',align='center',**n),lab(620,360,170,20,secim,bind_text='sh.n',align='center',**n),lab(620,530,50,5,vurgu,bind_text='sh.most',align='center',**n),
         lab(560,600,70,7,vurgu,text='Total',align='right',need_bind='sh.total'),lab(600,600,70,8,B,bind_text='sh.sum',need_bind='sh.total'),
         *[lab(50+k*590,900,50,5,B,560,bind_text=f'sh.need.{k}',need_bind='sh.need.on',color_markup=True) for k in(0,1)]]
-    for i,(x,t) in enumerate(((270,'-1'),(790,'+1'))): W+=dugme(x,390,180,110,{'text':t},'sh.adjust',f'amount.{i}')
+    W+=[*dugme(270,390,180,110,{'text':'-1'},'sh.adjust','amount.0'),*dugme(790,390,180,110,{'text':'+1'},'sh.more','amount.1'),card(790,390,180,110,'#FF4A4A4E',need_bind='sh.full'),lab(880,390,110,7,'#FF8C8C90',160,text='+1',align='center',need_bind='sh.full')]
     # the ware at the cursor: the game's line about it; for equipment its values and who can wear it
     W+=[lab(50,716,54,7,secim,860,bind_text='sh.name',need_bind='sh.info'),lab(1190,716,54,6,vurgu,bind_text='sh.owned',align='right',need_bind='sh.info'),
         {**lab(50,778,48,5,B,bind_text='sh.about',need_bind='sh.info'),'wrap_width':1140,'max_lines':2,'line_gap':6},

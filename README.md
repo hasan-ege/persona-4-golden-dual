@@ -7,7 +7,7 @@ On dual-screen handhelds such as the AYN Thor it makes the game play like a DS g
 |---|---|
 | Title ID | `010062B01525C000` |
 | Game version | update v0.2.0, build `66B2B6D53549A636` (the only build it accepts) |
-| Companion | 0.11.0, `min_runtime` 22, native module (`android-arm64-v8a`, `linux-x86_64`) |
+| Companion | 0.11.1, `min_runtime` 22, native module (`android-arm64-v8a`, `linux-x86_64`) |
 | Status | early; see [Testing](#testing) |
 
 ## What the bottom screen shows
@@ -88,14 +88,14 @@ any other play and is saved the next time you save. Keep a backup of your save.
 
 ## Testing
 
-- **PC (Eden Duo, Linux):** 0.11.0 in the produce, trade and clothes shops, the Velvet Room (fusion search, two and three Persona fusion,
+- **PC (Eden Duo, Linux):** 0.11.1 in the medicine shop. 0.11.0 in the produce, trade and clothes shops, the Velvet Room (fusion search, two and three Persona fusion,
   compendium), the list of saved games and the card selection. 0.10.0 on dungeon floors, in battles and on the Result screen, and in the pages of the pause menu; the
   Result page with four party members only with their data filled in by hand. 0.9.1 opening and closing the pause menu, compared with the top screen frame by frame. 0.9.0 in
   the three shops. 0.8.0 on the way into a dungeon and in battles with two party
   members, including the All-Out Attack and changing Persona. Conversations, choices and the pause menu were gone through
   in 0.7. A boss conversation has not been seen since 0.8.0 put it on the bottom screen.
 - **AYN Thor:** up to 0.7.2, in conversations and in battles with a party, a boss among them. 0.9.0 on the day page and
-  in the pause menu, with the game at 60 fps. Its shops, 0.9.1, 0.10.0 and 0.11.0 have not been tried there yet.
+  in the pause menu, with the game at 60 fps. Its shops, 0.9.1, 0.10.0 and 0.11 have not been tried there yet.
 
 ## Known limits
 

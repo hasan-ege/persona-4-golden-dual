@@ -2269,6 +2269,7 @@
   "sh.fits",
   "sh.fits.on",
   "sh.front",
+  "sh.full",
   "sh.info",
   "sh.m.0.name",
   "sh.m.0.on",
@@ -2288,6 +2289,7 @@
   "sh.m.5.name",
   "sh.m.5.on",
   "sh.m.5.sel",
+  "sh.more",
   "sh.most",
   "sh.n",
   "sh.name",
@@ -57302,7 +57304,7 @@
      ],
      "src": "module:p4g:card/180x110",
      "tint": "#FFFFA014",
-     "need_bind": "sh.adjust"
+     "need_bind": "sh.more"
     },
     {
      "type": "label",
@@ -57321,7 +57323,7 @@
      "max_lines": 1,
      "text": "+1",
      "align": "center",
-     "need_bind": "sh.adjust"
+     "need_bind": "sh.more"
     },
     {
      "type": "image",
@@ -57333,8 +57335,39 @@
      ],
      "src": "module:p4g:fill",
      "tint": "#00000000",
-     "need_bind": "sh.adjust",
+     "need_bind": "sh.more",
      "on_tap": "amount.1"
+    },
+    {
+     "type": "image",
+     "rect": [
+      778,
+      378,
+      204,
+      134
+     ],
+     "src": "module:p4g:card/180x110",
+     "tint": "#FF4A4A4E",
+     "need_bind": "sh.full"
+    },
+    {
+     "type": "label",
+     "rect": [
+      880,
+      390,
+      160,
+      110
+     ],
+     "text_scale": 7,
+     "color": "#FF8C8C90",
+     "text_center_h": 110,
+     "fit_text": true,
+     "wrap_width": 160,
+     "text_min_scale": 3,
+     "max_lines": 1,
+     "text": "+1",
+     "align": "center",
+     "need_bind": "sh.full"
     },
     {
      "type": "label",
@@ -61115,7 +61148,7 @@
      ],
      "src": "module:p4g:card/180x110",
      "tint": "#FFFFB41E",
-     "need_bind": "sh.adjust"
+     "need_bind": "sh.more"
     },
     {
      "type": "label",
@@ -61134,7 +61167,7 @@
      "max_lines": 1,
      "text": "+1",
      "align": "center",
-     "need_bind": "sh.adjust"
+     "need_bind": "sh.more"
     },
     {
      "type": "image",
@@ -61146,8 +61179,39 @@
      ],
      "src": "module:p4g:fill",
      "tint": "#00000000",
-     "need_bind": "sh.adjust",
+     "need_bind": "sh.more",
      "on_tap": "amount.1"
+    },
+    {
+     "type": "image",
+     "rect": [
+      778,
+      378,
+      204,
+      134
+     ],
+     "src": "module:p4g:card/180x110",
+     "tint": "#FF4A4A4E",
+     "need_bind": "sh.full"
+    },
+    {
+     "type": "label",
+     "rect": [
+      880,
+      390,
+      160,
+      110
+     ],
+     "text_scale": 7,
+     "color": "#FF8C8C90",
+     "text_center_h": 110,
+     "fit_text": true,
+     "wrap_width": 160,
+     "text_min_scale": 3,
+     "max_lines": 1,
+     "text": "+1",
+     "align": "center",
+     "need_bind": "sh.full"
     },
     {
      "type": "label",
@@ -64952,7 +65016,7 @@
      ],
      "src": "module:p4g:card/180x110",
      "tint": "#FFFFC800",
-     "need_bind": "sh.adjust"
+     "need_bind": "sh.more"
     },
     {
      "type": "label",
@@ -64971,7 +65035,7 @@
      "max_lines": 1,
      "text": "+1",
      "align": "center",
-     "need_bind": "sh.adjust"
+     "need_bind": "sh.more"
     },
     {
      "type": "image",
@@ -64983,8 +65047,39 @@
      ],
      "src": "module:p4g:fill",
      "tint": "#00000000",
-     "need_bind": "sh.adjust",
+     "need_bind": "sh.more",
      "on_tap": "amount.1"
+    },
+    {
+     "type": "image",
+     "rect": [
+      778,
+      378,
+      204,
+      134
+     ],
+     "src": "module:p4g:card/180x110",
+     "tint": "#FF4A4A4E",
+     "need_bind": "sh.full"
+    },
+    {
+     "type": "label",
+     "rect": [
+      880,
+      390,
+      160,
+      110
+     ],
+     "text_scale": 7,
+     "color": "#FF8C8C90",
+     "text_center_h": 110,
+     "fit_text": true,
+     "wrap_width": 160,
+     "text_min_scale": 3,
+     "max_lines": 1,
+     "text": "+1",
+     "align": "center",
+     "need_bind": "sh.full"
     },
     {
      "type": "label",
@@ -68813,7 +68908,7 @@
      ],
      "src": "module:p4g:card/180x110",
      "tint": "#FFFFC800",
-     "need_bind": "sh.adjust"
+     "need_bind": "sh.more"
     },
     {
      "type": "label",
@@ -68832,7 +68927,7 @@
      "max_lines": 1,
      "text": "+1",
      "align": "center",
-     "need_bind": "sh.adjust"
+     "need_bind": "sh.more"
     },
     {
      "type": "image",
@@ -68844,8 +68939,39 @@
      ],
      "src": "module:p4g:fill",
      "tint": "#00000000",
-     "need_bind": "sh.adjust",
+     "need_bind": "sh.more",
      "on_tap": "amount.1"
+    },
+    {
+     "type": "image",
+     "rect": [
+      778,
+      378,
+      204,
+      134
+     ],
+     "src": "module:p4g:card/180x110",
+     "tint": "#FF4A4A4E",
+     "need_bind": "sh.full"
+    },
+    {
+     "type": "label",
+     "rect": [
+      880,
+      390,
+      160,
+      110
+     ],
+     "text_scale": 7,
+     "color": "#FF8C8C90",
+     "text_center_h": 110,
+     "fit_text": true,
+     "wrap_width": 160,
+     "text_min_scale": 3,
+     "max_lines": 1,
+     "text": "+1",
+     "align": "center",
+     "need_bind": "sh.full"
     },
     {
      "type": "label",
@@ -72662,7 +72788,7 @@
      ],
      "src": "module:p4g:card/180x110",
      "tint": "#FFE6FF00",
-     "need_bind": "sh.adjust"
+     "need_bind": "sh.more"
     },
     {
      "type": "label",
@@ -72681,7 +72807,7 @@
      "max_lines": 1,
      "text": "+1",
      "align": "center",
-     "need_bind": "sh.adjust"
+     "need_bind": "sh.more"
     },
     {
      "type": "image",
@@ -72693,8 +72819,39 @@
      ],
      "src": "module:p4g:fill",
      "tint": "#00000000",
-     "need_bind": "sh.adjust",
+     "need_bind": "sh.more",
      "on_tap": "amount.1"
+    },
+    {
+     "type": "image",
+     "rect": [
+      778,
+      378,
+      204,
+      134
+     ],
+     "src": "module:p4g:card/180x110",
+     "tint": "#FF4A4A4E",
+     "need_bind": "sh.full"
+    },
+    {
+     "type": "label",
+     "rect": [
+      880,
+      390,
+      160,
+      110
+     ],
+     "text_scale": 7,
+     "color": "#FF8C8C90",
+     "text_center_h": 110,
+     "fit_text": true,
+     "wrap_width": 160,
+     "text_min_scale": 3,
+     "max_lines": 1,
+     "text": "+1",
+     "align": "center",
+     "need_bind": "sh.full"
     },
     {
      "type": "label",
@@ -76487,7 +76644,7 @@
      ],
      "src": "module:p4g:card/180x110",
      "tint": "#FF7D1464",
-     "need_bind": "sh.adjust"
+     "need_bind": "sh.more"
     },
     {
      "type": "label",
@@ -76506,7 +76663,7 @@
      "max_lines": 1,
      "text": "+1",
      "align": "center",
-     "need_bind": "sh.adjust"
+     "need_bind": "sh.more"
     },
     {
      "type": "image",
@@ -76518,8 +76675,39 @@
      ],
      "src": "module:p4g:fill",
      "tint": "#00000000",
-     "need_bind": "sh.adjust",
+     "need_bind": "sh.more",
      "on_tap": "amount.1"
+    },
+    {
+     "type": "image",
+     "rect": [
+      778,
+      378,
+      204,
+      134
+     ],
+     "src": "module:p4g:card/180x110",
+     "tint": "#FF4A4A4E",
+     "need_bind": "sh.full"
+    },
+    {
+     "type": "label",
+     "rect": [
+      880,
+      390,
+      160,
+      110
+     ],
+     "text_scale": 7,
+     "color": "#FF8C8C90",
+     "text_center_h": 110,
+     "fit_text": true,
+     "wrap_width": 160,
+     "text_min_scale": 3,
+     "max_lines": 1,
+     "text": "+1",
+     "align": "center",
+     "need_bind": "sh.full"
     },
     {
      "type": "label",
