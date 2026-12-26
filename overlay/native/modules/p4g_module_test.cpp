@@ -74,6 +74,8 @@ int main() {
     put(2 * Slot + 0x64, uint32_t(1));
     const Face blink = reader.ReadFace();
     CHECK(blink.shut && blink.lids == 0x2000 && blink.lids_h == 256 && blink.lids_y == 200);
+    p4g_art::Image standing{2, 4, std::vector<uint8_t>(2 * 4 * 4)}; standing.rgba[(2 * 2 + 1) * 4 + 3] = 255; // ends in the third row of four
+    CHECK(p4g_art::Feet(standing) == 768 && p4g_art::Feet({2, 2, std::vector<uint8_t>(16)}) == 0);
     // Lettering fades in evenly and ends as the plain text.
     CHECK(FadeIn(0) == 0 && FadeIn(1) == 85 && FadeIn(3) == 255 && FadeIn(30) == 255);
     CHECK(Appearing("a\u00e9b", 127) == "{c:#7FFFFFFF}a\u00e9b{/c}" && Appearing("Yu", 0, "4B2A14") == "{c:#004B2A14}Yu{/c}" && Appearing("Good.", 255) == "Good.");

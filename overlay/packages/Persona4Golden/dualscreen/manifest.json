@@ -561,6 +561,7 @@
   "face.level",
   "face.on",
   "face.x",
+  "face.y",
   "fade.at",
   "fade.edge",
   "fade.flat",
@@ -16512,8 +16513,140 @@
     {
      "type": "image",
      "rect": [
+      -2,
+      821,
+      100,
+      259
+     ],
+     "src_bind": "eq.0",
+     "tint": "#FFFFFFFF"
+    },
+    {
+     "type": "image",
+     "rect": [
+      102,
+      821,
+      100,
+      259
+     ],
+     "src_bind": "eq.1",
+     "tint": "#FFFFFFFF"
+    },
+    {
+     "type": "image",
+     "rect": [
+      206,
+      821,
+      100,
+      259
+     ],
+     "src_bind": "eq.2",
+     "tint": "#FFFFFFFF"
+    },
+    {
+     "type": "image",
+     "rect": [
+      310,
+      821,
+      100,
+      259
+     ],
+     "src_bind": "eq.3",
+     "tint": "#FFFFFFFF"
+    },
+    {
+     "type": "image",
+     "rect": [
+      414,
+      821,
+      100,
+      259
+     ],
+     "src_bind": "eq.4",
+     "tint": "#FFFFFFFF"
+    },
+    {
+     "type": "image",
+     "rect": [
+      518,
+      821,
+      100,
+      259
+     ],
+     "src_bind": "eq.5",
+     "tint": "#FFFFFFFF"
+    },
+    {
+     "type": "image",
+     "rect": [
+      622,
+      821,
+      100,
+      259
+     ],
+     "src_bind": "eq.6",
+     "tint": "#FFFFFFFF"
+    },
+    {
+     "type": "image",
+     "rect": [
+      726,
+      821,
+      100,
+      259
+     ],
+     "src_bind": "eq.7",
+     "tint": "#FFFFFFFF"
+    },
+    {
+     "type": "image",
+     "rect": [
+      830,
+      821,
+      100,
+      259
+     ],
+     "src_bind": "eq.8",
+     "tint": "#FFFFFFFF"
+    },
+    {
+     "type": "image",
+     "rect": [
+      934,
+      821,
+      100,
+      259
+     ],
+     "src_bind": "eq.9",
+     "tint": "#FFFFFFFF"
+    },
+    {
+     "type": "image",
+     "rect": [
+      1038,
+      821,
+      100,
+      259
+     ],
+     "src_bind": "eq.10",
+     "tint": "#FFFFFFFF"
+    },
+    {
+     "type": "image",
+     "rect": [
+      1142,
+      821,
+      100,
+      259
+     ],
+     "src_bind": "eq.11",
+     "tint": "#FFFFFFFF"
+    },
+    {
+     "type": "image",
+     "rect": [
       360,
-      122,
+      0,
       1024,
       1024
      ],
@@ -16521,6 +16654,7 @@
      "tint": "#FFFFFFFF",
      "need_bind": "face.on",
      "x_bind": "face.x",
+     "y_bind": "face.y",
      "tint_bind": "face.level",
      "tint_colors": [
       "#00FFFFFF",
@@ -16545,7 +16679,7 @@
      "type": "image",
      "rect": [
       360,
-      122,
+      0,
       1024,
       256
      ],
@@ -16578,9 +16712,9 @@
      "type": "image",
      "rect": [
       0,
-      756,
+      8,
       1240,
-      324
+      336
      ],
      "src_bind": "say.frame",
      "tint": "#FFFFFFFF",
@@ -16590,7 +16724,7 @@
      "type": "label",
      "rect": [
       66,
-      796,
+      48,
       760,
       70
      ],
@@ -16610,7 +16744,7 @@
      "type": "label",
      "rect": [
       80,
-      858,
+      110,
       1120,
       84
      ],
@@ -16632,7 +16766,7 @@
      "type": "label",
      "rect": [
       80,
-      858,
+      110,
       1120,
       84
      ],
@@ -16654,7 +16788,7 @@
      "type": "label",
      "rect": [
       80,
-      858,
+      110,
       1120,
       84
      ],
@@ -16676,7 +16810,7 @@
      "type": "label",
      "rect": [
       80,
-      858,
+      110,
       1120,
       84
      ],
@@ -16698,7 +16832,7 @@
      "type": "image",
      "rect": [
       0,
-      50,
+      384,
       720,
       110
      ],
@@ -16718,7 +16852,7 @@
       "easing": "ease_out",
       "box": [
        0,
-       50,
+       384,
        720,
        660
       ]
@@ -16728,7 +16862,7 @@
      "type": "image",
      "rect": [
       28,
-      47,
+      381,
       664,
       116
      ],
@@ -16748,7 +16882,7 @@
       "easing": "ease_out",
       "box": [
        0,
-       50,
+       384,
        720,
        660
       ]
@@ -16758,7 +16892,7 @@
      "type": "label",
      "rect": [
       360,
-      50,
+      384,
       570,
       110
      ],
@@ -16786,7 +16920,7 @@
       "easing": "ease_out",
       "box": [
        0,
-       50,
+       384,
        720,
        660
       ]
@@ -16796,7 +16930,7 @@
      "type": "label",
      "rect": [
       360,
-      50,
+      384,
       570,
       110
      ],
@@ -16824,7 +16958,7 @@
       "easing": "ease_out",
       "box": [
        0,
-       50,
+       384,
        720,
        660
       ]
@@ -16834,7 +16968,7 @@
      "type": "label",
      "rect": [
       360,
-      50,
+      384,
       570,
       110
      ],
@@ -16862,7 +16996,7 @@
       "easing": "ease_out",
       "box": [
        0,
-       50,
+       384,
        720,
        660
       ]
@@ -16872,7 +17006,7 @@
      "type": "label",
      "rect": [
       360,
-      50,
+      384,
       570,
       110
      ],
@@ -16900,7 +17034,7 @@
       "easing": "ease_out",
       "box": [
        0,
-       50,
+       384,
        720,
        660
       ]
@@ -16910,7 +17044,7 @@
      "type": "label",
      "rect": [
       360,
-      50,
+      384,
       570,
       110
      ],
@@ -16938,7 +17072,7 @@
       "easing": "ease_out",
       "box": [
        0,
-       50,
+       384,
        720,
        660
       ]
@@ -16948,7 +17082,7 @@
      "type": "label",
      "rect": [
       360,
-      50,
+      384,
       570,
       110
      ],
@@ -16976,7 +17110,7 @@
       "easing": "ease_out",
       "box": [
        0,
-       50,
+       384,
        720,
        660
       ]
@@ -16986,7 +17120,7 @@
      "type": "label",
      "rect": [
       360,
-      50,
+      384,
       570,
       110
      ],
@@ -17015,7 +17149,7 @@
       "easing": "ease_out",
       "box": [
        0,
-       50,
+       384,
        720,
        660
       ]
@@ -17025,7 +17159,7 @@
      "type": "label",
      "rect": [
       360,
-      50,
+      384,
       570,
       110
      ],
@@ -17054,7 +17188,7 @@
       "easing": "ease_out",
       "box": [
        0,
-       50,
+       384,
        720,
        660
       ]
@@ -17064,7 +17198,7 @@
      "type": "image",
      "rect": [
       0,
-      50,
+      384,
       720,
       110
      ],
@@ -17086,7 +17220,7 @@
       "easing": "ease_out",
       "box": [
        0,
-       50,
+       384,
        720,
        660
       ]
@@ -17753,7 +17887,7 @@
      "id": "choice",
      "rect": [
       0,
-      50,
+      384,
       720,
       660
      ],
@@ -23682,8 +23816,140 @@
     {
      "type": "image",
      "rect": [
+      -2,
+      821,
+      100,
+      259
+     ],
+     "src_bind": "eq.0",
+     "tint": "#FFFFFFFF"
+    },
+    {
+     "type": "image",
+     "rect": [
+      102,
+      821,
+      100,
+      259
+     ],
+     "src_bind": "eq.1",
+     "tint": "#FFFFFFFF"
+    },
+    {
+     "type": "image",
+     "rect": [
+      206,
+      821,
+      100,
+      259
+     ],
+     "src_bind": "eq.2",
+     "tint": "#FFFFFFFF"
+    },
+    {
+     "type": "image",
+     "rect": [
+      310,
+      821,
+      100,
+      259
+     ],
+     "src_bind": "eq.3",
+     "tint": "#FFFFFFFF"
+    },
+    {
+     "type": "image",
+     "rect": [
+      414,
+      821,
+      100,
+      259
+     ],
+     "src_bind": "eq.4",
+     "tint": "#FFFFFFFF"
+    },
+    {
+     "type": "image",
+     "rect": [
+      518,
+      821,
+      100,
+      259
+     ],
+     "src_bind": "eq.5",
+     "tint": "#FFFFFFFF"
+    },
+    {
+     "type": "image",
+     "rect": [
+      622,
+      821,
+      100,
+      259
+     ],
+     "src_bind": "eq.6",
+     "tint": "#FFFFFFFF"
+    },
+    {
+     "type": "image",
+     "rect": [
+      726,
+      821,
+      100,
+      259
+     ],
+     "src_bind": "eq.7",
+     "tint": "#FFFFFFFF"
+    },
+    {
+     "type": "image",
+     "rect": [
+      830,
+      821,
+      100,
+      259
+     ],
+     "src_bind": "eq.8",
+     "tint": "#FFFFFFFF"
+    },
+    {
+     "type": "image",
+     "rect": [
+      934,
+      821,
+      100,
+      259
+     ],
+     "src_bind": "eq.9",
+     "tint": "#FFFFFFFF"
+    },
+    {
+     "type": "image",
+     "rect": [
+      1038,
+      821,
+      100,
+      259
+     ],
+     "src_bind": "eq.10",
+     "tint": "#FFFFFFFF"
+    },
+    {
+     "type": "image",
+     "rect": [
+      1142,
+      821,
+      100,
+      259
+     ],
+     "src_bind": "eq.11",
+     "tint": "#FFFFFFFF"
+    },
+    {
+     "type": "image",
+     "rect": [
       360,
-      122,
+      0,
       1024,
       1024
      ],
@@ -23691,6 +23957,7 @@
      "tint": "#FFFFFFFF",
      "need_bind": "face.on",
      "x_bind": "face.x",
+     "y_bind": "face.y",
      "tint_bind": "face.level",
      "tint_colors": [
       "#00FFFFFF",
@@ -23715,7 +23982,7 @@
      "type": "image",
      "rect": [
       360,
-      122,
+      0,
       1024,
       256
      ],
@@ -23748,9 +24015,9 @@
      "type": "image",
      "rect": [
       0,
-      756,
+      8,
       1240,
-      324
+      336
      ],
      "src_bind": "say.frame",
      "tint": "#FFFFFFFF",
@@ -23760,7 +24027,7 @@
      "type": "label",
      "rect": [
       66,
-      796,
+      48,
       760,
       70
      ],
@@ -23780,7 +24047,7 @@
      "type": "label",
      "rect": [
       80,
-      858,
+      110,
       1120,
       84
      ],
@@ -23802,7 +24069,7 @@
      "type": "label",
      "rect": [
       80,
-      858,
+      110,
       1120,
       84
      ],
@@ -23824,7 +24091,7 @@
      "type": "label",
      "rect": [
       80,
-      858,
+      110,
       1120,
       84
      ],
@@ -23846,7 +24113,7 @@
      "type": "label",
      "rect": [
       80,
-      858,
+      110,
       1120,
       84
      ],
@@ -23868,7 +24135,7 @@
      "type": "image",
      "rect": [
       1136,
-      987,
+      239,
       62,
       62
      ],

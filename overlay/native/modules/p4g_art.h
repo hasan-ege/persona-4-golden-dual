@@ -19,6 +19,7 @@
 //   module:p4g:iris                      to tint: the lower edge of a round hole, radius 1200, centre 732 px above the picture
 //   module:p4g:row/<w>x<h>/<l|c|r|e>/<n.n.n>  sheet sprites side by side in a w x h picture; from 1000
 //                                        on they are the title screen's (data_e.cpk -> title/title.bin)
+#include <ranges>
 #include "p3p_art.h"
 #include "p5r_font.h"
 #include <map>
@@ -120,6 +121,13 @@ inline void Trim(Image& img) {
     for (uint32_t y = 0; y < out.h; ++y)
         std::memcpy(&out.rgba[size_t(y) * out.w * 4], &img.rgba[(size_t(y + y0) * img.w + x0) * 4], size_t(out.w) * 4);
     img = std::move(out);
+}
+
+/// How far down a portrait's picture goes, of 1024: the game hides its cut-off edge behind the message window.
+inline int Feet(const Image& img) {
+    uint32_t y = img.h;
+    while (y && std::ranges::none_of(std::views::iota(0u, img.w), [&](uint32_t x) { return img.rgba[(size_t(y - 1) * img.w + x) * 4 + 3] > 128; })) --y;
+    return img.h ? int(y * 1024 / img.h) : 0;
 }
 
 class Library {
@@ -256,9 +264,8 @@ private:
     /// 11 to 17 they fade one after the other. Measured in the top screen's 1280x720 (rows from 400 on), drawn 1.22 times
     /// as high here so that the lettering stays readable. The moving frames, on for a sixtieth of a second each, are half
     /// the size: all of them have to stay in the host's 64 MB of pictures along with the portraits. What lies outside is clear: the portrait stands behind it.
-    static constexpr int WindowTop = 756;
     static void Window(uint32_t n, Image& out) {
-        constexpr int W = 1240, H = 1080 - WindowTop;
+        constexpr int W = 1240, Base = 324, H = Base + 12; // Base: where the top screen would end
         constexpr float Wide = W / 1280.0f, High = 1.22f;
         struct Rgb { float r, g, b; };
         struct Edge { float x0, y0, x1, y1; float at(float x) const { return y0 + (y1 - y0) * (x - x0) / (x1 - x0); } };
@@ -275,7 +282,7 @@ private:
         const auto sheet = [&](const Edge& edge, float left, float right, float low_left, float low_right, float bottom, float round, float alpha, auto&& paint) {
             std::array<std::array<float, 2>, 4> p{{{left, edge.at(left)}, {right, edge.at(right)}, {low_right, bottom}, {low_left, bottom}}}; // clockwise
             if (alpha <= 0) return;
-            for (auto& [x, y] : p) { x *= Wide; y = float(H) - (320 - y) * High; }
+            for (auto& [x, y] : p) { x *= Wide; y = float(Base) - (320 - y) * High; }
             for (int y = 0; y < H / step; ++y)
                 for (int x = 0; x < W / step; ++x) {
                     const float px = (float(x) + 0.5f) * step, py = (float(y) + 0.5f) * step;
@@ -288,7 +295,7 @@ private:
                     if (b < round && a > -step) a = round - std::hypot(round - a, round - b);
                     a /= step;
                     if (a <= -0.5f) continue;
-                    const Rgb c = paint(px / Wide, 320 - (float(H) - py) / High);
+                    const Rgb c = paint(px / Wide, 320 - (float(Base) - py) / High);
                     const uint8_t rgb[3]{uint8_t(c.r + 0.5f), uint8_t(c.g + 0.5f), uint8_t(c.b + 0.5f)};
                     Blend(&out.rgba[(size_t(y) * out.w + size_t(x)) * 4], rgb, std::min(1.0f, a + 0.5f) * alpha);
                 }

@@ -146,20 +146,20 @@ film=[bg('film'),pic(300,150,640,640,'static')]
 load=[*zemin('load',[885]),pic(300,-10,640,640,'static'),pic(0,618,300,300,'runner',x_bind='run.x',y_bind='run.y'),
  spr(440,930,360,100,'2099',Y,'c')]
 say=dict(bind_text='say.{i}',repeat=3)
-# conversations and choices share one layout: the portrait where the game has it (520,32 of 960x544, twice the size here), the game's window below
-YUZ=pic(360,122,1024,1024,'face',need_bind='face.on',x_bind='face.x',tint_bind='face.level',tint_colors=[f'#{i*17:02X}FFFFFF' for i in range(16)])
-GOZ=pic(360,122,1024,256,'lids',need_bind='lids.on',x_bind='face.x',y_bind='lids.y',tint_bind='lids.level',tint_colors=[f'#{i*17:02X}FFFFFF' for i in range(16)])
+# conversations and choices share one layout: the portrait where the game has it (520,32 of 960x544, twice the size here); the window is at the top, next to the scene, and the portrait stands under it
+YUZ=pic(360,0,1024,1024,'face',need_bind='face.on',x_bind='face.x',y_bind='face.y',tint_bind='face.level',tint_colors=[f'#{i*17:02X}FFFFFF' for i in range(16)])
+GOZ=pic(360,0,1024,256,'lids',need_bind='lids.on',x_bind='face.x',y_bind='lids.y',tint_bind='lids.level',tint_colors=[f'#{i*17:02X}FFFFFF' for i in range(16)])
 # line pitch and letter size in the game's proportion: capitals 29 high, 45 apart (1280x720)
-SOZ=[pic(0,756,1240,324,'say.frame',need_bind='say.on'),lab(66,796,70,7,'#FF4B2A14',760,bind_text='say.name',need_bind='say.named',color_markup=True),
- *[{**lab(80,858,84,z,B,1120,need_bind='say.{i}.s'+str(z),color_markup=True),**say,'repeat_dy':round(55*z/7)} for z in range(4,8)]]
+SOZ=[pic(0,8,1240,336,'say.frame',need_bind='say.on'),lab(66,48,70,7,'#FF4B2A14',760,bind_text='say.name',need_bind='say.named',color_markup=True),
+ *[{**lab(80,110,84,z,B,1120,need_bind='say.{i}.s'+str(z),color_markup=True),**say,'repeat_dy':round(55*z/7)} for z in range(4,8)]]
 # the game's dark band and white bar, left of the portrait; two labels, because text takes a tint only from runtime 27 on
-ro=dict(repeat=32,repeat_dy=110,scroll='choice',y_bind='opt.y',anim={'group':'opt','bind':'opt.open','from':'bottom','dist':110,'ms':130,'easing':'ease_out','box':[0,50,720,660]})
-choose=[*zemin(None,[],430),YUZ,GOZ,*SOZ,
- {**box(0,50,720,110,'#EB141414',need_bind='opt.{i}.on'),**ro},{**card(40,59,640,92,B,need_bind='opt.{i}.sel'),'src':'module:p4g:pill/640x92',**ro},
- *[{**lab(360,50,110,z,c,570,bind_text='opt.{i}.text',need_bind='opt.{i}.'+n+str(z),align='center',**k),**ro}
+ro=dict(repeat=32,repeat_dy=110,scroll='choice',y_bind='opt.y',anim={'group':'opt','bind':'opt.open','from':'bottom','dist':110,'ms':130,'easing':'ease_out','box':[0,384,720,660]})
+choose=[*zemin(None,[1080],430),YUZ,GOZ,*SOZ,
+ {**box(0,384,720,110,'#EB141414',need_bind='opt.{i}.on'),**ro},{**card(40,393,640,92,B,need_bind='opt.{i}.sel'),'src':'module:p4g:pill/640x92',**ro},
+ *[{**lab(360,384,110,z,c,570,bind_text='opt.{i}.text',need_bind='opt.{i}.'+n+str(z),align='center',**k),**ro}
    for z,k in((9,{}),(8,{}),(7,{}),(6,dict(fit_text=False,max_lines=2,line_gap=10))) for n,c in(('s',B),('k',K))], # long ones break into two lines
- {**box(0,50,720,110,'#00000000',need_bind='opt.{i}.on',on_tap='choice',payload='{i}'),**ro}]
-talk=[*zemin(None,[],430),YUZ,GOZ,*SOZ,pic(1136,987,62,62,'say.ring',need_bind='say.ringing'),tus(0,0,1240,1080,'a')]
+ {**box(0,384,720,110,'#00000000',need_bind='opt.{i}.on',on_tap='choice',payload='{i}'),**ro}]
+talk=[*zemin(None,[1080],430),YUZ,GOZ,*SOZ,pic(1136,239,62,62,'say.ring',need_bind='say.ringing'),tus(0,0,1240,1080,'a')]
 # pause menu: the game's own lettering, the chosen entry large
 kamp=[*zemin(None,[1080],930)]
 for i in range(8):
@@ -201,7 +201,7 @@ def topla(w):
         if v and not v.startswith('module_error'): binds.update(v.replace('{i}',str(i)) for i in range(n)) if '{i}' in v else binds.add(v)
 for _,W in pages: [topla(w) for w in W]
 BTN={'a':'A','b':'B','x':'X','y':'Y'}
-SCROLL={'forecast':(DAY,[40,222,1160,700],'day.count',108),'choice':('choice',[0,50,720,660],'opt.count',110,'opt.at'),'battle':('item',[40,660,1160,400],'item.count',80,'item.at')}
+SCROLL={'forecast':(DAY,[40,222,1160,700],'day.count',108),'choice':('choice',[0,384,720,660],'opt.count',110,'opt.at'),'battle':('item',[40,660,1160,400],'item.count',80,'item.at')}
 assert not [w for _,W in pages for w in W if w['type'] in('label','value','button') and any(k in w for k in('tint','tint_bind','scale_bind'))] # min_runtime 22 ignores them
 M={'format':1,'title_id':'010062B01525C000','name':'Persona 4 Golden Dual','min_runtime':22,'requires_module':True,'poll_hz':60,
  'canvas_w':1240,'canvas_h':1080,'background':Y,'font':'file:p4g_font.txt','font_atlas':'module:p4g_font',

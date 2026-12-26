@@ -73,6 +73,7 @@ struct Module {
     bool started{};
     Scene stage;
     int unfold{}, folding{}, frame{-1}, ring{-1}; // of the message window: frames since it began to open and to close, its picture and its ring's
+    std::map<std::string, int> feet; // how far down each portrait goes
     Face leaving, arriving;  // the portrait the open window has; the one of the next frame
     u64 writing{}; int written{}; // the page whose words show and its frames so far
     Talk talk;                // the page being said (the last one stays for a moment)
@@ -189,10 +190,12 @@ struct Module {
             return n;
         };
         live("face.on", face.level > 0); live("face.level", face.level); live("face.x", face.slide);
+        const int top = std::max(290, 1080 - (feet.contains(face.id) ? feet.at(face.id) : 0)); // it stands on the screen's edge, below the window
+        live("face.y", top);
         if (face.level) text("face", "module:p4g:face/" + face.id);
         if (face.level && face.lids) { // always there, just clear: the first blink must not wait for its picture
             text("lids", "module:p4g:face/" + face.id + ".lids");
-            live("lids.on", 1); live("lids.y", face.lids_y); live("lids.level", face.shut ? face.level : 0);
+            live("lids.on", 1); live("lids.y", top + face.lids_y); live("lids.level", face.shut ? face.level : 0);
         }
         if (frame >= 0) { live("say.on", 1); text("say.frame", "module:p4g:say/" + std::to_string(frame)); }
         if (ring >= 0) { live("say.ringing", 1); text("say.ring", "module:p4g:next/" + std::to_string(ring)); }
@@ -279,6 +282,7 @@ struct Module {
             if (const Face& face = arriving; face.level && !art.Has(face.id)) {
                 p4g_art::Image copy{face.w, face.h, reader.Pixels(face.pixels, face.w, face.h)};
                 if (face.lids) art.Keep(face.id + ".lids", {face.lids_w, face.lids_h, reader.Pixels(face.lids, face.lids_w, face.lids_h)});
+                feet[face.id] = p4g_art::Feet(copy);
                 art.Keep(face.id, std::move(copy)); // last: Has() stands for both
             }
         } catch (const std::exception&) { face = arriving = {}; }
