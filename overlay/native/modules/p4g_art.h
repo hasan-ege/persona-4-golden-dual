@@ -6,7 +6,7 @@
 // Picture keys:
 //   module:p4g:fill                      white, tinted by the manifest
 //   module:p4g:bg/<menu|title|film>  1240x1080 page background; menu is the pause menu's
-//   module:p4g:lines/<n>, eq             what moves on it: the coloured lines, n quarters of a pixel to the right, and an equaliser column
+//   module:p4g:lines/<n>, eq/<0,1>       what moves on it: the coloured lines, n quarters of a pixel to the right, and an equaliser's top and other blocks
 //   module:p4g:stripe/<base|wave|shade>  the pause menu's wide stripe where it leaves the top screen: what stands still, the
 //                                        wave that runs up in it, and the dark that comes and goes over the wave
 //   module:p4g:persona/<id>/<w>x<h>      a Persona's picture (data.cpk -> card/persona)
@@ -310,7 +310,7 @@ public:
         if (key == "iris") { Iris(out); return true; }
         if (key == "disc") { Disc(out); return true; }
         if (uint32_t n{}; key.starts_with("lines/") && p3p_art::Number(key.substr(6), 10, 3, n)) { Lines(float(n) / 4, out); return true; }
-        if (key == "eq") return Equaliser(out);
+        if (key == "eq/0" || key == "eq/1") return Equaliser(key == "eq/0", out);
         if (uint32_t n{}; (key.starts_with("sweep/i") || key.starts_with("sweep/o")) && p3p_art::Number(key.substr(7), 10, 20, n)) return Sweep(key[6] == 'o', n, out);
         if ((key.starts_with("way/") || key.starts_with("arrow/")) && moves_.table.empty()) moves_.table = Nested(host, "init/line.arc", "linex2.dat");
         if (key.starts_with("way/")) {
@@ -572,30 +572,31 @@ private:
         constexpr int W = 257, H = 8; // the same in every row
         out = {W, H, std::vector<uint8_t>(size_t(W) * H * 4)};
         const float scale = 256.0f / (278 - 53);
+        std::array<std::array<float, 4>, W> column{}; // colour and how much of the pixel is covered: solid where line meets line
         for (size_t i = 0; i + 1 < std::size(lines); ++i)
             for (int x = 0; x < W; ++x) {
                 const float left = (lines[i].x - 53) * scale + shift, right = (lines[i + 1].x - 53) * scale + shift;
                 const float cover = std::min({1.0f, float(x) + 1 - left, right - float(x)}), t = std::clamp((float(x) - left) / (right - left), 0.0f, 1.0f);
                 if (cover <= 0 || !lines[i].from) continue;
-                uint8_t rgb[3];
-                for (int c = 0; c < 3; ++c) rgb[c] = uint8_t(float(lines[i].from >> (16 - 8 * c) & 255) * (1 - t) + float(lines[i].to >> (16 - 8 * c) & 255) * t);
-                for (int y = 0; y < H; ++y) Blend(&out.rgba[size_t(y * W + x) * 4], rgb, cover);
+                for (int c = 0; c < 3; ++c) column[size_t(x)][size_t(c)] += cover * (float(lines[i].from >> (16 - 8 * c) & 255) * (1 - t) + float(lines[i].to >> (16 - 8 * c) & 255) * t);
+                column[size_t(x)][3] += cover;
             }
+        for (int y = 0; y < H; ++y)
+            for (int x = 0; x < W; ++x)
+                if (const auto& c = column[size_t(x)]; c[3] > 0) {
+                    for (int k = 0; k < 3; ++k) out.rgba[size_t(y * W + x) * 4 + size_t(k)] = uint8_t(std::clamp(c[size_t(k)] / c[3], 0.0f, 255.0f));
+                    out.rgba[size_t(y * W + x) * 4 + 3] = uint8_t(std::lround(255 * std::min(1.0f, c[3])));
+                }
     }
-    /// One column of the pause menu's equaliser, the top block bright. The block is the game's.
-    bool Equaliser(Image& out) {
-        constexpr int W = 100, Blocks = 7, Step = 37, BlockH = 33, H = Blocks * Step;
+    /// A block of the pause menu's equaliser, the game's own; the top one of a column is bright.
+    bool Equaliser(bool top, Image& out) {
+        constexpr int W = 100, H = 33;
         const Image* block = Sprite(420);
         if (!block) return false;
-        out = {W, H, std::vector<uint8_t>(size_t(W) * H * 4)};
-        static constexpr uint8_t white[3]{255, 255, 255};
-        for (int i = 0; i < Blocks; ++i)
-            for (int y = 0; y < BlockH; ++y)
-                for (int x = 0; x < W; ++x) {
-                    const size_t sx = size_t(x) * block->w / W, sy = size_t(y) * block->h / BlockH;
-                    const float a = float(block->rgba[(sy * block->w + sx) * 4 + 3]) / 255 * (i ? 0.13f : 0.34f);
-                    if (a > 0) Blend(&out.rgba[(size_t(i * Step + y) * W + size_t(x)) * 4], white, a);
-                }
+        out = {W, H, std::vector<uint8_t>(size_t(W) * H * 4, 255)};
+        for (int y = 0; y < H; ++y)
+            for (int x = 0; x < W; ++x)
+                out.rgba[(size_t(y) * W + size_t(x)) * 4 + 3] = uint8_t(std::lround(float(block->rgba[(size_t(y) * block->h / H * block->w + size_t(x) * block->w / W) * 4 + 3]) * (top ? 0.34f : 0.13f)));
         return true;
     }
 public:

@@ -10,17 +10,31 @@ def lab(x,y,h,s,c=B,w=0,**k):
     k={'text':'',**k}
     if w: k={'fit_text':True,'wrap_width':w,'text_min_scale':3,'max_lines':1,**k}
     return {'type':'label','rect':[x,y,w,h],'text_scale':s,'color':c,'text_center_h':h,**k}
-def box(x,y,w,h,c,**k): return {'type':'image','rect':[x,y,w,h],'src':FILL,'tint':c,**k}
+def box(x,y,w,h,c,**k): return {'type':'image','rect':[x,y,w,h],**({'src':FILL,'tint':c} if c!='#00000000' or 'tint_bind' in k else {}),**k} # dokunma yeri: resimsiz, gorunmezi de cizdirmek piksel piksel is
 def card(x,y,w,h,c,**k): return {'type':'image','rect':[x-12,y-12,w+24,h+24],'src':f'module:p4g:card/{w}x{h}','tint':c,**k}
 DK='#FF54545E'
+# sayfa boyu ust katmanlarin dolu yerleri (tool/parcala.py --tablo): bos yer cizilmez, duz siyah yer satir satir kopyalanir
+PARCA={
+ 'home':[(0, 440, 1240, 230), (0, 70, 780, 180), (620, 0, 230, 70), (0, 250, 810, 30), (810, 250, 70, 70), (880, 250, 360, 120), (0, 410, 620, 30), (620, 400, 410, 30), (1030, 390, 210, 40), (620, 430, 620, 10), (780, 70, 120, 180), (900, 130, 60, 120), (960, 170, 280, 80), (0, 970, 1240, 90), (620, 740, 620, 120), (0, 670, 680, 10), (0, 680, 270, 50), (270, 680, 410, 40), (680, 670, 560, 40), (570, 860, 670, 30), (0, 960, 1240, 10), (550, 740, 70, 120), (0, 1060, 1240, 20)],
+ 'page':[(0, 150, 1240, 780), (0, 120, 620, 30), (620, 110, 410, 30), (1030, 100, 210, 40), (620, 140, 620, 10), (0, 970, 1240, 90), (0, 930, 1240, 40), (0, 1060, 1240, 20)],
+ 'battle':[(0, 220, 1240, 320), (610, 200, 630, 20), (0, 190, 410, 10), (410, 180, 410, 20), (820, 170, 420, 30), (0, 200, 610, 20), (0, 540, 620, 20), (0, 560, 60, 50), (60, 560, 410, 40), (470, 560, 420, 30), (890, 560, 350, 20), (620, 540, 620, 20)],
+ 'orders':[(0, 660, 1240, 420), (620, 640, 620, 20), (0, 630, 410, 10), (410, 620, 410, 20), (820, 610, 420, 30), (0, 640, 620, 20)],
+ 'load':[(0, 890, 1240, 190), (620, 870, 620, 20), (400, 530, 440, 10), (240, 540, 760, 80), (360, 620, 520, 20), (0, 830, 450, 40), (450, 820, 410, 50), (860, 810, 380, 60), (0, 870, 620, 20)],
+ 'idle':[(240, 750, 140, 80), (380, 740, 140, 100), (520, 730, 200, 120), (720, 740, 140, 100), (860, 750, 140, 80)],
+}
+def fg(n,**k): return [{'type':'image','rect':[x,y,w,h],'src':'module:p4g:fg/'+n,'src_rect':[(x+.25)/1240,(y+.25)/1080,(x+w+.5)/1240,(y+h+.5)/1080],'tint':B,**k} for x,y,w,h in PARCA[n]]
+# seridin ust katmanin arkasinda kalmayan yerleri; ekolayzirle ayni dikdortgene dusmesin diye onun ustunde bolunur
+ACIK={'home':[(0,427),(678,965),(1065,1080)],'page':[(0,129),(930,965),(1065,1080)]}
 def bg(n): return {'type':'image','rect':[0,0,1240,1080],'src':f'module:p4g:bg/{n}','tint':B}
 def zemin(on,taban,serit=None,kapak=None):
     """The game menu's backdrop: yellow gradient, swaying coloured stripes, an equaliser standing on 'taban'; 'on' = shaded black areas on top."""
     W=[bg('menu')]
-    S=[] if serit is None else [{'type':'image','rect':[serit,0,257,1080],'src_bind':'lines','tint':B,'x_bind':'sway'}]
-    E=[{'type':'image','rect':[i*104-2,t-259,100,259],'src':'module:p4g:eq','tint':B,'y_bind':f'eq.{i}'} for t in taban for i in range(12)]
+    # sagi solu yari saydam, ortasi dolu: orta parca kopyalanir
+    S=[] if serit is None else [{'type':'image','rect':[serit+x,y,w,z-y],'src_bind':'lines','src_rect':[(x+.25)/257,0,(x+w+.5)/257,1],'tint':B,'x_bind':'sway'} for y,z in ACIK.get(on,[(0,790),(790,1080)]) for x,w in((0,20),(20,235),(255,2))]
+    # sutunlar blok blok: tabanin arkasina inen blok cizilmez, savasta alt sutunlar komutlarin arkasindayken hicbiri
+    E=[{'type':'image','rect':[i*104-2,t-259+37*k,100,33],'src':f'module:p4g:eq/{min(k,1)}','tint':B,'y_bind':f'eq.{i}','need_bind':f'eq.{i}.{k}',**({'hide_bind':'eq.behind','hide_eq':1} if on=='battle' and t==1080 else {})} for t in taban for i in range(12) for k in range(7)]
     W+=E+[box(0,kapak,1240,1080-kapak,'#FFFFF424')]+S if kapak else S+E # kapak: where the columns come out from behind
-    return W+([{**bg(on),'src':'module:p4g:fg/'+on}] if on else [])
+    return W+(fg(on) if on else [])
 def nav(on):
     W=[]
     for i,t in enumerate(('Today','Weather','Persona')):
@@ -73,7 +87,7 @@ for i in range(8):
     per+=[icons(x,y,n+'.icon',Y,need_bind=n+'.on'),lab(x+62,y,56,5,B,205,bind_text=n+'.name',need_bind=n+'.on'),lab(x+368,y,56,4,OR,bind_text=n+'.cost',need_bind=n+'.on',align='right')]
 per+=nav(2)
 YAKIN=[{'type':'image','rect':[0,0,1,1],'src_bind':f'rush.{i}','tint':'#01FFFFFF','need_bind':f'rush.{i}.near'} for i in range(4)] # onceden yuklensin
-fight=[*YAKIN,*zemin('battle',[215,1080]),{**bg(''),'src':'module:p4g:fg/orders','need_bind':'mode.on'},lab(40,12,44,6,K,text='Turn order',hide_bind='pk.on',hide_eq=1)]
+fight=[*YAKIN,*zemin('battle',[215,1080]),*fg('orders',need_bind='mode.on'),lab(40,12,44,6,K,text='Turn order',hide_bind='pk.on',hide_eq=1)]
 sira=[]
 for i in range(6):
     x=30+i*199; w=187; n=f'turn.{i}'
@@ -105,7 +119,7 @@ for i in range(5):
         dus+=[box(COL[k]-38,y+2,76,46,OR,need_bind=wk,**r),lab(COL[k],y,50,5,K,bind_text=a,need_bind=wk,align='center',**r),
                 lab(COL[k],y,50,5,B,bind_text=a,need_bind=f'en.{i}.on',hide_bind=wk,hide_eq=1,align='center',**r)]
     dus+=[box(40,y,1160,50,'#00000000',need_bind='mode.target',on_tap='target.'+str(i),**r)]
-fight+=[{**bg(''),'src':'module:p4g:fg/orders','need_bind':'mode.target'},*dus]
+fight+=[*fg('orders',need_bind='mode.target'),*dus]
 fight+=[lab(40,576,56,7,K,560,bind_text='act.title',need_bind='mode.on',hide_bind='mode.help',hide_eq=1),lab(40,576,56,6,K,920,bind_text='act.help',need_bind='mode.help'),lab(40,576,56,7,K,560,bind_text='act.aim',need_bind='mode.target'),
  *press(980,582,230,62,'Back','mode.back','back')]
 # the game's own order, from Attack on and down each column, so that Down moves down here too
@@ -292,7 +306,7 @@ kayitlar=[bg('menu'),{**box(0,114,1240,142,'#F0141414',need_bind='slot.{i}.sel')
 kayitlar[1:]=[{**w,'anim':{'group':'save.list','bind':'save.list','from':'fade','ms':130,'easing':'linear','box':[0,0,1240,1080]}} for w in kayitlar[1:]]
 # the game's way in: a yellow disc grows on black from the left, then the plain yellow turns into the page's ground
 kayitlar+=[box(0,0,1240,1080,'#FF000000',need_bind='save.open'),{'type':'image','rect':[-310,69,1200,1200],'pivot':[600,600],'src':'module:p4g:disc','tint':'#FFFFF921','need_bind':'save.open','scale_bind':'save.disc'},
- box(0,0,1240,1080,'#00FFF921',tint_bind='save.glow',tint_colors=[f'#{i*255//32:02X}FFF921' for i in range(33)])]
+ *[{'type':'rect','rect':[0,0,1240,1080],'color':'#00000000','bg':f'#{i*255//32:02X}FFF921','need_bind':f'save.glow.{i}'} for i in range(1,33)]]
 # the page of the Persona chosen in the list, or on the card, on the top screen
 def kisi(vurgu,plaka,cizgi,bar):
     g=dict(need_bind='pk.on')
@@ -312,7 +326,7 @@ def kisi(vurgu,plaka,cizgi,bar):
     return W
 # Velvet Room: the game's own cogwheel, vine and lettering
 VM='#FF3C64FF'
-velvet=[bg('velvet'),*({**spr(x,y,s,s,'9038','#48285AFF','c'),'spin':r} for x,y,s,r in((-170,-190,620,6),(840,690,620,-6),(860,-260,460,-6))),
+velvet=[bg('velvet'),*({**spr(x,y,s,s,'9038','#48285AFF','c'),'rotate_bind':f'turn.{i}'} for i,(x,y,s) in enumerate(((-170,-190,620),(840,690,620),(860,-260,460)))),
  spr(-6,0,150,1080,'9037',VM,'c'),{**spr(250,440,740,152,'9039',VM,'c'),'need_bind':'study.idle'},*kisi('#FFD2FF1E','#E0141E8C',VM,'#FFB4DCFF')]
 kartlar=[bg('menu'),box(126,146,1114,440,'#E6141414'),box(0,0,126,1080,'#30FFFFFF'),*kisi(Y,'#FF141414',OR,Y)]
 wait=[*load,
@@ -328,7 +342,8 @@ KB=dict(tint_bind='fade.white',tint_colors=['#FF000000','#FFFFFFFF'])
 YOL=[{'type':'image','rect':[0,0,1240,1080],'src_bind':'way','tint':B,'need_bind':'way.on'},
  *[{'type':'image','rect':[0,0,1017,1080],'src_bind':f'arrow.{i}','tint':B,'need_bind':f'arrow.{i}.on','x_bind':'arrow.x'} for i in range(1,5)]]
 YAKIN=[{'type':'image','rect':[0,0,1,1],'src_bind':k,'tint':'#01FFFFFF','need_bind':'way.near'} for k in(*[f'way.{i}' for i in range(20)],*[f'arrow.{i}' for i in range(1,5)])]
-KAR=[box(0,0,1240,1080,'#00000000',need_bind='fade.flat',tint_bind='fade.level',tint_colors=[f'#{i*255//32:02X}{c}' for c in('000000','FFFFFF') for i in range(33)]),
+KAR=[*[{'type':'rect','rect':[0,0,1240,1080],'color':'#00000000','bg':f'#{i*255//32:02X}000000','need_bind':f'fade.step.{i}'} for i in range(1,32)],
+ box(0,0,1240,1080,'#00000000',need_bind='fade.flat',tint_bind='fade.level',tint_colors=[f'#{i*255//32:02X}{c}' for c in('000000','FFFFFF') for i in range(33)]),
  box(0,0,1240,1080,'#FF000000',need_bind='fade.wipe',x_bind='fade.at',**KB),
  # the circle is centred on the top screen, 784 px above this one: the picture is its lower part, boxes fill the rest
  {'type':'image','rect':[-330,-52,1900,468],'pivot':[950,-732],'src':'module:p4g:iris','tint':'#FF000000','need_bind':'fade.iris','scale_bind':'fade.size',**KB},

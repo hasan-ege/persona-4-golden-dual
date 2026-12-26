@@ -189,8 +189,14 @@ struct Module {
         const bool low = now == Forecast || now == Personas || (now == Fight && menu.mode != Mode::None) || now == Map; // little room there
         for (int i = 0; i < 12; ++i) {
             const double wave = 0.5 + 0.3 * std::sin(at * 1.9 + i * 0.75) + 0.2 * std::sin(at * 3.1 - i * 1.3);
-            live(("eq." + std::to_string(i)).c_str(), std::lround(37 * (6 - wave * (low ? 3 : 6) * raised)));
+            const auto down = std::lround(37 * (6 - wave * (low ? 3 : 6) * raised));
+            const std::string column = "eq." + std::to_string(i);
+            live(column.c_str(), down);
+            for (int k = 0; k < 7 && down + k * 37 < 259; ++k) live((column + "." + std::to_string(k)).c_str(), 1); // the blocks not behind what it stands on
         }
+        // The Velvet Room's ornaments, 6 degrees a second. The page is drawn anew every quarter of a degree, for each at another time.
+        for (int i = 0; now == Velvet && i < 3; ++i) host.publish_f64(host.userdata, ("turn." + std::to_string(i)).c_str(), (i ? -1 : 1) * std::fmod(clock * 0.1 + i / 12.0, 360.0));
+        live("eq.behind", now == Fight && menu.mode != Mode::None && menu.mode != Mode::Other); // the commands lie over the lower ones
         live("run.x", 1280 - int64_t(in * 11 % 1600)); // facing left, he runs to the left
         live("run.y", -std::lround(16 * std::abs(std::sin(float(in) * 0.26f))));
     }
@@ -210,7 +216,11 @@ struct Module {
         const double shut = std::sin(cover * 1.5707963);
         const bool flat = (soft || stage.panel || f.shape == Fade::Flat) && cover > 0, wipe = !flat && !soft && f.shape == Fade::Wipe && cover > 0, iris = !flat && !soft && f.shape == Fade::Iris && cover > 0;
         live("fade.white", f.white);
-        live("fade.flat", flat); live("fade.level", std::lround(cover * 32) + (f.white ? 33 : 0));
+        // Black has a plain rectangle for every step: at half the cost of a tinted picture over the whole page.
+        const int64_t level = std::lround(cover * 32);
+        const bool steps = !f.white && level < 32;
+        live("fade.flat", flat && !steps); live("fade.level", level + (f.white ? 33 : 0));
+        if (flat && steps && level > 0) live(("fade.step." + std::to_string(level)).c_str(), 1);
         live("fade.wipe", wipe); live("fade.at", std::lround(1240 * (f.opening ? 1 - shut : shut - 1)));
         // The game's circle around the middle of the top screen, carried on down here: this screen goes dark from its
         // lower edge up before the circle closes there. A line of the game's 544 is 2.264 px here at the Thor's screen sizes.
@@ -223,7 +233,7 @@ struct Module {
         const bool opening = stage.panel && stage.panel < 5;
         const int radius = stage.panel == 2 ? DiscAt(aged - 1) : opening && stage.panel > 2 ? DiscAt(20) : 0;
         live("save.open", opening && radius < 1170); live("save.disc", radius * 1000 / 600);
-        live("save.glow", opening && radius >= 1170 ? std::clamp(32 - (aged - 20) * 3, 0, 32) : 0);
+        if (const int glow = opening && radius >= 1170 ? std::clamp(32 - (aged - 20) * 3, 0, 32) : 0) live(("save.glow." + std::to_string(glow)).c_str(), 1);
         live("save.list", !opening);
     }
     /// The page that a page of the pause menu brings with it or takes away, and what comes next made ready.
