@@ -43,21 +43,21 @@ on top as usual.
 
 ## Screenshots
 
-Top screen on the left, bottom screen on the right. Taken on PC with 0.11.1; the conversation is from 0.7.2 and the All-Out Attack from 0.8.0.
+Both screens one above the other, in the sizes they have on the AYN Thor. Taken on PC with 0.11.1; the conversation is from 0.7.2 and the All-Out Attack from 0.8.0.
 
-| Title menu | Pause menu |
-|---|---|
-| ![Title menu on the bottom screen](docs/screenshots/title.jpg) | ![The pause menu's entries on the bottom screen, its stripes on both](docs/screenshots/pause-menu.jpg) |
-| **Today** | **Weather** |
-| ![Date, weather, level, HP, SP, money and place](docs/screenshots/today.jpg) | ![Weather forecast](docs/screenshots/weather.jpg) |
-| **Shop** | **Conversation** |
-| ![The medicine shop above, its goods and prices below](docs/screenshots/shop.jpg) | ![The scene on the top screen; the speaker, the question and its answers on the bottom one](docs/screenshots/choices.jpg) |
+| Title menu | Pause menu | Today |
+|---|---|---|
+| ![Title menu on the bottom screen](docs/screenshots/title.jpg) | ![The pause menu's entries on the bottom screen, its stripes on both](docs/screenshots/pause-menu.jpg) | ![Date, weather, level, HP, SP, money and place](docs/screenshots/today.jpg) |
+| **Weather** | **Shop** | **Velvet Room** |
+| ![Weather forecast](docs/screenshots/weather.jpg) | ![The medicine shop above, its goods and prices below](docs/screenshots/shop.jpg) | ![The compendium above, the chosen Persona's picture, stats, affinities and skills below](docs/screenshots/velvet-room.jpg) |
+| **Conversation** |  |  |
+| ![The scene on the top screen; the speaker, the question and its answers on the bottom one](docs/screenshots/choices.jpg) |  |  |
 
 Bottom screen only:
 
-| Velvet Room | All-Out Attack | Battle commands |
-|---|---|---|
-| ![A Persona's picture, stats, affinities and skills](docs/screenshots/velvet-room.jpg) | ![Everyone who takes part in the All-Out Attack](docs/screenshots/all-out.jpg) | ![Battle command buttons](docs/screenshots/battle-commands.jpg) |
+| All-Out Attack | Battle commands |
+|---|---|
+| ![Everyone who takes part in the All-Out Attack](docs/screenshots/all-out.jpg) | ![Battle command buttons](docs/screenshots/battle-commands.jpg) |
 
 ## Install
 
