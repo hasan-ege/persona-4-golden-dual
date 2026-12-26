@@ -47,17 +47,11 @@ Both screens one above the other, in the sizes they have on the AYN Thor. Taken 
 
 | Title menu | Pause menu | Today |
 |---|---|---|
-| ![Title menu on the bottom screen](docs/screenshots/title.jpg) | ![The pause menu's entries on the bottom screen, its stripes on both](docs/screenshots/pause-menu.jpg) | ![Date, weather, level, HP, SP, money and place](docs/screenshots/today.jpg) |
+| ![Title menu on the bottom screen](docs/screenshots/thor-title.jpg) | ![The pause menu's entries on the bottom screen, its stripes on both](docs/screenshots/thor-pause-menu.jpg) | ![Date, weather, level, HP, SP, money and place](docs/screenshots/thor-today.jpg) |
 | **Weather** | **Shop** | **Velvet Room** |
-| ![Weather forecast](docs/screenshots/weather.jpg) | ![The medicine shop above, its goods and prices below](docs/screenshots/shop.jpg) | ![The compendium above, the chosen Persona's picture, stats, affinities and skills below](docs/screenshots/velvet-room.jpg) |
-| **Conversation** |  |  |
-| ![The scene on the top screen; the speaker, the question and its answers on the bottom one](docs/screenshots/choices.jpg) |  |  |
-
-Bottom screen only:
-
-| All-Out Attack | Battle commands |
-|---|---|
-| ![Everyone who takes part in the All-Out Attack](docs/screenshots/all-out.jpg) | ![Battle command buttons](docs/screenshots/battle-commands.jpg) |
+| ![Weather forecast](docs/screenshots/thor-weather.jpg) | ![The medicine shop above, its goods and prices below](docs/screenshots/thor-shop.jpg) | ![The compendium above, the chosen Persona's picture, stats, affinities and skills below](docs/screenshots/thor-velvet-room.jpg) |
+| **Conversation** | **All-Out Attack** (bottom screen) | **Battle commands** (bottom screen) |
+| ![The scene on the top screen; the speaker, the question and its answers on the bottom one](docs/screenshots/thor-choices.jpg) | ![Everyone who takes part in the All-Out Attack](docs/screenshots/all-out.jpg) | ![Battle command buttons](docs/screenshots/battle.jpg) |
 
 ## Install
 
