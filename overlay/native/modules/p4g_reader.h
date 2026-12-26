@@ -69,7 +69,8 @@ inline int StatEffect(int effect, size_t k) {
     for (const int from : {first[k], all}) if (effect >= from && effect < from + 5) return effect - from + 1;
     return 0;
 }
-struct Persona { int id{}, level{}; std::array<int, 8> skills{}; std::array<int, 5> stats{}; }; // St, Ma, En, Ag, Lu
+inline constexpr const char* People[9]{"", "You", "Yosuke", "Chie", "Yukiko", "Rise", "Kanji", "Naoto", "Teddie"};
+struct Persona { int id{}, level{}; std::array<int, 8> skills{}; std::array<int, 5> stats{}; bool operator==(const Persona&) const = default; }; // St, Ma, En, Ag, Lu
 /// What a battle has done to someone for now: the status record's flags at +0xC and +0x14, and its stages, four bits each, from +0x1C on.
 struct Condition {
     int attack{}, defense{}, agility{}; // above 0 raised, below lowered
@@ -118,6 +119,15 @@ inline std::string Stages(const Condition& c) {
 struct Turn { std::string name; bool ally{}; };
 struct Ally { int id{}; std::string name; int hp{}, most{}, sp{}, orders{}; u64 action{}; bool down{}; };
 struct Item { int id{}, count{}; std::string name; };
+/// What the cursor of one of the pause menu's pages points at.
+struct Inside {
+    enum What { None, Skill, Item, Gear, Sheet, Link } what{};
+    int id{}, count{};              // Skill and Item: which, and how many there are of it
+    int member{}, category{-1};     // Gear: whose, and which kind, -1 while that is open; `id` the one to change to
+    Persona who; int hp{}, sp{};    // Sheet: whose HP and SP it fights with
+    int arcana{}, rank{};           // Link
+    bool operator==(const Inside&) const = default;
+};
 /// How somebody stands with `exp` more points: the level they reach, what is left to the one after it and how far they are on the way, in thousandths.
 struct Growth { int level{}, left{}, way{}; };
 template <class Needs> Growth Grow(int level, int64_t exp, Needs needs) {
@@ -629,6 +639,62 @@ public:
         m.ready = At<u32>(w, 4) == 2; // 3: closing
         return m;
     }
+    /// The map of the town, as a menu: the places that can be gone to, in the order of the game's list (0x1DBCB0).
+    Menu ReadTown() const { const u64 at = Task("L map"); return at ? Town(Memory(at, 0x50), at) : Menu{}; }
+    static Menu Town(const std::vector<u8>& w, u64 at) {
+        const u32 count = At<u32>(w, 0x28), cursor = At<u32>(w, 0x14);
+        if (!At<u32>(w, 0xC) || !count || count > 8 || cursor >= count) return {};
+        Menu m{Mode::Town, int(cursor), int(count), at + 0x14};
+        for (size_t i = 0; i < count; ++i) m.entries.push_back(int(At<u32>(w, 0x2C + i * 4)));
+        m.ready = At<u32>(w, 0) == 7; // before: coming in; after: a place was chosen
+        return m;
+    }
+    /// The page of the pause menu that is open (0x1B0000 and on keep all of theirs in one record).
+    Inside ReadInside() const {
+        const u64 at = Task("cmpMain");
+        if (!at) return {};
+        const auto w = Memory(at, 0x10);
+        const u32 step = At<u32>(w, 4);
+        if (At<u32>(w, 0) != 5) return {};
+        const auto n = [&](u64 field) { return int(Get<u16>(at + field)); };
+        Inside in;
+        switch (At<u16>(w, 0xA)) {
+        case 0: // first whose skill, then which
+            if (step >= 6) if (const int row = n(0x3996) + n(0x3998); row < 128) in.id = n(0x39B2 + u64(row) * 12);
+            if (in.id > 0 && in.id < 472) in.what = Inside::Skill;
+            break;
+        case 1:
+            if (const int row = n(0x2A4) + n(0x2A6); row < 512) { in.id = n(0x2BE + u64(row) * 4); in.count = n(0x2C0 + u64(row) * 4); }
+            if (in.count && in.id) in.what = Inside::Item;
+            break;
+        case 2:
+            if (const int row = n(0x4418); row < 8) in.member = n(0x4428 + u64(row) * 2);
+            if (in.member < 1 || in.member > 8) break;
+            in.what = Inside::Gear;
+            if (step >= 7) in.category = std::min(n(0x441A), 3);
+            if (step >= 10) if (const int row = n(0x441E) + n(0x441C); row < n(0x4C3E) && row < 512) in.id = n(0x443E + u64(row) * 4);
+            break;
+        case 3:
+            if (const int row = n(0x5D06); row < 12) in.who = ParsePersona(Memory(Main(Stock) + 4 + u64(row) * 0x30, 0x30), 0);
+            in.member = 1;
+            break;
+        case 4:
+            if (const int row = n(0x84FA); row < 8) in.member = n(0x84E4 + u64(row) * 2);
+            if (in.member == 1) { if (const int row = Get<u16>(Main(Stock)); row < 12) in.who = ParsePersona(Memory(Main(Stock) + 4 + u64(row) * 0x30, 0x30), 0); }
+            else if (in.member > 1 && in.member < 9) in.who = ParsePersona(Memory(Main(Members) + u64(in.member - 1) * 0x84 + 0x54, 0x30), 0);
+            break;
+        case 5:
+            if (const int row = n(0x5020) + n(0x5022); row < 32) { in.arcana = n(0x5038 + u64(row) * 12); in.rank = n(0x503C + u64(row) * 12); }
+            if (in.arcana && in.rank) in.what = Inside::Link;
+            break;
+        }
+        if (in.who.id > 0 && in.who.id < 256 && in.who.level > 0) {
+            const auto hero = Memory(Main(Members) + u64(in.member - 1) * 0x84, 12);
+            in.what = Inside::Sheet; in.hp = At<u16>(hero, 8); in.sp = At<u16>(hero, 10);
+        }
+        return in;
+    }
+    int Arcana(int persona) const { return persona < 1 || persona > 255 ? 0 : Get<u8>(Table(0x880730) + u64(persona) * 14 + 2); }
     /// Puts the cursor of the menu just read on entry `goal`; the list scrolls along.
     bool Move(const Menu& m, int goal) const {
         if (!host.write_memory || !m.at || goal < 0 || goal >= m.count) return false;
@@ -816,6 +882,17 @@ public:
             return out;
         }
         return {};
+    }
+    /// The party as its panel has it, top to bottom; the player alone where the panel is not up.
+    std::vector<Spoil> Fellows() const {
+        std::vector<Spoil> all;
+        if (const u64 panel = Task("cmpPartyPanelDraw")) {
+            const auto rows = Memory(panel, 4 * 0x48);
+            for (size_t at = 0; at < rows.size(); at += 0x48)
+                if (const int id = At<u16>(rows, at + 0x3A); At<u16>(rows, at + 0x30) && id >= 1 && id <= 8)
+                    all.push_back({People[id], 0, 0, At<u16>(rows, at + 0x32), At<u16>(rows, at + 0x34), At<u16>(rows, at + 0x36), At<u16>(rows, at + 0x38)});
+        }
+        return all;
     }
     /// The party and everyone's maximum HP as the game's own HP panel has them, top to bottom; empty if it is not up.
     std::vector<std::pair<int, int>> Party() const {
@@ -1120,8 +1197,7 @@ private:
         return u;
     }
     std::string Name(const Unit& u) const {
-        static constexpr const char* party[9]{"", "You", "Yosuke", "Chie", "Yukiko", "Rise", "Kanji", "Naoto", "Teddie"};
-        return u.enemy ? Text(0x880558, 0x15, u.id, 368, "Enemy") : party[u.id];
+        return u.enemy ? Text(0x880558, 0x15, u.id, 368, "Enemy") : People[u.id];
     }
     // shortcut: the English tables' row widths; another game language falls back to "Skill 12",
     // read its widths from the name getters when a player needs it.

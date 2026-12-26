@@ -118,6 +118,11 @@ int main() {
     CHECK(ShopStep(18) == Shop::List && ShopStep(20) == Shop::Count && ShopStep(21) == Shop::Confirm && ShopStep(22) == Shop::Confirm && ShopStep(0) == -1 && ShopStep(30) == -1);
     Shop fresh; fresh.step = Shop::Menu; CHECK(fresh.News()); fresh.entries = {6, 10}; CHECK(!fresh.News());
     CHECK(Change(92, 74) == "{c:#FFFF6E50}-18{/c}" && Change(92, 95) == "{c:#FF5ADC78}+3{/c}" && Change(4, 4) == "{c:#FF8C8C8C}same{/c}");
+    // The map of the town: its places and cursor, once they can be chosen; a count or cursor out of range is no map.
+    ram.assign(0x50, 0); put(0, uint32_t(7)); put(0xC, uint32_t(1)); put(0x14, uint32_t(2)); put(0x28, uint32_t(3)); put(0x2C, uint32_t(4)); put(0x34, uint32_t(9));
+    const Menu places = Reader::Town(ram, 0x1000);
+    CHECK(places.mode == Mode::Town && places.ready && places.cursor == 2 && places.at == 0x1014 && (places.entries == std::vector<int>{4, 0, 9}));
+    put(0, uint32_t(3)); CHECK(!Reader::Town(ram, 0x1000).ready); put(0x14, uint32_t(3)); CHECK(Reader::Town(ram, 0x1000).mode == Mode::None);
     // Its list keeps the row within the window, twice, and what is above the window.
     ram.assign(0x100, 0); put(0x34, uint32_t(3)); put(0x9E, uint16_t(1));
     game.write_memory = [](void*, uint64_t at, const void* from, uint64_t n) -> EdenDsmodBool { std::memcpy(&ram[at - Slots], from, n); return 1; };

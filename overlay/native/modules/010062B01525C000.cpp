@@ -10,9 +10,9 @@ namespace {
 using namespace p4g;
 constexpr char Build[] = "66B2B6D53549A6364A43F69E282E3882F4D7028E000000000000000000000000";
 constexpr u64 Title = UINT64_C(0x010062B01525C000);
-enum Page { Wait, Home, Forecast, Personas, Fight, Choose, Map, Title_, Start, Film, Loading, Camp, Talking, Idle, Calendar, AllOut, Falling, Result, Saves, Velvet, Cards, Trading }; // the manifest's page order, Trading and on: the shops by kind
+enum Page { Wait, Home, Forecast, Personas, Fight, Choose, Map, Title_, Start, Film, Loading, Camp, Talking, Idle, Calendar, AllOut, Falling, Result, Saves, Velvet, Cards, Camping, Town, Trading }; // the manifest's page order, Trading and on: the shops by kind
 constexpr int ForecastDays = 14;
-enum Hidden : u32 { HideDate = 1, HidePlace = 2, HideMap = 4, HideCommands = 8, HideChoice = 16, HideTitle = 32, HideCamp = 64, HideTalk = 128, HideShop = 256, HideSaves = 512 }; // bits tested by the load plan's hooks
+enum Hidden : u32 { HideDate = 1, HidePlace = 2, HideMap = 4, HideCommands = 8, HideChoice = 16, HideTitle = 32, HideCamp = 64, HideTalk = 128, HideShop = 256, HideSaves = 512, HideTown = 1024 }; // bits tested by the load plan's hooks
 
 // Sprites of the game's menu sheet (c_main01x2.spr).
 int WeatherIcon(int w) { static constexpr int icon[8]{260, 262, 261, 264, 261, 263, 263, 258}; return icon[w]; }
@@ -79,6 +79,7 @@ struct Module {
     Reader::Stripes stripes, nearly, coming; // the pause menu's
     float raised = 1; // the columns at the foot of the page
     int inner{};      // the page of the pause menu that is open or picked
+    Inside inside;    // and what its cursor points at
     int quiet{600};            // samples since the last message window closed
     unsigned clock{};
     int shown{-1};             // the page on screen, and the samples since it came up
@@ -111,6 +112,8 @@ struct Module {
         const Ware& w = shop.wares[size_t(shop.cursor)];
         return std::max(1, shop.selling || !w.price ? w.left : std::min(w.left, int(purse / w.price)));
     }
+    /// The row of the page a place of the town map stands in: the sixth and on are above the others, as in the game.
+    static int Row(int i, int count) { return (8 - count) / 2 + (i > 4 ? i - 5 : i + std::max(0, count - 5)); }
     static bool Rows(Mode m) { return m == Mode::Items || m == Mode::Tactics || m == Mode::Orders; } // shown as one long list
     bool Action(std::string_view action, int64_t arg) {
         ticks = 0;
@@ -120,6 +123,10 @@ struct Module {
             drive.Start(mode, menu.all ? menu.cursor : int(arg), mode != Mode::Personas || arg == menu.cursor);
             return true;
         };
+        if (action == "town") { // the rows are counted from the top
+            for (int i = 0; i < menu.count; ++i) if (menu.mode == Mode::Town && menu.ready && Row(i, menu.count) == arg) { arg = i; return walk(Mode::Town, menu.count); }
+            return false;
+        }
         if (action == "choice") return walk(Mode::Choice, menu.count);
         if (action == "command") return (arg != 1 || friends.size() > 1) && walk(Mode::Ring, menu.count); // 1: Tactics, for the others
         if (action == "camp") return menu.ready && walk(Mode::Camp, menu.count);
@@ -166,7 +173,7 @@ struct Module {
         const bool shown = !host.get_i64 || host.get_i64(host.userdata, "__aux_present", 0);
         ext.store_u32(ext.userdata, 4, what);
         const Mode m = what & HideCommands ? menu.mode : Mode::None;
-        ext.store_u32(ext.userdata, 16, m == Mode::Ring || m == Mode::Skills ? 4 : m == Mode::Personas ? 6 : Rows(m) ? 5 : 0);
+        ext.store_u32(ext.userdata, 16, m == Mode::Ring || m == Mode::Skills ? 4 : m == Mode::Personas ? stock > 8 ? 6 : 4 : Rows(m) ? 5 : 0);
         ext.store_u32(ext.userdata, 0, shown && what ? 30 : 0);
     }
     /// The moving backdrop. Widgets stand still; only what the game itself moves behind its menus does here.
@@ -472,7 +479,7 @@ struct Module {
         // Only what this screen shows right now is taken off the top one.
         const bool mirrored = menu.mode == Mode::Ring || menu.mode == Mode::Skills || menu.mode == Mode::Personas || Rows(menu.mode) || menu.mode == Mode::Target || menu.mode == Mode::Ally;
         Hide((view == Home ? HideDate | HidePlace : view == Map ? HideDate | HidePlace | HideMap : view == Fight && mirrored ? HideCommands : 0) |
-             (shop.kind >= 0 ? HideShop : 0) | (slotted >= 0 || stage.saves ? HideSaves : 0) | (stage.title >= 0 ? HideTitle : 0) | // from the start: both fade in and out up there
+             (shop.kind >= 0 ? HideShop : 0) | (menu.mode == Mode::Town ? HideTown : 0) | (slotted >= 0 || stage.saves ? HideSaves : 0) | (stage.title >= 0 ? HideTitle : 0) | // from the start: both fade in and out up there
              (Told() ? HideTalk : 0) | (!unread ? HideChoice : 0) | HideCamp); // the last two armed beforehand, or they would flash while they open
         const auto live = [&](const std::string& key, int64_t v) { host.publish_i64(host.userdata, key.c_str(), v); };
         // From the cut-in until the blow lands and nobody is down any more.
@@ -480,7 +487,7 @@ struct Module {
         if (view != Fight || menu.mode != Mode::None || clock - charged > 900 || std::ranges::none_of(foes, [](const Enemy& e) { return e.state.down; })) rush = 0;
         // The owner's words come first; the shop's own question about a purchase stays on the top screen, its answers belong to the goods.
         const bool trading = shop.kind >= 0 && !Said() && !(scene == Talking && quiet < 10) && scene != Loading && scene != Falling && (asked.options.empty() || shop.step == Shop::Confirm);
-        const int now = (slotted >= 0 || (stage.panel > 0 && stage.panel < 5)) && !Said() ? int(Saves) : trading ? int(Trading) + shop.kind : study.open && asked.options.empty() && !Said() && scene != Talking && scene != Loading && scene != Falling ? int(Velvet) : !asked.options.empty() ? int(Choose) : scene >= 0 ? scene : study.card ? int(Cards) : stripes.First(shown == Camp) ? int(Camp) : rush > 1 && rush <= int(fighters.size()) ? int(AllOut) : view;
+        const int now = (slotted >= 0 || (stage.panel > 0 && stage.panel < 5)) && !Said() ? int(Saves) : trading ? int(Trading) + shop.kind : study.open && asked.options.empty() && !Said() && scene != Talking && scene != Loading && scene != Falling ? int(Velvet) : !asked.options.empty() ? int(Choose) : menu.mode == Mode::Town && !Said() && scene != Loading && scene != Falling ? int(Town) : scene >= 0 ? scene : study.card ? int(Cards) : stripes.First(shown == Camp) ? int(Camp) : rush > 1 && rush <= int(fighters.size()) ? int(AllOut) : inside.what && view != Fight ? int(Camping) : view;
         if (now != shown) plain = (stage.panel && stage.panel < 5) || shown == Falling || now == Camp || stripes.Between() || !stripes.Over().empty() || (fade.white && cover > 0); // a page fades in from black: not under a white screen
         live("ui.page", now + (plain ? 32 : 0));
         Animate(now);
@@ -505,6 +512,12 @@ struct Module {
             live("opt." + std::to_string(i) + (int(i) == asked.cursor ? ".k" : ".s") + size, 1); // black on the white bar
             host.publish_text(host.userdata, ("opt." + std::to_string(i) + ".text").c_str(), asked.options[i].c_str());
         }
+        static constexpr int plates[]{11, 12, 13, 14, 16, 15, 17, 19, 20}; // the places' names on the map's sheet (0x634A68)
+        for (int i = 0; now == Town && i < menu.count; ++i) {
+            const auto p = "town." + std::to_string(Row(i, menu.count));
+            if (const size_t id = size_t(menu.entries[size_t(i)]); id < std::size(plates)) host.publish_text(host.userdata, (p + ".name").c_str(), ("module:p4g:row/600x64/n/" + std::to_string(9500 + plates[id])).c_str());
+            live(p + (i == menu.cursor ? ".sel" : ".on"), 1);
+        }
         live("opt.count", int64_t(asked.options.size())); live("opt.at", asked.cursor); live("opt.y", std::max(0, 6 - int(asked.options.size())) * 55); // in the middle of the page
         live("opt.open", now == Choose && !answered && clock != entered); // the band comes up once the page is there
         live("camp.still", stripes.Still()); live("camp.moving", !stripes.Picture().empty());
@@ -522,7 +535,7 @@ struct Module {
             live(std::string("list.") + name, is);
         for (const auto& [key, button] : {std::pair{"drv.a", Button::A}, {"drv.b", Button::B}, {"drv.x", Button::X}, {"drv.y", Button::Y}, {"drv.l", Button::L}, {"drv.r", Button::R}}) live(key, press == button);
         live("drv.pending", press != Button::None);
-        for (const auto& [name, mode] : {std::pair{"cmd", Mode::Ring}, {"atk", Mode::Skills}, {"sw", Mode::Personas}, {"en", Mode::Target}, {"ally", Mode::Ally},  {"ttl", Mode::Title}})
+        for (const auto& [name, mode] : {std::pair{"cmd", Mode::Ring}, {"atk", Mode::Skills}, {"sw", Mode::Personas}, {"sv", Mode::Personas}, {"en", Mode::Target}, {"ally", Mode::Ally},  {"ttl", Mode::Title}})
             if (menu.mode == mode && menu.cursor >= 0)
                 for (int i = menu.all ? 0 : menu.cursor, end = menu.all ? menu.count : i + 1; i < end; ++i) live(std::string(name) + "." + std::to_string(i) + ".sel", 1);
         for (int n = 1; n <= 5; ++n) for (int i = 0; i < n; ++i) { // the enemies' buttons share the width
@@ -545,6 +558,7 @@ struct Module {
         slotted = -1;
         try {
             study = reader.ReadStudy();
+            if (const Inside now = reader.ReadInside(); now != inside) { inside = now; ticks = 0; }
             choice = reader.ReadChoice();
             unread = false;
             Menu counter;
@@ -553,7 +567,7 @@ struct Module {
             if (!choice.options.empty()) menu = {Mode::Choice, choice.cursor, int(choice.options.size()), choice.at};
             else if (view == Fight) menu = reader.ReadMenu(foes, friends);
             else if (shop.kind >= 0) menu = counter;
-            else if (menu = reader.ReadSlots(slotted); slotted < 0) menu = reader.ReadCamp();
+            else if (menu = reader.ReadSlots(slotted); slotted < 0 && (menu = reader.ReadCamp()).mode == Mode::None) menu = reader.ReadTown();
             // The game's screen shows them two frames after its memory.
             stripes = std::exchange(nearly, std::exchange(coming, view == Fight || shop.kind >= 0 ? Reader::Stripes{} : reader.ReadStripes()));
             // A list that is not the one shown here stays the game's own.
@@ -577,8 +591,7 @@ struct Module {
         const Shop& s = shop;
         const auto tint = [](const char* rgb, const std::string& t) { return "{c:#FF" + std::string(rgb) + "}" + t + "{/c}"; };
         static constexpr const char* entry[]{"Buy Weapon", "Buy Armor", "Buy Accessory", "Buy items", "Item exchange", "Buy clothes", "Buy books", "Buy", "Sell", "Talk", "Leave", "?", "Talk"};
-        static constexpr const char* people[]{"", "You", "Yosuke", "Chie", "Yukiko", "Rise", "Kanji", "Naoto", "Teddie"};
-        const auto who = [&](int id) { return id > 0 && id < int(std::size(people)) ? people[id] : ""; };
+        const auto who = [&](int id) { return id > 0 && id < int(std::size(People)) ? People[id] : ""; };
         const bool rows = s.step == Shop::List, chosen = s.step >= Shop::List && size_t(s.cursor) < s.wares.size();
         const bool news = s.News();
         text("sh.title", news ? "New books" : s.step == Shop::Menu ? "What will you do?" : s.step == Shop::Who ? s.kind == Shop::Tailor ? "Buy for whom?" : "Whose equipment?" : s.step == Shop::Count ? "How many?" : s.step == Shop::Nothing ? "" : s.selling ? "What will you sell?" : s.kind == Shop::Trader ? "Trade Items" : "What will you buy?");
@@ -694,6 +707,8 @@ struct Module {
         const Snapshot s = reader.Read();
         I("study.idle", !study.who.id);
         if (study.who.id && study.known) about(study.who, "440x440", s, true);
+        else if (study.open && !study.who.id) // while the menu is up: what there is to fuse with
+            for (size_t i = 0; i < s.stock.size(); ++i) { const auto p = "own." + std::to_string(i); I(p + ".on", 1); T(p + ".name", reader.PersonaName(s.stock[i].id)); T(p + ".lv", "Lv " + std::to_string(s.stock[i].level)); }
         else if (study.who.id) { I("pk.on", 1); T("pk.name", "??"); T("pk.lv", "Lv " + std::to_string(study.who.level)); }
         Battle b = reader.ReadBattle(s);
         if (!b.active) places.clear();
@@ -756,6 +771,7 @@ struct Module {
             const Mode m = menu.mode;
             I("mode.back", m != Mode::None && m != Mode::Ring);
             I("mode.on", m != Mode::None && m != Mode::Other && m != Mode::Target); I("mode.target", m == Mode::Target);
+            I("mode.list", m != Mode::None && m != Mode::Other && m != Mode::Target && m != Mode::Ring);
             for (size_t i = 0; m == Mode::Ally && i < std::min<size_t>(b.allies.size(), 4); ++i) {
                 const auto p = "ally." + std::to_string(i); const auto& a = b.allies[i];
                 I(p + ".on", 1); T(p + ".name", a.name);
@@ -788,7 +804,7 @@ struct Module {
             for (int i = 0; m == Mode::Ring && i < 8; ++i) I("cmd." + std::to_string(i) + ".on", 1);
             I("cmd.alone", m == Mode::Ring && friends.size() < 2);
             for (size_t i = 0; m == Mode::Personas && i < s.stock.size(); ++i) {
-                const auto p = "sw." + std::to_string(i);
+                const auto p = (s.stock.size() > 8 ? "sw." : "sv.") + std::to_string(i); // up to eight have room for larger rows
                 I(p + ".on", 1); I(p + ".used", int(i) == s.selected);
                 T(p + ".name", reader.PersonaName(s.stock[i].id)); T(p + ".lv", "Lv " + std::to_string(s.stock[i].level));
             }
@@ -852,6 +868,75 @@ struct Module {
         T("money", row("500x70/r", Digits(number(s.money), 14, 24)));
         purse = s.money;
         if (shop.kind >= 0) ShowShop(I, T, number);
+        if (inside.what) {
+            static constexpr const char* arcana[]{"", "Fool", "Magician", "Priestess", "Empress", "Emperor", "Hierophant", "Lovers", "Chariot", "Justice", "Hermit", "Fortune", "Strength", "Hanged Man", "Death", "Temperance", "Devil", "Tower", "Star", "Moon", "Sun", "Judgement", "World"};
+            const auto values = [&](const Gear& g, const Gear* from) { // of a weapon or an armour, `from`: what it would replace
+                static constexpr const char* names[]{"Attack", "Hit", "Defense", "Evade"};
+                std::string line;
+                for (size_t k = g.kind * 2; g.kind < 2 && k < g.kind * 2 + 2; ++k) {
+                    line += (line.empty() ? "" : "     ") + std::string(names[k]) + " " + std::to_string(g.values[k]);
+                    if (from) line += " " + Change(from->values[k], g.values[k]);
+                }
+                return line;
+            };
+            switch (inside.what) {
+            case Inside::Skill:
+            case Inside::Item: {
+                I("in.thing", 1);
+                const bool skill = inside.what == Inside::Skill;
+                if (skill) { const auto one = reader.Skills({inside.id}, 1); T("in.name", one.empty() ? "" : one[0].name); T("in.side", one.empty() ? "" : one[0].Cost(reader.MaxHp(1, s.hp))); }
+                else { T("in.name", reader.ItemName(inside.id)); T("in.side", "x " + std::to_string(inside.count)); }
+                T("in.about", skill ? reader.Help("skill_000", inside.id) : reader.About(inside.id));
+                const auto all = reader.Fellows();
+                for (size_t i = 0; i < all.size(); ++i) {
+                    const auto p = "in.p." + std::to_string(i); const auto& a = all[i];
+                    I(p + ".on", 1); T(p + ".name", a.name);
+                    T(p + ".hp", "HP " + std::to_string(a.hp) + "/" + std::to_string(a.most)); I(p + ".hp.bar", a.hp * 1000 / std::max(a.most, 1));
+                    T(p + ".sp", "SP " + std::to_string(a.sp) + "/" + std::to_string(a.most_sp)); I(p + ".sp.bar", a.sp * 1000 / std::max(a.most_sp, 1));
+                }
+                break;
+            }
+            case Inside::Gear: {
+                I("in.gear", 1); T("in.name", People[inside.member]); T("in.side", "");
+                for (int k = 0; k < 3; ++k) {
+                    const auto p = "in.g." + std::to_string(k); const int id = reader.Worn(inside.member, k);
+                    I(p + ".sel", k == inside.category); T(p + ".name", id ? reader.ItemName(id) : "Nothing"); T(p + ".values", id ? values(reader.ReadGear(id), nullptr) : ""); T(p + ".about", id ? reader.About(id) : "");
+                }
+                if (inside.id && inside.category >= 0 && inside.category < 3) {
+                    const Gear now = reader.ReadGear(reader.Worn(inside.member, inside.category));
+                    I("in.new", 1); T("in.new.name", reader.ItemName(inside.id)); T("in.new.values", values(reader.ReadGear(inside.id), &now)); T("in.new.about", reader.About(inside.id));
+                }
+                break;
+            }
+            case Inside::Sheet: {
+                const Persona& who = inside.who;
+                const bool own = inside.member == 1; // only the player's own equipment adds to what a Persona has
+                I("in.sheet", 1); T("in.name", reader.PersonaName(who.id)); T("in.side", "Lv " + std::to_string(who.level));
+                const auto stats = own ? reader.Stats(who) : who.stats;
+                for (size_t k = 0; k < stats.size(); ++k) T("in.st." + std::to_string(k), std::to_string(stats[k]));
+                const auto of = reader.PersonaAffinity(who.id);
+                for (size_t k = 0; k < of.size(); ++k) { const auto n = std::to_string(k); T("in.a." + n, of[k]); I("in.wk." + n, of[k] == "Wk"); I("in.any." + n, of[k] != "Wk"); }
+                const auto list = reader.Skills(who.skills, inside.member);
+                for (size_t i = 0; i < list.size(); ++i) {
+                    const auto p = "in.sk." + std::to_string(i);
+                    I(p + ".on", 1); T(p + ".name", list[i].name); T(p + ".cost", list[i].Cost(reader.MaxHp(inside.member, inside.hp))); T(p + ".about", reader.Help("skill_000", list[i].id));
+                    T(p + ".icon", row("56x56/c", std::to_string(SkillIcon(list[i].element))));
+                }
+                break;
+            }
+            case Inside::Link: {
+                I("in.link", 1); T("in.name", size_t(inside.arcana) < std::size(arcana) ? arcana[inside.arcana] : "Social Link"); T("in.side", "Rank " + std::to_string(inside.rank));
+                size_t n = 0;
+                for (const auto& p : s.stock) if (n < 4 && reader.Arcana(p.id) == inside.arcana) {
+                    const auto k = "in.l." + std::to_string(n++);
+                    I(k + ".on", 1); T(k + ".name", reader.PersonaName(p.id)); T(k + ".lv", "Lv " + std::to_string(p.level)); T(k + ".pic", "module:p4g:persona/" + std::to_string(p.id) + "/370x370");
+                }
+                I(n ? "in.l.some" : "in.l.none", 1);
+                break;
+            }
+            case Inside::None: break;
+            }
+        }
         if (page == Forecast) {
             int n = 0;
             for (; n < ForecastDays && s.day + 1 + n <= 365; ++n) {
@@ -870,7 +955,7 @@ struct Module {
             const int shown = picked >= 0 && size_t(picked) < s.stock.size() ? picked : s.selected;
             I("per.count", int64_t(s.stock.size()));
             for (size_t i = 0; i < s.stock.size(); ++i) {
-                const auto p = "per." + std::to_string(i);
+                const auto p = (s.stock.size() > 8 ? "per." : "pev.") + std::to_string(i);
                 I(p + ".on", 1); I(p + ".picked", int(i) == shown); I(p + ".used", int(i) == s.selected);
                 T(p + ".name", reader.PersonaName(s.stock[i].id)); T(p + ".lv", "Lv " + std::to_string(s.stock[i].level));
             }

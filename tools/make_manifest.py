@@ -10,10 +10,14 @@ def lab(x,y,h,s,c=B,w=0,**k):
     k={'text':'',**k}
     if w: k={'fit_text':True,'wrap_width':w,'text_min_scale':3,'max_lines':1,**k}
     return {'type':'label','rect':[x,y,w,h],'text_scale':s,'color':c,'text_center_h':h,**k}
-def box(x,y,w,h,c,**k): return {'type':'image','rect':[x,y,w,h],**({'src':FILL,'tint':c} if c!='#00000000' or 'tint_bind' in k else {}),**k} # dokunma yeri: resimsiz, gorunmezi de cizdirmek piksel piksel is
+def box(x,y,w,h,c,**k): return {'type':'image','rect':[x,y,w,h],'src':FILL,'tint':c,**k} if c!='#00000000' or 'tint_bind' in k else {'type':'rect','rect':[x,y,w,h],'color':c,**k} # a touch area is an empty rect: in a repeated row an 'image' without a picture shows another widget's
 def card(x,y,w,h,c,**k): return {'type':'image','rect':[x-12,y-12,w+24,h+24],'src':f'module:p4g:card/{w}x{h}','tint':c,**k}
-DK='#FF54545E'
-# sayfa boyu ust katmanlarin dolu yerleri (tool/parcala.py --tablo): bos yer cizilmez, duz siyah yer satir satir kopyalanir
+KH='#FF6E3C00'
+DK,SY='#FF2E2A26','#FF0F0F0E' # the game's own dark: a warm black, not grey
+def bant(x,y,w,h,n,**k):
+    """A row of the game's battle lists: black; the chosen one a yellow band with a streak of light and a red line at its foot"""
+    return [box(x,y,w,h,SY,need_bind=n+'.on',**k),box(x,y+h-3,w,3,'#FF5C5010',need_bind=n+'.on',**k),box(x,y,w,h,'#FFFFFF1A',need_bind=n+'.sel',**k),box(x,y+h*5//8,w,3,'#FFFFFFC0',need_bind=n+'.sel',**k),box(x,y+h-6,w,6,'#FFFF5A0C',need_bind=n+'.sel',**k)]
+# the filled parts of the full-page overlays: empty parts are not drawn, plain black ones are copied row by row
 PARCA={
  'home':[(0, 440, 1240, 230), (0, 70, 780, 180), (620, 0, 230, 70), (0, 250, 810, 30), (810, 250, 70, 70), (880, 250, 360, 120), (0, 410, 620, 30), (620, 400, 410, 30), (1030, 390, 210, 40), (620, 430, 620, 10), (780, 70, 120, 180), (900, 130, 60, 120), (960, 170, 280, 80), (0, 970, 1240, 90), (620, 740, 620, 120), (0, 670, 680, 10), (0, 680, 270, 50), (270, 680, 410, 40), (680, 670, 560, 40), (570, 860, 670, 30), (0, 960, 1240, 10), (550, 740, 70, 120), (0, 1060, 1240, 20)],
  'page':[(0, 150, 1240, 780), (0, 120, 620, 30), (620, 110, 410, 30), (1030, 100, 210, 40), (620, 140, 620, 10), (0, 970, 1240, 90), (0, 930, 1240, 40), (0, 1060, 1240, 20)],
@@ -44,7 +48,7 @@ def nav(on):
     return W
 def icons(x,y,i,c=B,**k): return {'type':'image','rect':[x,y,56,56],'src_bind':i,'tint':c,**k}
 def iki(n,f): return [*f(B,dict(need_bind=n+'.on',hide_bind=n+'.sel',hide_eq=1)),*f(K,dict(need_bind=n+'.sel'))] # the chosen row: black on yellow
-def press(x,y,w,h,t,on,act): return [card(x,y,w,h,DK,need_bind=on),lab(x+w//2,y,h,6,Y,text=t,align='center',need_bind=on),box(x,y,w,h,'#00000000',need_bind=on,on_tap=act)]
+def press(x,y,w,h,t,on,act): return [card(x,y,w,h,DK,need_bind=on),lab(x+w//2,y,h,6,Y,text=t,align='center',need_bind=on),box(x-20,y-16,w+40,h+28,'#00000000',need_bind=on,on_tap=act)]
 home=[*zemin('home',[965],590,1065),pic(60,105,580,110,'date'),pic(670,152,150,64,'wday',Y),pic(70,268,420,120,'slot'),
  spr(985,60,190,190,'259',a='c'),pic(1005,80,150,150,'weather'),lab(1080,268,56,7,K,bind_text='weather.name',align='center'),
  spr(50,535,110,60,'305',Y),pic(175,526,150,76,'lv'),
@@ -65,6 +69,10 @@ fc+=[{**box(60,330,1120,2,'#40FFFFFF',need_bind='day.{i}.on'),**rep},*nav(1)]
 AFF=(67,68,69,70,71,73,74); STAT=('St','Ma','En','Ag','Lu')
 per=[*zemin('page',[150],930),lab(60,30,80,9,K,text='Persona')]
 rp=dict(repeat=12,repeat_dy=64)
+r8=dict(repeat=8,repeat_dy=92) # up to eight: rows a finger can hit
+per+=[{**box(26,188,408,84,Y,need_bind='pev.{i}.picked'),**r8},{**box(26,269,408,3,'#FF5C5010',need_bind='pev.{i}.on',hide_bind='pev.{i}.picked',hide_eq=1),**r8},{**box(26,188,10,84,OR,need_bind='pev.{i}.used'),**r8}]
+for c1,c2,g in((K,K,dict(need_bind='pev.{i}.picked')),(B,Y,dict(need_bind='pev.{i}.on',hide_bind='pev.{i}.picked',hide_eq=1))): per+=[{**lab(50,184,84,7,c1,250,bind_text='pev.{i}.name',**g),**r8},{**lab(426,184,84,5,c2,bind_text='pev.{i}.lv',align='right',**g),**r8}]
+per+=[{**box(26,184,408,92,'#00000000',on_tap='persona',payload='{i}',need_bind='pev.{i}.on'),**r8}]
 per+=[{**card(40,190,390,58,Y,need_bind='per.{i}.picked'),**rp},
  {**lab(58,190,58,6,K,262,bind_text='per.{i}.name',need_bind='per.{i}.picked'),**rp},
  {**lab(58,190,58,6,B,262,bind_text='per.{i}.name',need_bind='per.{i}.on',hide_bind='per.{i}.picked',hide_eq=1),**rp},
@@ -84,25 +92,25 @@ for k,s_ in enumerate(AFF):
      lab(x,616,50,6,GR,need_bind=f'pk.good.{k}',**g),lab(x,616,50,6,B,need_bind='pk.on',hide_bind=f'pk.any.{k}',hide_eq=1,**g)]
 for i in range(8):
     x=460+(i//4)*385; y=686+(i%4)*68; n=f'sk.{i}'
-    per+=[icons(x,y,n+'.icon',Y,need_bind=n+'.on'),lab(x+62,y,56,5,B,205,bind_text=n+'.name',need_bind=n+'.on'),lab(x+368,y,56,4,OR,bind_text=n+'.cost',need_bind=n+'.on',align='right')]
+    per+=[icons(x,y,n+'.icon',Y,need_bind=n+'.on'),lab(x+66,y-6,36,5,B,304,bind_text=n+'.name',need_bind=n+'.on'),lab(x+66,y+26,34,5,OR,bind_text=n+'.cost',need_bind=n+'.on')]
 per+=nav(2)
 YAKIN=[{'type':'image','rect':[0,0,1,1],'src_bind':f'rush.{i}','tint':'#01FFFFFF','need_bind':f'rush.{i}.near'} for i in range(4)] # onceden yuklensin
-fight=[*YAKIN,*zemin('battle',[215,1080]),*fg('orders',need_bind='mode.on'),lab(40,12,44,6,K,text='Turn order',hide_bind='pk.on',hide_eq=1)]
+fight=[*YAKIN,*zemin('battle',[215,1080]),*fg('orders',need_bind='mode.list'),lab(40,12,44,6,K,text='Turn order',hide_bind='pk.on',hide_eq=1)]
 sira=[]
 for i in range(6):
     x=30+i*199; w=187; n=f'turn.{i}'
-    sira+=[card(x,64,w,122,DK if i else B,need_bind=n+'.on'),box(x,64,w,8,Y,need_bind=n+'.ally'),box(x,64,w,8,RED,need_bind=n+'.enemy'),
-     {**lab(x+w//2,76,72,4,B if i else K,bind_text=n+'.name',need_bind=n+'.on',align='center'),'wrap_width':w-12,'max_lines':2,'line_gap':4},
-     lab(x+w//2,146,34,4,DIM if i else K,text='NOW' if i==0 else str(i+1),align='center',need_bind=n+'.on')]
+    sira+=[box(x,60,w,126,'#C0FFFFB4' if i else SY,need_bind=n+'.on'),box(x,60,w,8,OR,need_bind=n+'.ally'),box(x,60,w,8,'#FFFF3C1E',need_bind=n+'.enemy'),
+     {**lab(x+w//2,70,78,5,K if i else Y,bind_text=n+'.name',need_bind=n+'.on',align='center'),'wrap_width':w-8,'max_lines':2,'line_gap':2},
+     lab(x+w//2,146,38,5,KH if i else B,text='NOW' if i==0 else str(i+1),align='center',need_bind=n+'.on')]
 fight+=sira
 COL=[545+k*97 for k in range(7)]
 # the Persona under the cursor, in place of the turn order and the enemies; a tag on what hits a weakness
-fight+=[card(20,10,1200,186,DK,need_bind='pk.on'),pic(20,10,240,186,'pk.pic',need_bind='pk.on'),*(lab(*r,bind_text='pk.'+n,need_bind='pk.on') for n,r in dict(name=(275,16,50,7,Y,325),lv=(608,16,50,5,B),hp=(275,138,46,5,OR),sp=(480,138,46,5,GR)).items())] # an unpublished text would show as a dash
-for k,t in enumerate(STAT): fight+=[lab(742+k*94,16,50,4,Y,text=t,need_bind='pk.on'),lab(830+k*94,16,50,5,B,bind_text=f'pk.st.{k}',align='right',need_bind='pk.on')]
+fight+=[box(0,0,1240,200,SY,need_bind='pk.on'),pic(20,10,240,186,'pk.pic',need_bind='pk.on'),*(lab(*r,bind_text='pk.'+n,need_bind='pk.on',align='right' if n=='lv' else 'left') for n,r in dict(name=(275,16,50,7,Y,325),lv=(1204,16,50,6,B),hp=(275,138,46,5,OR),sp=(480,138,46,5,GR)).items())] # an unpublished text would show as a dash
+for k,t in enumerate(STAT): fight+=[lab(690+k*106,138,46,5,Y,text=t,need_bind='pk.on'),lab(780+k*106,138,46,5,B,bind_text=f'pk.st.{k}',align='right',need_bind='pk.on')]
 for i in range(8):
     x=40+(i//4)*600; y=228+(i%4)*77; n=f'sk.{i}'; g=dict(need_bind=n+'.on')
-    fight+=[card(x,y,570,68,DK,**g),icons(x+10,y+6,n+'.icon',Y,**g),lab(x+80,y-5,68,6,B,290,bind_text=n+'.name',**g),lab(x+556,y-4,68,5,B,bind_text=n+'.cost',align='right',**g),
-            box(x+376,y+15,74,38,OR,need_bind=n+'.best'),lab(x+413,y+11,38,4,K,text='Weak',align='center',need_bind=n+'.best')]
+    fight+=[box(x,y,570,70,SY,**g),icons(x+10,y+6,n+'.icon',Y,**g),lab(x+80,y-5,68,6,B,290,bind_text=n+'.name',**g),lab(x+556,y-4,68,5,B,bind_text=n+'.cost',align='right',**g),
+            box(x+376,y+15,74,38,OR,need_bind=n+'.best'),lab(x+413,y+11,38,5,K,text='Weak',align='center',need_bind=n+'.best')]
 for k in range(7):
     x=355+k*130; g=dict(align='center',bind_text=f'pk.a.{k}')
     fight+=[spr(x-76,76,48,48,str(AFF[k]),Y,'c',need_bind='pk.on'),box(x-26,79,72,42,OR,need_bind=f'pk.wk.{k}'),lab(x+10,74,46,5,K,need_bind=f'pk.wk.{k}',**g),lab(x+10,74,46,5,GR,need_bind=f'pk.good.{k}',**g),lab(x+10,74,46,5,B,need_bind='pk.on',hide_bind=f'pk.any.{k}',hide_eq=1,**g)]
@@ -113,7 +121,7 @@ for i in range(5):
     dus+=[box(40,y,1160,50,'#48FFD800',need_bind=f'en.{i}.sel',**r),box(40,y,8,50,Y,need_bind=f'en.{i}.sel',**r)]
     dus+=[lab(58,y,50,5,B,267,bind_text=f'en.{i}.name',need_bind=f'en.{i}.on',y_bind=f'en.{i}.ny'),lab(396,y,50,4,B,bind_text=f'en.{i}.stages',need_bind=f'en.{i}.on',align='right',color_markup=True,**r),
      lab(58,y+42,36,5,'#FF7FE8FF',1122,bind_text=f'en.{i}.aid',need_bind=f'en.{i}.aid.l',**r),lab(58,y+30,20,3,'#FF7FE8FF',432,bind_text=f'en.{i}.aid',need_bind=f'en.{i}.aid.s',**r),
-     box(403,y+6,97,38,'#FF46E6F0',need_bind=f'en.{i}.down',**r),lab(451,y+6,38,4,K,text='DOWN',align='center',need_bind=f'en.{i}.down',**r)]
+     box(403,y+6,97,38,'#FF46E6F0',need_bind=f'en.{i}.down',**r),lab(451,y+6,38,5,K,text='DOWN',align='center',need_bind=f'en.{i}.down',**r)]
     for k in range(7):
         a=f'en.{i}.a.{k}'; wk=f'en.{i}.wk.{k}'
         dus+=[box(COL[k]-38,y+2,76,46,OR,need_bind=wk,**r),lab(COL[k],y,50,5,K,bind_text=a,need_bind=wk,align='center',**r),
@@ -126,23 +134,26 @@ fight+=[lab(40,576,56,7,K,560,bind_text='act.title',need_bind='mode.on',hide_bin
 kom=[[],[]]; dgs=[[],[]]; yet=[[],[]]
 for j,(c,t) in enumerate(((3,'Attack'),(4,'Skill'),(5,'Persona'),(6,'Item'),(7,'Escape'),(0,'Analysis'),(1,'Tactics'),(2,'Guard'))):
     x=40+(j//4)*600; y=678+(j%4)*98; n=f'cmd.{c}'
-    kom[j//4]+=[card(x,y,570,86,DK,need_bind=n+'.on'),card(x,y,570,86,Y,need_bind=n+'.sel'),*iki(n,lambda c,g:[lab(x+285,y-9,86,8,c,text=t,align='center',**g)]),
-            *([box(x,y,570,86,'#A01A1A1A',need_bind='cmd.alone')] if c==1 else []),box(x-15,y-6,600,98,'#00000000',need_bind=n+'.on',on_tap=f'command.{c}')]
+    kom[j//4]+=[box(x,y,570,86,'#C0FFFFB4',need_bind=n+'.on'),box(x-14,y-4,598,94,SY,need_bind=n+'.sel'),*[lab(x+285,y-6,86,z,c,text=t.upper(),align='center',**g) for z,c,g in((8,K,dict(need_bind=n+'.on',hide_bind=n+'.sel',hide_eq=1)),(9,'#FFFFFF1A',dict(need_bind=n+'.sel')))],
+            *([box(x,y,570,86,'#B0FFE61E',need_bind='cmd.alone')] if c==1 else []),box(x-15,y-6,600,98,'#00000000',need_bind=n+'.on',on_tap=f'command.{c}')]
 for i in range(12):
     x=40+(i//6)*600; y=672+(i%6)*67; n=f'sw.{i}'
-    dgs[i//6]+=[card(x,y,570,58,DK,need_bind=n+'.on'),card(x,y,570,58,Y,need_bind=n+'.sel'),box(x,y,8,60,OR,need_bind=n+'.used'),
+    dgs[i//6]+=[*bant(x,y,570,60,n),box(x,y,8,60,OR,need_bind=n+'.used'),
             *iki(n,lambda c,g:[lab(x+24,y-4,60,6,c,390,bind_text=n+'.name',**g),lab(x+556,y-2,60,5,Y if c==B else K,bind_text=n+'.lv',align='right',**g)]),
             box(x-15,y-4,600,67,'#00000000',need_bind=n+'.on',on_tap=f'switch.{i}')]
+for i in range(8): # up to eight Personas: rows a finger can hit
+    x=40+(i//4)*600; y=678+(i%4)*98; n=f'sv.{i}'
+    dgs[i//4]+=[*bant(x,y,570,88,n),box(x,y,10,88,OR,need_bind=n+'.used'),*iki(n,lambda c,g:[lab(x+26,y-6,86,7,c,400,bind_text=n+'.name',**g),lab(x+556,y-5,86,6,Y if c==B else K,bind_text=n+'.lv',align='right',**g)]),box(x-15,y-6,600,98,'#00000000',need_bind=n+'.on',on_tap=f'switch.{i}')]
 for i in range(8):
     x=40+(i//4)*600; y=678+(i%4)*98; n=f'atk.{i}'
-    yet[i//4]+=[card(x,y,570,86,DK,need_bind=n+'.on'),card(x,y,570,86,Y,need_bind=n+'.sel'),
+    yet[i//4]+=[*bant(x,y,570,88,n),
      *iki(n,lambda c,g:[icons(x+14,y+15,n+'.icon',Y if c==B else K,**g),lab(x+84,y-6,86,6,c,285,bind_text=n+'.name',**g),lab(x+556,y-5,86,5,c,bind_text=n+'.cost',align='right',**g)]),
-     box(x+376,y+24,74,38,OR,need_bind=n+'.best'),lab(x+413,y+20,38,4,K,text='Weak',align='center',need_bind=n+'.best'),
-     box(x,y,570,86,'#A01A1A1A',need_bind=n+'.poor'),box(x,y,570,86,'#A01A1A1A',need_bind=n+'.bad'),box(x-15,y-6,600,98,'#00000000',need_bind=n+'.on',on_tap=f'attack.{i}')]
+     box(x+376,y+24,74,38,OR,need_bind=n+'.best'),lab(x+413,y+20,38,5,K,text='Weak',align='center',need_bind=n+'.best'),
+     box(x,y,570,86,'#A01A1A1A',need_bind=n+'.poor'),box(x,y,570,86,'#581A1A1A',need_bind=n+'.bad'),box(x-15,y-6,600,98,'#00000000',need_bind=n+'.on',on_tap=f'attack.{i}')]
 def belir(W,b,ms=150): return [{**w,'anim':{'group':b,'bind':b,'from':'fade','ms':ms,'easing':'linear','box':[24,654,1192,426]}} for w in W]
 for b,L in(('list.ring',kom),('list.stock',dgs),('list.skills',yet)): fight+=belir(L[0]+L[1],b)
 bas=len(fight); re=dict(repeat=64,repeat_dy=80,scroll='item')
-fight+=[{**card(52,668,1120,66,DK,need_bind='item.{i}.on'),**re},{**card(52,668,1120,66,Y,need_bind='item.{i}.sel'),**re},
+fight+=[*({**w,**re} for w in bant(46,664,1132,74,'item.{i}')),
  {**spr(70,673,56,56,'63',a='c',need_bind='item.{i}.icon',hide_bind='item.{i}.sel',hide_eq=1),**re},{**spr(70,673,56,56,'63',K,'c',need_bind='item.{i}.mark'),**re}]
 for c,g in((B,dict(need_bind='item.{i}.on',hide_bind='item.{i}.sel',hide_eq=1)),(K,dict(need_bind='item.{i}.sel'))):
     fight+=[{**lab(144,661,66,7,c,560,bind_text='item.{i}.name',**g),**re},{**lab(1150,661,66,7,c,bind_text='item.{i}.count',align='right',**g),**re}]
@@ -150,7 +161,7 @@ fight+=[{**box(52,660,1120,80,'#00000000',need_bind='item.{i}.on',on_tap='row',p
 fight[bas:]=belir(fight[bas:],'list.rows'); bas=len(fight)
 for i in range(4): # one below the other: up and down go through them in this order in the game
     x=40; y=678+i*98; n=f'ally.{i}'
-    fight+=[card(x,y,1170,86,DK,need_bind=n+'.on'),card(x,y,1170,86,Y,need_bind=n+'.sel')]
+    fight+=[*bant(x,y,1170,88,n)]
     for c1,c2,c3,g in((B,OR,GR,dict(need_bind=n+'.on',hide_bind=n+'.sel',hide_eq=1)),(K,K,K,dict(need_bind=n+'.sel'))):
         fight+=[lab(x+30,y-9,86,8,c1,500,bind_text=n+'.name',**g),lab(x+850,y-6,86,6,c2,bind_text=n+'.hp',align='right',**g),lab(x+1140,y-6,86,6,c3,bind_text=n+'.sp',align='right',**g)]
     fight+=[box(x,y-6,1170,98,'#00000000',need_bind=n+'.on',on_tap=f'ally.{i}')]
@@ -159,7 +170,7 @@ for a in range(1,6): # the enemies once more below, side by side as they stand: 
     w=(1190-20*a)//a
     for i in range(a):
         x=35+i*(w+20); n=f'aim.{a}.{i}'
-        fight+=[card(x,690,w,220,DK,need_bind=n+'.on'),card(x,690,w,220,Y,need_bind=n+'.sel'),
+        fight+=[*bant(x,690,w,220,n),
                 *iki(n,lambda c,g:[{**lab(x+w//2,682,220,7,c,bind_text=f'en.{i}.name',align='center',**g),'wrap_width':w-20,'max_lines':3}]),
                 box(x-10,680,w+20,240,'#00000000',need_bind=n+'.on',on_tap=f'target.{i}')]
 fight[bas:]=belir(fight[bas:],'list.aim')
@@ -242,7 +253,7 @@ def magaza(ad,susler,tabela,yazi,secim,vurgu,plaka,pano,kenar):
     for y,h,g in ((222,470,'sh.split'),(704,258,'sh.split'),(222,740,'sh.whole')): W+=[box(24,y,1192,h,pano,need_bind=g),{'type':'rect','rect':[24,y,1192,h],'color':kenar,'frame':6,'need_bind':g}]
     W+=[{**w,'need_bind':'sh.front'} for w in tabela]
     W+=[card(-14,26,700,84,plaka),lab(40,26,84,7,yazi,630,bind_text='sh.title'),card(800,26,460,84,'#FF2A2A2E'),spr(822,34,58,68,'1'),pic(880,38,330,60,'money')]
-    def dugme(x,y,w,h,t,on,act,**k): return [card(x,y,w,h,plaka,need_bind=on),lab(x+w//2,y,h,7,yazi,w-20,align='center',need_bind=on,**t),box(x,y,w,h,'#00000000',need_bind=on,on_tap=act,**k)]
+    def dugme(x,y,w,h,t,on,act,**k): return [card(x,y,w,h,plaka,need_bind=on),lab(x+w//2,y,h,7,yazi,w-20,align='center',need_bind=on,**t),box(x-6,y-14,w+12,h+28,'#00000000',need_bind=on,on_tap=act,**k)]
     # what to sell, or whose equipment
     for i,t in enumerate(('Materials','Weapons','Armor','Accessories','Items')):
         x=24+i*240
@@ -256,9 +267,9 @@ def magaza(ad,susler,tabela,yazi,secim,vurgu,plaka,pano,kenar):
         y=236+i*90; n=f'sh.w.{i}'; g=dict(need_bind=n+'.on',color_markup=True)
         W+=[box(40,y,1160,80,'#FF2A2A2E',need_bind=n+'.on'),box(40,y,1160,80,secim,need_bind=n+'.sel'),lab(66,y,80,8,B,250,bind_text=n+'.name',**g),lab(330,y,80,6,vurgu,460,bind_text=n+'.gear',**g),
             lab(1176,y,80,6,B,370,bind_text=n+'.values',align='right',**g),box(40,y,1160,88,'#00000000',need_bind=n+'.on',on_tap=f'member.{i}')]
-    r=dict(repeat=100,repeat_dy=76,scroll='ware'); g=dict(need_bind='sh.{i}.on',color_markup=True)
-    W+=[{**box(36,232,1156,70,secim,need_bind='sh.{i}.sel'),**r},{**lab(62,232,70,7,B,700,bind_text='sh.{i}.name',**g),**r},{**lab(900,232,70,6,vurgu,bind_text='sh.{i}.own',align='right',**g),**r},
-        {**lab(1170,232,70,7,B,bind_text='sh.{i}.price',align='right',**g),**r},{**box(36,228,1156,76,'#00000000',need_bind='sh.{i}.on',on_tap='ware',payload='{i}'),**r}]
+    r=dict(repeat=100,repeat_dy=92,scroll='ware'); g=dict(need_bind='sh.{i}.on',color_markup=True)
+    W+=[{**box(36,232,1156,86,secim,need_bind='sh.{i}.sel'),**r},{**lab(62,232,86,8,B,700,bind_text='sh.{i}.name',**g),**r},{**lab(900,232,86,6,vurgu,bind_text='sh.{i}.own',align='right',**g),**r},
+        {**lab(1170,232,86,7,B,bind_text='sh.{i}.price',align='right',**g),**r},{**box(36,228,1156,92,'#00000000',need_bind='sh.{i}.on',on_tap='ware',payload='{i}'),**r}]
     # how many
     n=dict(need_bind='sh.number')
     W+=[lab(620,250,90,9,B,1100,bind_text='sh.name',align='center',**n),lab(620,360,170,20,secim,bind_text='sh.n',align='center',**n),lab(620,530,50,5,vurgu,bind_text='sh.most',align='center',**n),
@@ -327,11 +338,49 @@ def kisi(vurgu,plaka,cizgi,bar):
 # Velvet Room: the game's own cogwheel, vine and lettering
 VM='#FF3C64FF'
 velvet=[bg('velvet'),*({**spr(x,y,s,s,'9038','#48285AFF','c'),'rotate_bind':f'turn.{i}'} for i,(x,y,s) in enumerate(((-170,-190,620),(840,690,620),(860,-260,460)))),
- spr(-6,0,150,1080,'9037',VM,'c'),{**spr(250,440,740,152,'9039',VM,'c'),'need_bind':'study.idle'},*kisi('#FFD2FF1E','#E0141E8C',VM,'#FFB4DCFF')]
+ spr(-6,0,150,1080,'9037',VM,'c'),{**spr(312,120,740,152,'9039',VM,'c'),'need_bind':'study.idle'},lab(682,318,60,8,'#FFD2FF1E',text='Your Personas',align='center',need_bind='own.0.on'),
+ *[w for i in range(12) for x,y,n in [(150+i//6*538,400+i%6*104,f'own.{i}')] for w in(card(x,y,528,90,'#E0141E8C',need_bind=n+'.on'),lab(x+24,y,90,8,B,335,bind_text=n+'.name',need_bind=n+'.on'),lab(x+508,y,90,6,'#FFD2FF1E',bind_text=n+'.lv',align='right',need_bind=n+'.on'))],*kisi('#FFD2FF1E','#E0141E8C',VM,'#FFB4DCFF')]
 kartlar=[bg('menu'),box(126,146,1114,440,'#E6141414'),box(0,0,126,1080,'#30FFFFFF'),*kisi(Y,'#FF141414',OR,Y)]
+# the pause menu's own pages: the skill, item, equipment, Persona or link the cursor above is on; black on the game's pale strips
+SOL='#A0FFFFB4'
+ic=[*zemin(None,[],-116),box(150,28,1090,104,'#FF1E1E1E'),box(150,132,1090,6,OR),lab(180,28,104,12,Y,720,bind_text='in.name'),lab(1204,28,104,9,B,bind_text='in.side',align='right')]
+def uzun(x,y,w,h,s,c,b,n=2,orta=0,**k): return {**lab(x,y,h,s,c,bind_text=b,**k),'text_center_h':orta,'wrap_width':w,'max_lines':n,'line_gap':4}
+for k,t in enumerate(STAT):
+    x=160+k*212; g=dict(need_bind='in.sheet')
+    ic+=[box(x,154,202,66,SOL,**g),box(x,154,78,66,OR,**g),lab(x+39,154,66,7,K,text=t,align='center',**g),lab(x+140,154,66,9,K,bind_text=f'in.st.{k}',align='center',**g)]
+for k,s_ in enumerate(AFF):
+    x=160+k*151; g=dict(need_bind='in.sheet'); h=dict(align='center',bind_text=f'in.a.{k}')
+    ic+=[box(x,234,142,66,SOL,**g),spr(x+6,239,56,56,str(s_),KH,'c',**g),box(x+64,240,72,54,K,need_bind=f'in.wk.{k}'),lab(x+100,238,56,7,Y,need_bind=f'in.wk.{k}',**h),lab(x+100,238,56,6,K,need_bind=f'in.any.{k}',**h)]
+for i in range(8):
+    y=316+i*94; n=f'in.sk.{i}'; g=dict(need_bind=n+'.on')
+    ic+=[box(160,y,1056,86,SOL,**g),icons(172,y+15,n+'.icon',KH,**g),lab(242,y,48,6,K,296,bind_text=n+'.name',**g),lab(242,y+46,36,5,KH,bind_text=n+'.cost',**g),uzun(545,y,665,36,5,K,n+'.about',orta=86,**g)]
+g=dict(need_bind='in.thing')
+ic+=[box(160,156,1056,270,SOL,**g),uzun(190,184,1000,54,8,K,'in.about',4,**g)]
+for i in range(4):
+    y=450+i*150; n=f'in.p.{i}'; g=dict(need_bind=n+'.on')
+    ic+=[box(160,y,1056,136,SOL,**g),lab(190,y,136,9,K,280,bind_text=n+'.name',**g)]
+    for k,(t,r) in enumerate((('hp','#FFFF7814'),('sp','#FF28AA50'))): ic+=[lab(500+k*360,y+16,54,6,K,340,bind_text=f'{n}.{t}',**g),{'type':'bar','rect':[500+k*360,y+86,330,22],'bind':f'{n}.{t}.bar','max':1000,'color':r,'bg':K,**g}]
+for k,t in enumerate(('Weapon','Armor','Accessory')):
+    y=156+k*194; n=f'in.g.{k}'; g=dict(need_bind='in.gear')
+    ic+=[box(160,y,1056,184,SOL,**g),box(160,y,230,56,OR,**g),box(160,y,230,56,K,need_bind=n+'.sel'),lab(275,y,56,6,K,210,text=t,align='center',need_bind='in.gear',hide_bind=n+'.sel',hide_eq=1),lab(275,y,56,6,Y,210,text=t,align='center',need_bind=n+'.sel'),
+        lab(410,y,56,8,K,780,bind_text=n+'.name',**g),lab(180,y+58,48,6,K,1020,bind_text=n+'.values',**g),uzun(180,y+(104 if k<2 else 60),1020,36,5,K,n+'.about',orta=78 if k<2 else 120,**g)]
+g=dict(need_bind='in.new')
+ic+=[box(160,742,1056,300,'#FF1E1E1E',**g),box(160,742,10,300,OR,**g),lab(200,756,70,9,Y,980,bind_text='in.new.name',**g),lab(200,832,60,7,B,980,bind_text='in.new.values',color_markup=True,**g),uzun(200,908,990,44,6,B,'in.new.about',3,**g)]
+ic+=[box(160,152,1056,72,SOL,need_bind='in.link'),lab(180,156,64,7,K,1020,text='Your Personas of this Arcana',need_bind='in.l.some'),lab(180,156,64,7,K,1020,text='You carry no Persona of this Arcana',need_bind='in.l.none')]
+for i in range(4):
+    x=160+i%2*534; y=236+i//2*412; n=f'in.l.{i}'; g=dict(need_bind=n+'.on')
+    ic+=[box(x,y,522,398,SOL,**g),pic(x+76,y,370,370,n+'.pic',**g),box(x,y+330,522,68,'#FF1E1E1E',**g),lab(x+18,y+330,68,7,B,360,bind_text=n+'.name',**g),lab(x+506,y+330,68,6,Y,bind_text=n+'.lv',align='right',**g)]
 wait=[*load,
  lab(620,1030,40,4,B,bind_text='module_error_message',need_bind='module_error',align='center')]
-pages=[('wait',wait),('home',home),('forecast',fc),('persona',per),('battle',fight),('choice',choose),('map',harita),('title',title),('start',start),('film',film),('loading',load),('camp',kamp),('talk',talk),('idle',idle),('calendar',cal),('rush',hucum),('tunnel',tunel),('result',sonuc),('saves',kayitlar),('velvet',velvet),('cards',kartlar),('armory',silah),('pharmacy',eczane),('books',kitap),('market',manav),('trade',takas),('costume',kiyafet)]
+# the map of the town: the game's round edge with the places along it; the map and the photo stay above
+def kenar(y,r=680): return round((r*r-(y-540)**2)**.5-250)
+sehir=[*zemin(None,[1080]),{'type':'image','rect':[0,0,432,1080],'src':'module:p4g:town/arc','tint':B},
+ pic(24,330,300,57,'date'),pic(24,404,104,44,'wday',Y),pic(24,470,300,86,'slot'),pic(90,585,150,150,'weather')]
+for r in range(8):
+    y=48+r*123; x=kenar(y+61); n=f'town.{r}'
+    sehir+=[box(x+26,y+16,1240-x-26,92,'#FFFFFF81',need_bind=n+'.on'),pic(x+66,y+31,600,64,n+'.name','#FFB84800',need_bind=n+'.on'),
+     box(x-46,y,1240-x+46,123,'#FF2D2D2D',need_bind=n+'.sel'),pic(x+66,y+31,600,64,n+'.name',need_bind=n+'.sel'),box(0,y,1240,123,'#00000000',on_tap=n)]
+pages=[('wait',wait),('home',home),('forecast',fc),('persona',per),('battle',fight),('choice',choose),('map',harita),('title',title),('start',start),('film',film),('loading',load),('camp',kamp),('talk',talk),('idle',idle),('calendar',cal),('rush',hucum),('tunnel',tunel),('result',sonuc),('saves',kayitlar),('velvet',velvet),('cards',kartlar),('inside',ic),('town',sehir),('armory',silah),('pharmacy',eczane),('books',kitap),('market',manav),('trade',takas),('costume',kiyafet)]
 # 60 Hz: the runtime draws every sample only while a group slides, so an invisible 1 px group never arrives
 for _,W in pages: W.append(box(0,0,1,1,'#01000000',anim={'group':'hz','bind':'hz','from':'fade','ms':5000,'easing':'linear','box':[0,0,1,1]}))
 # the closing circle stands on every page as an invisible dot: Eden Duo drops pictures not drawn for long, and it cannot wait for its
@@ -352,7 +401,7 @@ KAR=[*[{'type':'rect','rect':[0,0,1240,1080],'color':'#00000000','bg':f'#{i*255/
 def kar(src,r,a,**k): return {'type':'image','rect':r,'src':'module:p4g:static/'+src,'tint':'#00FFFFFF','need_bind':'skip.on','tint_bind':'skip.level','tint_colors':[f'#{int(a*i/10):02X}FFFFFF' for i in range(11)],**k}
 KASET=[kar('grain',[-256,-256,1752,1592],255,fill='tile',x_bind='skip.x',y_bind='skip.y'),*[kar('band',[-256,y,1752,117],255,x_bind='skip.x') for y in(-30,995)],
  *[kar('band',[-256,0,1752,117],140,x_bind='skip.x',y_bind=f'skip.{i}') for i in range(4)]]
-for n,W in pages: W+=(YOL if n in('home','forecast','persona','map') else [])+YAKIN+(KAR if n!='tunnel' else [])+KASET # the static is above the curtain in the game too
+for n,W in pages: W+=(YOL if n in('home','forecast','persona','map','inside') else [])+YAKIN+(KAR if n!='tunnel' else [])+KASET # the static is above the curtain in the game too
 # every key the module publishes, collected from what the widgets read
 binds=set()
 def topla(w):
@@ -362,7 +411,7 @@ def topla(w):
         if v and not v.startswith('module_error'): binds.update(v.replace('{i}',str(i)) for i in range(n)) if '{i}' in v else binds.add(v)
 for _,W in pages: [topla(w) for w in W]
 BTN={'a':'A','b':'B','x':'X','y':'Y','l':'L','r':'R'}
-SCROLL={'saves':('slot',[0,110,1240,970],'slot.count',150,'slot.at'),'forecast':(DAY,[40,222,1160,700],'day.count',108),'choice':('choice',[0,384,720,660],'opt.count',110,'opt.at'),'battle':('item',[40,660,1160,400],'item.count',80,'item.at'),**{n:('ware',[30,228,1180,462],'sh.count',76,'sh.at') for n in('armory','pharmacy','books','market','trade','costume')}}
+SCROLL={'saves':('slot',[0,110,1240,970],'slot.count',150,'slot.at'),'forecast':(DAY,[40,222,1160,700],'day.count',108),'choice':('choice',[0,384,720,660],'opt.count',110,'opt.at'),'battle':('item',[40,660,1160,400],'item.count',80,'item.at'),**{n:('ware',[30,228,1180,462],'sh.count',92,'sh.at') for n in('armory','pharmacy','books','market','trade','costume')}}
 assert not [w for _,W in pages for w in W if w['type'] in('label','value','button') and any(k in w for k in('tint','tint_bind','scale_bind'))] # min_runtime 22 ignores them
 M={'format':1,'title_id':'010062B01525C000','name':'Persona 4 Golden Dual','min_runtime':22,'requires_module':True,'poll_hz':60,'anim_hz':60,
  'canvas_w':1240,'canvas_h':1080,'background':Y,'font':'file:p4g_font.txt','font_atlas':'module:p4g_font',
@@ -372,7 +421,7 @@ M={'format':1,'title_id':'010062B01525C000','name':'Persona 4 Golden Dual','min_
  'actions':{**{f'page.{i}':{'kind':'module','action':'page','argument':i} for i in(1,2,3)},'persona':{'kind':'module','action':'persona','argument':'$payload'},
   'choice':{'kind':'module','action':'choice','argument':'$payload'},'slot':{'kind':'module','action':'slot','argument':'$payload'},'ware':{'kind':'module','action':'ware','argument':'$payload'},'fine':{'kind':'module','action':'fine'},
   **{f'amount.{i}':{'kind':'module','action':'amount','argument':v} for i,v in enumerate((-1,1))},**{f'turn.{i}':{'kind':'module','action':'turn','argument':v} for i,v in enumerate((-1,1))},'row':{'kind':'module','action':'row','argument':'$payload'},'back':{'kind':'module','action':'back'},
-  **{f'{a}.{i}':{'kind':'module','action':a,'argument':i} for a,c in(('command',8),('attack',8),('switch',12),('target',5),('ally',4),('title',5),('key',len(KEYS)),('camp',8),('shop',6),('member',8),('tab',5)) for i in range(c)},
+  **{f'{a}.{i}':{'kind':'module','action':a,'argument':i} for a,c in(('command',8),('attack',8),('switch',12),('target',5),('ally',4),('title',5),('key',len(KEYS)),('camp',8),('town',8),('shop',6),('member',8),('tab',5)) for i in range(c)},
   **{'press.'+b:{'kind':'button','button':v,'frames':5,'enabled_bind':'drv.'+b} for b,v in BTN.items()}},
  'enforce':[{'action':'press.'+b,'every_ms':1} for b in BTN],'enforce_gate':{'point':'drv.pending','max':1},
  'haptics':{'enabled':True,'respect_system':True,'tap':'click'},

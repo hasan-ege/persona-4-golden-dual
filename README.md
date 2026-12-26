@@ -7,7 +7,7 @@ On dual-screen handhelds such as the AYN Thor it makes the game play like a DS g
 |---|---|
 | Title ID | `010062B01525C000` |
 | Game version | update v0.2.0, build `66B2B6D53549A636` (the only build it accepts) |
-| Companion | 0.11.4, `min_runtime` 22, native module (`android-arm64-v8a`, `linux-x86_64`) |
+| Companion | 0.12.0, `min_runtime` 22, native module (`android-arm64-v8a`, `linux-x86_64`) |
 | Status | early; see [Testing](#testing) |
 
 ## What the bottom screen shows
@@ -32,9 +32,11 @@ On dual-screen handhelds such as the AYN Thor it makes the game play like a DS g
 - **Shops:** all six (weapons, medicine, books, produce, trades, clothes) have a page in the look of their own screen: goods, prices,
   how many you own, the game's line about the item, and for equipment who can wear it and what changes. Tap a row to see
   it, tap it again to take it; the game still asks before it buys or sells
-- **Quick travel:** its places, by touch
-- **Pause menu:** its entries, by touch, and its coloured stripes, which sweep in and out in step with the top screen; the
-  pages behind the entries are on the top screen
+- **Quick travel:** its places, by touch, and the map of the town with every place you can go to
+- **Pause menu:** its entries, by touch, and its coloured stripes, which sweep in and out in step with the top screen
+- **Skill, Item, Equip, Persona, Status and Social Link pages:** more about what the cursor is on: what a skill or item does
+  and, in a dungeon, the party's HP and SP, everything someone wears and what a change would bring, a Persona's stats, affinities and
+  skills, or your Personas of a Social Link's Arcana. The lists themselves stay on the top screen
 - **Between scenes:** title menu, loading and calendar pages; the bottom screen fades with the top one, and the tunnel into
   a dungeon goes on down here
 
@@ -44,7 +46,7 @@ on top as usual.
 
 ## Screenshots
 
-Taken on PC with 0.11.1, the battle with 0.11.2; the conversation is from 0.7.2, the All-Out Attack from 0.8.0. In battle only the bottom screen is shown, to avoid spoilers.
+Taken on PC with 0.11.1, the item page with 0.12.0, the battle with 0.11.2, before the lists got their present look; the conversation is from 0.7.2, the All-Out Attack from 0.8.0. In battle only the bottom screen is shown, to avoid spoilers.
 
 <p align="center">
   <img src="docs/screenshots/screens-today.webp" width="49%" alt="Date, weather, level, HP, SP, money and place">
@@ -53,6 +55,7 @@ Taken on PC with 0.11.1, the battle with 0.11.2; the conversation is from 0.7.2,
   <img src="docs/screenshots/screens-velvet-room.webp" width="49%" alt="The compendium above, the chosen Persona's picture, stats, affinities and skills below">
   <img src="docs/screenshots/screens-conversation.webp" width="49%" alt="The scene on the top screen; the speaker, the question and its answers on the bottom one">
   <img src="docs/screenshots/screens-pause-menu.webp" width="49%" alt="The pause menu's entries on the bottom screen, its stripes on both">
+  <img src="docs/screenshots/screens-item.webp" width="49%" alt="The item list above; what the chosen item does below">
   <img src="docs/screenshots/screens-battle.webp" width="49%" alt="Turn order, enemy affinities and the command buttons">
   <img src="docs/screenshots/screens-all-out.webp" width="49%" alt="Everyone who takes part in the All-Out Attack">
 </p>
@@ -77,12 +80,13 @@ any other play and is saved the next time you save. Keep a backup of your save.
 - A native module reads the game's memory. It writes to its own mailbox and to the game's menu cursors
   (in a shop also how many you want).
 - A tap puts the game's own cursor on the entry and presses A for you, so the game does the rest itself.
-- A load plan (49 hooks) stops the top screen from drawing what the bottom screen shows. If the module stops, a
+- A load plan (51 hooks) stops the top screen from drawing what the bottom screen shows. If the module stops, a
   countdown runs out and the game draws everything again.
 
 ## Testing
 
-- **PC (Eden Duo, Linux):** 0.11.4 from the title into the saved games, back, and into the game, compared with the top screen frame by
+- **PC (Eden Duo, Linux):** 0.12.0 on the map of the town, in the six pages behind the pause menu's entries, in the weapon
+  shop, the Velvet Room and in a battle with two party members. 0.11.4 from the title into the saved games, back, and into the game, compared with the top screen frame by
   frame, on the day pages, on a dungeon floor and by touch in a battle. 0.11.3 changing Persona in battle. 0.11.2 in battles, alone and with three party members. 0.11.1 in the medicine shop. 0.11.0 in the produce, trade and clothes shops, the Velvet Room (fusion search, two and three Persona fusion,
   compendium), the list of saved games and the card selection. 0.10.0 on dungeon floors, in battles and on the Result screen, and in the pages of the pause menu; the
   Result page with four party members only with their data filled in by hand. 0.9.1 opening and closing the pause menu, compared with the top screen frame by frame. 0.9.0 in
@@ -91,11 +95,11 @@ any other play and is saved the next time you save. Keep a backup of your save.
   in 0.7. A boss conversation has not been seen since 0.8.0 put it on the bottom screen.
 - **AYN Thor:** up to 0.7.2, in conversations and in battles with a party, a boss among them. 0.9.0 on the day page and
   in the pause menu, with the game at 60 fps. 0.11.3 on the day page, where the bottom screen drew only
-  29 times a second with the game at 60 fps; 0.11.4 is meant to fix that and has not been measured there yet.
+  29 times a second with the game at 60 fps; 0.11.4 and later are meant to fix that and have not been measured there yet.
 
 ## Known limits
 
-- The settings, the pages behind the pause menu's entries, replacing a skill, Social Link rank-ups, fishing and other minigames
+- The settings, the Quest and System pages of the pause menu, replacing a skill, Social Link rank-ups, fishing and other minigames
   are on the top screen only.
 - In the Velvet Room the pages for skill cards and for registering Personas show only its emblem.
 - Of the commands you cannot use right now only Tactics is greyed out.

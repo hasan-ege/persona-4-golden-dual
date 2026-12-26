@@ -309,6 +309,7 @@ public:
         if (uint32_t n{}; key.starts_with("say/") && p3p_art::Number(key.substr(4), 10, 17, n)) { Window(n, out); return true; }
         if (key == "iris") { Iris(out); return true; }
         if (key == "disc") { Disc(out); return true; }
+        if (key == "town/arc") { Arc(out); return true; }
         if (uint32_t n{}; key.starts_with("lines/") && p3p_art::Number(key.substr(6), 10, 3, n)) { Lines(float(n) / 4, out); return true; }
         if (key == "eq/0" || key == "eq/1") return Equaliser(key == "eq/0", out);
         if (uint32_t n{}; (key.starts_with("sweep/i") || key.starts_with("sweep/o")) && p3p_art::Number(key.substr(7), 10, 20, n)) return Sweep(key[6] == 'o', n, out);
@@ -484,6 +485,22 @@ public:
         return out;
     }
 private:
+    /// The round edge of the game's town map, black inside.
+    static void Arc(Image& out) {
+        out = {432, 1080, std::vector<uint8_t>(size_t(432) * 1080 * 4)};
+        struct Ring { float to; uint8_t rgb[3]; };
+        static constexpr Ring rings[]{{616, {45, 45, 45}}, {628, {255, 255, 255}}, {645, {255, 16, 0}}, {680, {255, 255, 33}}};
+        for (int y = 0; y < 1080; ++y)
+            for (int x = 0; x < 432; ++x) {
+                const float d = std::hypot(float(x) + 250.5f, float(y) - 539.5f);
+                uint8_t* o = &out.rgba[(size_t(y) * 432 + size_t(x)) * 4];
+                size_t k = 0;
+                while (k < 3 && d > rings[k].to) ++k;
+                const float past = std::clamp(d - rings[k].to + 1, 0.0f, 1.0f); // how far the next one reaches into this pixel
+                for (int i = 0; i < 3; ++i) o[i] = uint8_t(k == 3 ? rings[3].rgb[i] : std::lround(rings[k].rgb[i] + past * float(rings[k + 1].rgb[i] - rings[k].rgb[i])));
+                o[3] = k == 3 ? uint8_t(std::lround(255 * (1 - past))) : 255;
+            }
+    }
     static void Disc(Image& out) {
         constexpr int R = 600;
         out = {2 * R, 2 * R, std::vector<uint8_t>(size_t(4) * R * R * 4, 255)};
@@ -918,11 +935,11 @@ private:
                 to[3] = uint8_t(std::lround(sum[3]));
             }
     }
-    /// A shop's sheet of sprites, 3000 and on: weapons, medicine, books, produce, trades, clothes, the Velvet Room.
+    /// A shop's sheet of sprites, 3000 and on: weapons, medicine, books, produce, trades, clothes, the Velvet Room; 9500 and on the map of the town.
     std::vector<uint8_t>& Counter(size_t shop) {
-        static constexpr const char* files[][2]{{"facility/weapon.arc", "shop_daidarax2.spr"}, {"facility/item.arc", "46shopx2.spr"}, {"facility/book.arc", "book_store.spr"}, {"facility/market.arc", "vegetable.spr"}, {"facility/trade.arc", "snack_469.spr"}, {"facility/costume.arc", "croco_fur.spr"}, {"facility/cmbroot.arc", "velvet_01x2.spr"}};
+        static constexpr const char* files[][2]{{"facility/weapon.arc", "shop_daidarax2.spr"}, {"facility/item.arc", "46shopx2.spr"}, {"facility/book.arc", "book_store.spr"}, {"facility/market.arc", "vegetable.spr"}, {"facility/trade.arc", "snack_469.spr"}, {"facility/costume.arc", "croco_fur.spr"}, {"facility/cmbroot.arc", "velvet_01x2.spr"}, {"field/lmap_spr/l_map_01.arc", "l_mapx2.spr"}};
         auto& sheet = counters_[shop];
-        if (sheet.empty() && host_) {
+        if (sheet.empty() && host_ && !ReadMember(*host_, files[shop][0], files[shop][1], sheet)) { // the map's words come with the language
             const auto arc = Loose(*host_, files[shop][0]);
             std::vector<p5r_assets::PakEntry> members;
             if (p5r_assets::ParsePak(arc, members)) { const auto found = p5r_assets::PakFind(members, files[shop][1]); sheet.assign(found.begin(), found.end()); }
@@ -931,7 +948,7 @@ private:
     }
     const Image* Sprite(uint32_t n) {
         auto [it, fresh] = sprites_.try_emplace(n);
-        if (fresh && p3p_art::SpriteImage(n < 1000 ? sheet_ : n < 2000 ? title_ : n < 3000 ? listings_ : Counter(n / 1000 - 3), n % 1000, it->second, 2)) {
+        if (fresh && p3p_art::SpriteImage(n >= 9500 ? Counter(7) : n < 1000 ? sheet_ : n < 2000 ? title_ : n < 3000 ? listings_ : Counter(n / 1000 - 3), n % (n < 9500 ? 1000 : 9500), it->second, 2)) {
             Trim(it->second);
             // Plain masks are stored black; the game colours them, so make them white to tint.
             auto& px = it->second.rgba;
@@ -960,8 +977,8 @@ private:
             spec.remove_prefix(std::min(dot + 1, spec.size()));
         }
         if (parts.empty()) return false;
-        const bool entry = align == 'e'; // an entry of the pause menu: they share one scale, whether a letter hangs below the line or not
-        if (entry) top = top > 100 ? 148 : 92;
+        const bool entry = align == 'e' || align == 'n'; // n: a place's name on the map of the town; an entry of the pause menu: they share one scale, whether a letter hangs below the line or not
+        if (entry) top = align == 'n' ? 46 : top > 100 ? 148 : 92;
         // One scale for the whole row, so digits keep their relative sizes; bottoms aligned.
         const float gap = float(h) * 0.07f * float(parts.size() - 1);
         const float scale = std::min(float(h) / float(top), std::max(1.0f, float(w) - gap) / float(total));
@@ -1090,7 +1107,7 @@ private:
     std::map<std::string, Image, std::less<>> rooms_;
     std::vector<uint8_t> sheet_, marks_, title_, listings_;
     Moves moves_;
-    std::array<std::vector<uint8_t>, 7> counters_;
+    std::array<std::vector<uint8_t>, 8> counters_;
     const EdenDsmodHostApi* host_{}; // of the picture being made
     std::map<std::string, Image> textures_;
     std::map<uint32_t, Image> sprites_;
