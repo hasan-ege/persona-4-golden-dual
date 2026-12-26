@@ -93,6 +93,8 @@ struct Battle {
 /// What the game is waiting for in battle: the command ring, one of its lists or a target.
 struct Menu { Mode mode{Mode::None}; int cursor{-1}, count{}; uint64_t at{}, top{}; int seen{}; std::vector<int> targets; bool all{}; std::vector<int> entries; bool ready{true}; }; // where the cursor and the first visible row are kept
 struct Choice { std::vector<std::string> options; int cursor{-1}; uint64_t at{}; };
+/// The page of a conversation the game shows now; key 0 = no message window is open.
+struct Talk { u64 key{}; std::string speaker, text; bool window{}; u64 at{}; bool open{}, done{}; }; // window: the usual brown one, not a help box or a film's subtitle; at: that window; open: it is done unfolding and writes; done: past its last page, about to close
 /// The largest text size from `most` down to `least` at which every line fits, so that they all share one.
 /// `advance`: the letters' widths from ' ' on, at size 1.
 inline int TextSize(const std::string& lines, const std::array<float, 96>& advance, float room, int most, int least) {
@@ -104,6 +106,19 @@ inline int TextSize(const std::string& lines, const std::array<float, 96>& advan
     while (most > least && widest * float(most) > room) --most;
     return most;
 }
+/// `line` in the colour `rgb` at the given opacity, for a label that has that colour by itself.
+inline std::string Appearing(const std::string& line, int alpha, const char* rgb = "FFFFFF") {
+    if (alpha >= 255 || line.empty()) return line;
+    char tag[20];
+    std::snprintf(tag, sizeof tag, "{c:#%02X%s}", unsigned(std::max(alpha, 0)), rgb);
+    return tag + line + "{/c}";
+}
+/// How opaque lettering is in its n-th frame: all of it evenly, in the three frames the game takes.
+inline int FadeIn(int n) { return std::clamp(n * 85, 0, 255); }
+/// The portrait beside the message window: who, which expression, what clothes; `level` 0 to 15 while it fades,
+/// `slide`: how many pixels right of its place it still is on its way in.
+/// `lids`: the closed eyes, a picture of their own that belongs `lids_y` pixels down the portrait; `shut`: the game shows them right now.
+struct Face { std::string id; int level{}; u32 w{}, h{}; u64 pixels{}; bool shut{}; u32 lids_w{}, lids_h{}; u64 lids{}; int lids_y{}, slide{}; };
 /// What the game is doing outside of play. `title` is the title screen's state, -1 without it.
 struct Scene {
     static constexpr int PressAny = 9, TitleMenu = 29;
@@ -439,16 +454,67 @@ public:
         f.white = At<u8>(hue, 0) + At<u8>(hue, 4) + At<u8>(hue, 8) > 382; // shortcut: only black and white, add colours if the game turns out to use one
         return f;
     }
-    /// Whether somebody is talking: a message window with something to say is open.
-    bool Talking() const {
+    Face ReadFace() const {
+        constexpr size_t Size = 0x250;
+        const auto slots = Memory(Main(0x4A70DB8), Size * 10);
+        Face f;
+        for (size_t at = 0; at < slots.size(); at += Size) {
+            const u64 texture = At<u64>(slots, at + 0x18);
+            const int level = (slots[at + 0x2B] + 16) / 17;
+            if (At<u16>(slots, at) != 4 || !texture || level <= f.level) continue; // 4: loaded and shown
+            const auto t = Memory(texture, 0x20);
+            const u32 w = At<u16>(t, 0), h = At<u16>(t, 2);
+            if (At<u32>(t, 4) != 3 || !w || !h || w > 1024 || h > 1024 || !At<u64>(t, 0x18)) continue; // 3: plain RGBA
+            f = {std::to_string(At<u16>(slots, at + 4)) + "_" + std::to_string(At<u16>(slots, at + 6)) + "_" + std::to_string(At<u16>(slots, at + 8)), level, w, h, At<u64>(t, 0x18)};
+            const float right = At<float>(slots, at + 0xC) - 520; // its place is 520; the game brings it in from 541
+            f.slide = right > 0 && right < 40 ? int(std::lround(right * 2)) : 0;
+            const u64 closed = At<u64>(slots, at + 0x20);
+            if (!closed) continue; // not everyone has eyes to close
+            const auto c = Memory(closed, 0x20);
+            const int down = At<int>(slots, at + 0x234) * int(w) / 512; // the portrait is 512 of the game's units wide
+            if (At<u32>(c, 4) != 3 || At<u16>(c, 0) != w || !At<u16>(c, 2) || At<u16>(c, 2) > h || !At<u64>(c, 0x18) || down < 0 || down >= int(h)) continue;
+            f.shut = At<u32>(slots, at + 0x64) && At<u32>(slots, at + 0x68); // some expressions never blink
+            f.lids_w = w; f.lids_h = At<u16>(c, 2); f.lids = At<u64>(c, 0x18); f.lids_y = down;
+        }
+        return f;
+    }
+    /// Whether a portrait is on the screen or on its way: its window waits for it.
+    bool Portrayed() const {
+        const auto slots = Memory(Main(0x4A70DB8), 0x250 * 10);
+        for (size_t at = 0; at < slots.size(); at += 0x250) if (At<u16>(slots, at)) return true;
+        return false;
+    }
+    Bytes Pixels(u64 at, u32 w, u32 h) const { return Memory(at, size_t(w) * h * 4); }
+    Talk ReadTalk() const {
         const auto table = Memory(Main(0x4A82F38), 64 * 0x40);
         for (size_t i = 0; i < 64; ++i) {
             const u64 at = At<u64>(table, i * 0x40);
             if (!at) continue;
-            const auto w = Memory(at, 0x38);
-            if (At<u32>(w, 0) && At<u64>(w, 8) && At<u64>(w, 0x30)) return true;
+            const auto w = Memory(at, 0x50);
+            const u64 script = At<u64>(w, 8), message = At<u64>(w, 0x30);
+            if (!At<u32>(w, 0) || !script || !message) continue;
+            const int pages = Get<u16>(message + 0x18), speaker = Get<u16>(message + 0x1A);
+            if (pages < 1 || pages > 64) continue;
+            const int page = std::min<int>(At<u16>(w, 0x48), pages - 1); // finished: the last one stays
+            Talk t{message * 64 + u64(page), {}, {}, Get<u64>(at + 0x250) == Main(0x206110)}; // what draws it
+            const u64 text = Get<u64>(message + 0x20 + u64(page) * 8);
+            Bytes raw;
+            // The last page may lie right before the end of its file's memory. Only it ends in 0: the others run into the next one, which nobody has said yet.
+            const u64 next = page + 1 < pages ? Get<u64>(message + 0x28 + u64(page) * 8) : 0;
+            const size_t most = next > text && next - text < 1024 ? size_t(next - text) : 1024;
+            for (size_t n = most; raw.empty() && n >= (next ? most : 64); n /= 2) try { raw = Memory(text, n); } catch (const std::exception&) {}
+            if (raw.empty() || !p3p_talk::Decode(raw, names, t.text, &t.speaker)) t.text.clear();
+            if (t.speaker.empty() && speaker != 0xFFFF) {
+                const u64 table_at = script + 0x30 + u64(Get<u32>(script + 0x18)) * 16;
+                if (u32(speaker) < Get<u32>(table_at + 8)) {
+                    const auto name = Memory(Get<u64>(Get<u64>(table_at) + u64(speaker) * 8), 48);
+                    if (!p3p_talk::Decode(name, names, t.speaker)) t.speaker.clear();
+                }
+            }
+            t.at = at; t.open = (Get<u32>(at) & 7) >= 3; t.done = At<u16>(w, 0x48) >= pages;
+            return t;
         }
-        return false;
+        return {};
     }
     Floor ReadFloor() const {
         Floor f;
