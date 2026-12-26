@@ -43,25 +43,21 @@ on top as usual.
 
 ## Screenshots
 
-Top screen on the left, bottom screen on the right. Taken on PC; conversation from 0.7.2, All-Out Attack from 0.8.0, the rest from 0.4.0; 0.8.0 changed the battle and Persona pages.
+Top screen on the left, bottom screen on the right. Taken on PC with 0.11.1; the conversation is from 0.7.2 and the All-Out Attack from 0.8.0.
 
-| Title menu | Loading |
+| Title menu | Pause menu |
 |---|---|
-| ![Title menu on the bottom screen](docs/screenshots/title.jpg) | ![Loading page](docs/screenshots/loading.jpg) |
+| ![Title menu on the bottom screen](docs/screenshots/title.jpg) | ![The pause menu's entries on the bottom screen, its stripes on both](docs/screenshots/pause-menu.jpg) |
 | **Today** | **Weather** |
 | ![Date, weather, level, HP, SP, money and place](docs/screenshots/today.jpg) | ![Weather forecast](docs/screenshots/weather.jpg) |
+| **Shop** | **Conversation** |
+| ![The medicine shop above, its goods and prices below](docs/screenshots/shop.jpg) | ![The scene on the top screen; the speaker, the question and its answers on the bottom one](docs/screenshots/choices.jpg) |
 
-Conversation:
+Bottom screen only:
 
-![The scene on the top screen; the speaker, the question and its answers on the bottom one](docs/screenshots/choices.jpg)
-
-Battle commands (lower half of the bottom screen):
-
-<img src="docs/screenshots/battle-commands.jpg" alt="Battle command buttons" width="560">
-
-**All-Out Attack** (bottom screen)
-
-<img src="docs/screenshots/all-out.jpg" alt="Everyone who takes part in the All-Out Attack" width="380">
+| Velvet Room | All-Out Attack | Battle commands |
+|---|---|---|
+| ![A Persona's picture, stats, affinities and skills](docs/screenshots/velvet-room.jpg) | ![Everyone who takes part in the All-Out Attack](docs/screenshots/all-out.jpg) | ![Battle command buttons](docs/screenshots/battle-commands.jpg) |
 
 ## Install
 
