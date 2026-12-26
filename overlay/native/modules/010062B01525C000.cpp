@@ -60,6 +60,7 @@ struct Module {
     int waited{};              // samples of loading or black so far
     Fade fade;
     float cover{};             // how much of this screen is blacked out along with the top one
+    bool soft{};               // the calendar is on, or this screen still darkens behind it
     int linger{};              // samples left of the loading page, so that it never just flashes
     int gone{};                // samples since the floor went away
     int lost{};                // samples in no known place
@@ -74,7 +75,7 @@ struct Module {
     int unfold{}, folding{}, frame{-1}, ring{-1}; // of the message window: frames since it began to open and to close, its picture and its ring's
     Face leaving;            // the portrait the open window has
     int faceless{60};        // frames without a portrait
-    std::vector<uint8_t> alpha; u64 writing{}; int written{}, missed{}; // of the page's letters, that page, its frames so far and those without its letters
+    u64 writing{}; int written{}; // the page whose words show and its frames so far
     Talk talk, before_;       // the page being said (the last one stays for a moment), and the one before it
     Face face;
     struct Line { std::string text; bool name{}; };
@@ -148,10 +149,13 @@ struct Module {
     void Curtain(int now) {
         const auto live = [&](const char* key, int64_t v) { host.publish_i64(host.userdata, key, v); };
         const Fade& f = fade;
-        const bool lit = stage.calendar || stage.movie || stage.saves || stage.naming || talk.key || now == Choose || (now == Loading && waited);
-        cover += std::clamp((lit ? 0.0f : f.amount) - cover, -0.12f, 0.12f);
+        // The calendar comes and goes in the middle of the game's darkness: a plain fade of its own, once its many pictures are there.
+        if (stage.calendar) soft = true; else if (f.amount <= 0 || cover >= 1) soft = false;
+        const float pace = soft ? 0.06f : 0.12f;
+        const bool lit = (stage.calendar && now == Calendar && clock - entered > 24) || stage.movie || stage.saves || stage.naming || talk.key || now == Choose || (now == Loading && waited);
+        cover += std::clamp((lit ? 0.0f : f.amount) - cover, -pace, pace);
         const double shut = std::sin(cover * 1.5707963);
-        const bool flat = f.shape == Fade::Flat && cover > 0, wipe = f.shape == Fade::Wipe && cover > 0, iris = f.shape == Fade::Iris && cover > 0;
+        const bool flat = (soft || f.shape == Fade::Flat) && cover > 0, wipe = !soft && f.shape == Fade::Wipe && cover > 0, iris = !soft && f.shape == Fade::Iris && cover > 0;
         live("fade.white", f.white);
         live("fade.flat", flat); live("fade.level", std::lround(cover * 32) + (f.white ? 33 : 0));
         live("fade.wipe", wipe); live("fade.at", std::lround(1240 * (f.opening ? 1 - shut : shut - 1)));
@@ -174,12 +178,11 @@ struct Module {
     void ShowTalk(bool choosing) {
         const auto live = [&](const std::string& key, int64_t v) { host.publish_i64(host.userdata, key.c_str(), v); };
         const auto text = [&](const std::string& key, const std::string& v) { host.publish_text(host.userdata, key.c_str(), v.c_str()); };
-        const auto lines = [&](const std::string& prefix, const std::string& all, const std::vector<uint8_t>& alpha = {}) { // returns how many
+        const auto lines = [&](const std::string& prefix, const std::string& all, int alpha = 255) { // returns how many
             int n = 0;
-            size_t letter = 0;
             for (size_t at = 0; at <= all.size() && n < 3; ++n) {
                 const size_t end = std::min(all.find('\n', at), all.size());
-                text(prefix + std::to_string(n), Appearing(all.substr(at, end - at), alpha, letter));
+                text(prefix + std::to_string(n), Appearing(all.substr(at, end - at), alpha));
                 at = end + 1;
             }
             return n;
@@ -195,12 +198,12 @@ struct Module {
         if (!choosing && ring >= 0) { live("say.ringing", 1); text("say.ring", "module:p4g:next/" + std::to_string(ring)); }
         if (choosing || (told && written)) {
             const std::string said = told || Question() ? talk.text : "What will you do?";
-            const int count = lines("say.", said, choosing ? std::vector<uint8_t>{} : alpha);
+            const int count = lines("say.", said, choosing ? 255 : FadeIn(written));
             const std::string size = ".s" + std::to_string(TextSize(said, Letters(), 1120, 7, 4));
             for (int i = 0; i < count; ++i) live("say." + std::to_string(i) + size, 1);
             const bool named = told && !talk.speaker.empty();
             live("say.named", named);
-            if (named) text("say.name", talk.speaker);
+            if (named) text("say.name", Appearing(talk.speaker, choosing ? 255 : FadeIn(unfold - 17), "4B2A14")); // only as the window opens
         }
         if (!choosing && face.level && !before_.text.empty()) {
             text("prev.name", before_.speaker);
@@ -262,20 +265,11 @@ struct Module {
         before_ = t;
         while (heard.size() > Lines) { heard.erase(heard.begin()); if (latest) --latest; }
     }
-    /// The letters of the page fade in by the game's rule but in frames of this screen: reading the opacity
-    /// itself misses a step whenever the two do not meet.
+    /// The words of a page fade in as one, in frames of this screen.
     void Write(const Talk& now) {
         if (!now.key || !now.window) { writing = 0; return; } // the same words fade in anew next time
-        if (now.key != writing) { writing = now.key; written = missed = 0; }
-        if (written > 30) return; // long done
-        written = now.open ? written + 1 : 0;
-        const size_t count = LetterCount(now.text);
-        try { alpha = reader.Pace(now.at, count); } catch (const std::exception&) { alpha.clear(); }
-        if (alpha.empty()) { // still the letters of the page before, which do not count, or never the text's: do without
-            if (now.open && ++missed <= 3) written = 0;
-            alpha.assign(count, 255);
-        }
-        for (auto& a : alpha) a = uint8_t(std::min(255, a * written));
+        if (now.key != writing) { writing = now.key; written = 0; }
+        if (written < 30) written = now.open ? written + 1 : 0;
     }
     /// Picks the page for everything that is not play: title, films, loading, conversations.
     /// The window and its ring, frame by frame as the game moves them: it is seen from the eighth frame of its opening on, or at once without a portrait to load.

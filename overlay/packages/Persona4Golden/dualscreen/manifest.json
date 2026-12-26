@@ -1985,6 +1985,17 @@
       1,
       1
      ],
+     "src": "module:p4g:iris",
+     "tint": "#01FFFFFF"
+    },
+    {
+     "type": "image",
+     "rect": [
+      0,
+      0,
+      1,
+      1
+     ],
      "src": "module:p4g:say/0",
      "tint": "#01FFFFFF"
     },
@@ -3080,6 +3091,17 @@
       1,
       1
      ],
+     "src": "module:p4g:iris",
+     "tint": "#01FFFFFF"
+    },
+    {
+     "type": "image",
+     "rect": [
+      0,
+      0,
+      1,
+      1
+     ],
      "src": "module:p4g:say/0",
      "tint": "#01FFFFFF"
     },
@@ -4139,6 +4161,17 @@
        1
       ]
      }
+    },
+    {
+     "type": "image",
+     "rect": [
+      0,
+      0,
+      1,
+      1
+     ],
+     "src": "module:p4g:iris",
+     "tint": "#01FFFFFF"
     },
     {
      "type": "image",
@@ -5252,6 +5285,17 @@
        1
       ]
      }
+    },
+    {
+     "type": "image",
+     "rect": [
+      0,
+      0,
+      1,
+      1
+     ],
+     "src": "module:p4g:iris",
+     "tint": "#01FFFFFF"
     },
     {
      "type": "image",
@@ -12162,6 +12206,17 @@
       1,
       1
      ],
+     "src": "module:p4g:iris",
+     "tint": "#01FFFFFF"
+    },
+    {
+     "type": "image",
+     "rect": [
+      0,
+      0,
+      1,
+      1
+     ],
      "src": "module:p4g:say/0",
      "tint": "#01FFFFFF"
     },
@@ -12898,7 +12953,8 @@
      "max_lines": 1,
      "text": "",
      "bind_text": "say.name",
-     "need_bind": "say.named"
+     "need_bind": "say.named",
+     "color_markup": true
     },
     {
      "type": "label",
@@ -13155,6 +13211,17 @@
        1
       ]
      }
+    },
+    {
+     "type": "image",
+     "rect": [
+      0,
+      0,
+      1,
+      1
+     ],
+     "src": "module:p4g:iris",
+     "tint": "#01FFFFFF"
     },
     {
      "type": "image",
@@ -14521,6 +14588,17 @@
       1,
       1
      ],
+     "src": "module:p4g:iris",
+     "tint": "#01FFFFFF"
+    },
+    {
+     "type": "image",
+     "rect": [
+      0,
+      0,
+      1,
+      1
+     ],
      "src": "module:p4g:say/0",
      "tint": "#01FFFFFF"
     },
@@ -15522,6 +15600,17 @@
       1,
       1
      ],
+     "src": "module:p4g:iris",
+     "tint": "#01FFFFFF"
+    },
+    {
+     "type": "image",
+     "rect": [
+      0,
+      0,
+      1,
+      1
+     ],
      "src": "module:p4g:say/0",
      "tint": "#01FFFFFF"
     },
@@ -16397,6 +16486,17 @@
       1,
       1
      ],
+     "src": "module:p4g:iris",
+     "tint": "#01FFFFFF"
+    },
+    {
+     "type": "image",
+     "rect": [
+      0,
+      0,
+      1,
+      1
+     ],
      "src": "module:p4g:say/0",
      "tint": "#01FFFFFF"
     },
@@ -17060,6 +17160,17 @@
        1
       ]
      }
+    },
+    {
+     "type": "image",
+     "rect": [
+      0,
+      0,
+      1,
+      1
+     ],
+     "src": "module:p4g:iris",
+     "tint": "#01FFFFFF"
     },
     {
      "type": "image",
@@ -17899,6 +18010,17 @@
        1
       ]
      }
+    },
+    {
+     "type": "image",
+     "rect": [
+      0,
+      0,
+      1,
+      1
+     ],
+     "src": "module:p4g:iris",
+     "tint": "#01FFFFFF"
     },
     {
      "type": "image",
@@ -18858,7 +18980,8 @@
      "max_lines": 1,
      "text": "",
      "bind_text": "say.name",
-     "need_bind": "say.named"
+     "need_bind": "say.named",
+     "color_markup": true
     },
     {
      "type": "label",
@@ -19058,6 +19181,17 @@
        1
       ]
      }
+    },
+    {
+     "type": "image",
+     "rect": [
+      0,
+      0,
+      1,
+      1
+     ],
+     "src": "module:p4g:iris",
+     "tint": "#01FFFFFF"
     },
     {
      "type": "image",
@@ -19921,6 +20055,17 @@
        1
       ]
      }
+    },
+    {
+     "type": "image",
+     "rect": [
+      0,
+      0,
+      1,
+      1
+     ],
+     "src": "module:p4g:iris",
+     "tint": "#01FFFFFF"
     },
     {
      "type": "image",
@@ -21046,6 +21191,17 @@
        1
       ]
      }
+    },
+    {
+     "type": "image",
+     "rect": [
+      0,
+      0,
+      1,
+      1
+     ],
+     "src": "module:p4g:iris",
+     "tint": "#01FFFFFF"
     },
     {
      "type": "image",

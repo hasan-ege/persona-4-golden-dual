@@ -148,7 +148,7 @@ say=dict(bind_text='say.{i}',repeat=3)
 YUZ=pic(360,122,1024,1024,'face',need_bind='face.on',tint_bind='face.level',tint_colors=[f'#{min(255,i*32):02X}FFFFFF' for i in range(9)])
 GOZ=pic(360,122,1024,256,'lids',need_bind='lids.on',y_bind='lids.y',tint_bind='lids.level',tint_colors=[f'#{min(255,i*32):02X}FFFFFF' for i in range(9)])
 # line pitch and letter size in the game's proportion: capitals 29 high, 45 apart (1280x720)
-SOZ=[pic(0,756,1240,324,'say.frame',need_bind='say.on'),lab(66,796,70,7,'#FF4B2A14',760,bind_text='say.name',need_bind='say.named'),
+SOZ=[pic(0,756,1240,324,'say.frame',need_bind='say.on'),lab(66,796,70,7,'#FF4B2A14',760,bind_text='say.name',need_bind='say.named',color_markup=True),
  *[{**lab(80,858,84,z,B,1120,need_bind='say.{i}.s'+str(z),color_markup=True),**say,'repeat_dy':round(55*z/7)} for z in range(4,8)]]
 ro=dict(repeat=32,repeat_dy=110,scroll='choice')
 choose=[*zemin(None,[],430),YUZ,GOZ,*SOZ,
@@ -178,8 +178,8 @@ wait=[*load,
 pages=[('wait',wait),('home',home),('forecast',fc),('persona',per),('battle',fight),('choice',choose),('map',harita),('title',title),('start',start),('film',film),('loading',load),('talk',talk),('idle',idle),('calendar',cal)]
 # 60 Hz: the runtime draws every sample only while a group slides, so an invisible 1 px group never arrives
 for _,W in pages: W.append(box(0,0,1,1,'#01000000',anim={'group':'hz','bind':'hz','from':'fade','ms':5000,'easing':'linear','box':[0,0,1,1]}))
-# the window's frames stand on every page as an invisible dot: Eden Duo drops pictures not drawn for long, and the window cannot wait for them
-for _,W in pages: W+=[{'type':'image','rect':[0,0,1,1],'src':f'module:p4g:{k}','tint':'#01FFFFFF'} for k in(*(f'say/{i}' for i in(*range(10),*range(11,18))),*(f'next/{i}' for i in range(9)))]
+# the window's frames and the closing circle stand on every page as an invisible dot: Eden Duo drops pictures not drawn for long, and these cannot wait for theirs
+for _,W in pages: W+=[{'type':'image','rect':[0,0,1,1],'src':f'module:p4g:{k}','tint':'#01FFFFFF'} for k in('iris',*(f'say/{i}' for i in(*range(10),*range(11,18))),*(f'next/{i}' for i in range(9)))]
 # the game's fade, over everything: flat, a sliding curtain, a closing circle
 KB=dict(tint_bind='fade.white',tint_colors=['#FF000000','#FFFFFFFF'])
 KAR=[box(0,0,1240,1080,'#00000000',need_bind='fade.flat',tint_bind='fade.level',tint_colors=[f'#{i*255//32:02X}{c}' for c in('000000','FFFFFF') for i in range(33)]),
