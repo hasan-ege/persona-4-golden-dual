@@ -7,7 +7,7 @@ On dual-screen handhelds such as the AYN Thor it makes the game play like a DS g
 |---|---|
 | Title ID | `010062B01525C000` |
 | Game version | update v0.2.0, build `66B2B6D53549A636` (the only build it accepts) |
-| Companion | 0.11.1, `min_runtime` 22, native module (`android-arm64-v8a`, `linux-x86_64`) |
+| Companion | 0.11.2, `min_runtime` 22, native module (`android-arm64-v8a`, `linux-x86_64`) |
 | Status | early; see [Testing](#testing) |
 
 ## What the bottom screen shows
@@ -43,7 +43,7 @@ on top as usual.
 
 ## Screenshots
 
-Taken on PC with 0.11.1; the conversation is from 0.7.2, the All-Out Attack from 0.8.0. In battle only the bottom screen is shown, to avoid spoilers.
+Taken on PC with 0.11.1, the battle with 0.11.2; the conversation is from 0.7.2, the All-Out Attack from 0.8.0. In battle only the bottom screen is shown, to avoid spoilers.
 
 <p align="center">
   <img src="docs/screenshots/screens-today.webp" width="49%" alt="Date, weather, level, HP, SP, money and place">
@@ -81,7 +81,7 @@ any other play and is saved the next time you save. Keep a backup of your save.
 
 ## Testing
 
-- **PC (Eden Duo, Linux):** 0.11.1 in the medicine shop. 0.11.0 in the produce, trade and clothes shops, the Velvet Room (fusion search, two and three Persona fusion,
+- **PC (Eden Duo, Linux):** 0.11.2 in battles, alone and with three party members. 0.11.1 in the medicine shop. 0.11.0 in the produce, trade and clothes shops, the Velvet Room (fusion search, two and three Persona fusion,
   compendium), the list of saved games and the card selection. 0.10.0 on dungeon floors, in battles and on the Result screen, and in the pages of the pause menu; the
   Result page with four party members only with their data filled in by hand. 0.9.1 opening and closing the pause menu, compared with the top screen frame by frame. 0.9.0 in
   the three shops. 0.8.0 on the way into a dungeon and in battles with two party

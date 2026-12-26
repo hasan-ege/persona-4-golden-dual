@@ -481,13 +481,18 @@ struct Module {
             host.publish_text(host.userdata, (p + ".large").c_str(), ("module:p4g:row/900x138/e/" + std::to_string(large[menu.entries[i]])).c_str());
             host.publish_text(host.userdata, (p + ".small").c_str(), ("module:p4g:row/700x96/e/" + std::to_string(small[menu.entries[i]])).c_str());
         }
-        for (const auto& [name, is] : {std::pair{"ring", menu.mode == Mode::Ring}, {"skills", menu.mode == Mode::Skills}, {"stock", menu.mode == Mode::Personas}, {"rows", Rows(menu.mode)}, {"party", menu.mode == Mode::Ally}})
+        for (const auto& [name, is] : {std::pair{"ring", menu.mode == Mode::Ring}, {"skills", menu.mode == Mode::Skills}, {"stock", menu.mode == Mode::Personas}, {"rows", Rows(menu.mode)}, {"party", menu.mode == Mode::Ally}, {"aim", menu.mode == Mode::Target}})
             live(std::string("list.") + name, is);
         for (const auto& [key, button] : {std::pair{"drv.a", Button::A}, {"drv.b", Button::B}, {"drv.x", Button::X}, {"drv.y", Button::Y}, {"drv.l", Button::L}, {"drv.r", Button::R}}) live(key, press == button);
         live("drv.pending", press != Button::None);
         for (const auto& [name, mode] : {std::pair{"cmd", Mode::Ring}, {"atk", Mode::Skills}, {"sw", Mode::Personas}, {"en", Mode::Target}, {"ally", Mode::Ally},  {"ttl", Mode::Title}})
             if (menu.mode == mode && menu.cursor >= 0)
                 for (int i = menu.all ? 0 : menu.cursor, end = menu.all ? menu.count : i + 1; i < end; ++i) live(std::string(name) + "." + std::to_string(i) + ".sel", 1);
+        for (int n = 1; n <= 5; ++n) for (int i = 0; i < n; ++i) { // the enemies' buttons share the width
+            const auto p = "aim." + std::to_string(n) + "." + std::to_string(i);
+            const bool on = menu.mode == Mode::Target && menu.count == n, sel = on && (menu.all || menu.cursor == i);
+            live(p + ".on", on); live(p + ".sel", sel);
+        }
         host.publish_text(host.userdata, "act.aim", menu.all ? "All enemies" : "Tap an enemy");
         if (Rows(menu.mode)) { live("item." + std::to_string(menu.cursor) + ".sel", 1); live("item." + std::to_string(menu.cursor) + ".mark", menu.mode == Mode::Items); }
         for (const auto& o : last)

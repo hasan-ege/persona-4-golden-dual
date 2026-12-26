@@ -29,6 +29,7 @@ def nav(on):
         W+=[lab(x+206,970,80,7,Y if i==on else B,text=t,align='center'),box(x,965,413,100,'#00000000',on_tap=f'page.{i+1}')]
     return W
 def icons(x,y,i,c=B,**k): return {'type':'image','rect':[x,y,56,56],'src_bind':i,'tint':c,**k}
+def iki(n,f): return [*f(B,dict(need_bind=n+'.on',hide_bind=n+'.sel',hide_eq=1)),*f(K,dict(need_bind=n+'.sel'))] # the chosen row: black on yellow
 def press(x,y,w,h,t,on,act): return [card(x,y,w,h,DK,need_bind=on),lab(x+w//2,y,h,6,Y,text=t,align='center',need_bind=on),box(x,y,w,h,'#00000000',need_bind=on,on_tap=act)]
 home=[*zemin('home',[965],590,1065),pic(60,105,580,110,'date'),pic(670,152,150,64,'wday',Y),pic(70,268,420,120,'slot'),
  spr(985,60,190,190,'259',a='c'),pic(1005,80,150,150,'weather'),lab(1080,268,56,7,K,bind_text='weather.name',align='center'),
@@ -76,10 +77,9 @@ fight=[*YAKIN,*zemin('battle',[215,1080]),{**bg(''),'src':'module:p4g:fg/orders'
 sira=[]
 for i in range(6):
     x=30+i*199; w=187; n=f'turn.{i}'
-    if i==0: sira.append(card(x-6,58,w+12,134,RED,need_bind=n+'.on'))
-    sira+=[card(x,64,w,122,DK,need_bind=n+'.on'),box(x,64,w,8,Y,need_bind=n+'.ally'),box(x,64,w,8,RED,need_bind=n+'.enemy'),
-     {**lab(x+w//2,76,72,4,B,bind_text=n+'.name',need_bind=n+'.on',align='center'),'wrap_width':w-12,'max_lines':2,'line_gap':4},
-     lab(x+w//2,150,34,4,Y if i==0 else DIM,text='NOW' if i==0 else str(i+1),align='center',need_bind=n+'.on')]
+    sira+=[card(x,64,w,122,DK if i else B,need_bind=n+'.on'),box(x,64,w,8,Y,need_bind=n+'.ally'),box(x,64,w,8,RED,need_bind=n+'.enemy'),
+     {**lab(x+w//2,76,72,4,B if i else K,bind_text=n+'.name',need_bind=n+'.on',align='center'),'wrap_width':w-12,'max_lines':2,'line_gap':4},
+     lab(x+w//2,146,34,4,DIM if i else K,text='NOW' if i==0 else str(i+1),align='center',need_bind=n+'.on')]
 fight+=sira
 COL=[545+k*97 for k in range(7)]
 # the Persona under the cursor, in place of the turn order; its affinities in the enemies' columns
@@ -89,57 +89,63 @@ for i in range(8): fight.append(lab(275+(i%4)*236,68+(i//4)*36,34,4,B,226,bind_t
 for k in range(7):
     g=dict(align='center',bind_text=f'pk.a.{k}')
     fight+=[box(COL[k]-38,148,76,42,OR,need_bind=f'pk.wk.{k}'),lab(COL[k],146,46,5,K,need_bind=f'pk.wk.{k}',**g),lab(COL[k],146,46,5,GR,need_bind=f'pk.good.{k}',**g),lab(COL[k],146,46,5,B,need_bind='pk.on',hide_bind=f'pk.any.{k}',hide_eq=1,**g)]
-fight+=[lab(50,232,44,5,Y,text='Enemies')]+[spr(COL[k]-24,230,48,48,str(s),Y,'c') for k,s in enumerate(AFF)]
+fight+=[lab(58,232,44,5,Y,text='Enemies')]+[spr(COL[k]-24,230,48,48,str(s),Y,'c') for k,s in enumerate(AFF)]
 dus=[]
 for i in range(5):
     y=288; r=dict(y_bind=f'en.{i}.y') # the rows spread with the number of enemies; protections under the name
-    dus+=[lab(50,y,50,5,B,275,bind_text=f'en.{i}.name',need_bind=f'en.{i}.on',y_bind=f'en.{i}.ny'),lab(396,y,50,4,B,bind_text=f'en.{i}.stages',need_bind=f'en.{i}.on',align='right',color_markup=True,**r),
-     lab(50,y+42,36,5,'#FF7FE8FF',1130,bind_text=f'en.{i}.aid',need_bind=f'en.{i}.aid.l',**r),lab(50,y+30,20,3,'#FF7FE8FF',440,bind_text=f'en.{i}.aid',need_bind=f'en.{i}.aid.s',**r),
+    dus+=[box(40,y,1160,50,'#48FFD800',need_bind=f'en.{i}.sel',**r),box(40,y,8,50,Y,need_bind=f'en.{i}.sel',**r)]
+    dus+=[lab(58,y,50,5,B,267,bind_text=f'en.{i}.name',need_bind=f'en.{i}.on',y_bind=f'en.{i}.ny'),lab(396,y,50,4,B,bind_text=f'en.{i}.stages',need_bind=f'en.{i}.on',align='right',color_markup=True,**r),
+     lab(58,y+42,36,5,'#FF7FE8FF',1122,bind_text=f'en.{i}.aid',need_bind=f'en.{i}.aid.l',**r),lab(58,y+30,20,3,'#FF7FE8FF',432,bind_text=f'en.{i}.aid',need_bind=f'en.{i}.aid.s',**r),
      box(403,y+6,97,38,'#FF46E6F0',need_bind=f'en.{i}.down',**r),lab(451,y+6,38,4,K,text='DOWN',align='center',need_bind=f'en.{i}.down',**r)]
     for k in range(7):
         a=f'en.{i}.a.{k}'; wk=f'en.{i}.wk.{k}'
         dus+=[box(COL[k]-38,y+2,76,46,OR,need_bind=wk,**r),lab(COL[k],y,50,5,K,bind_text=a,need_bind=wk,align='center',**r),
                 lab(COL[k],y,50,5,B,bind_text=a,need_bind=f'en.{i}.on',hide_bind=wk,hide_eq=1,align='center',**r)]
-    dus+=[{'type':'rect','rect':[40,y,1160,50],'color':Y,'frame':4,'need_bind':f'en.{i}.sel',**r},
-            box(40,y,1160,50,'#00000000',need_bind='mode.target',on_tap='target.'+str(i),**r)]
-fight+=dus
+    dus+=[box(40,y,1160,50,'#00000000',need_bind='mode.target',on_tap='target.'+str(i),**r)]
+fight+=[{**bg(''),'src':'module:p4g:fg/orders','need_bind':'mode.target'},*dus]
 fight+=[lab(40,576,56,7,K,560,bind_text='act.title',need_bind='mode.on',hide_bind='mode.help',hide_eq=1),lab(40,576,56,6,K,920,bind_text='act.help',need_bind='mode.help'),lab(40,576,56,7,K,560,bind_text='act.aim',need_bind='mode.target'),
  *press(980,582,230,62,'Back','mode.back','back')]
 # the game's own order, from Attack on and down each column, so that Down moves down here too
 kom=[[],[]]; dgs=[[],[]]; yet=[[],[]]
 for j,(c,t) in enumerate(((3,'Attack'),(4,'Skill'),(5,'Persona'),(6,'Item'),(7,'Escape'),(0,'Analysis'),(1,'Tactics'),(2,'Guard'))):
     x=40+(j//4)*600; y=678+(j%4)*98; n=f'cmd.{c}'
-    kom[j//4]+=[card(x,y,570,86,Y,need_bind=n+'.on'),card(x,y,570,86,'#FFFF8A1E',need_bind=n+'.sel'),lab(x+285,y,86,8,K,text=t,align='center',need_bind=n+'.on'),
-            *([box(x,y,570,86,'#A01A1A1A',need_bind='cmd.alone')] if c==1 else []),box(x,y,570,86,'#00000000',need_bind=n+'.on',on_tap=f'command.{c}')]
+    kom[j//4]+=[card(x,y,570,86,DK,need_bind=n+'.on'),card(x,y,570,86,Y,need_bind=n+'.sel'),*iki(n,lambda c,g:[lab(x+285,y-9,86,8,c,text=t,align='center',**g)]),
+            *([box(x,y,570,86,'#A01A1A1A',need_bind='cmd.alone')] if c==1 else []),box(x-15,y-6,600,98,'#00000000',need_bind=n+'.on',on_tap=f'command.{c}')]
 for i in range(12):
     x=40+(i//6)*600; y=672+(i%6)*67; n=f'sw.{i}'
-    dgs[i//6]+=[card(x,y,570,58,DK,need_bind=n+'.on'),card(x,y,570,58,'#FFA88C00',need_bind=n+'.sel'),box(x,y,8,60,OR,need_bind=n+'.used'),
-            lab(x+24,y,60,6,B,390,bind_text=n+'.name',need_bind=n+'.on'),lab(x+556,y,60,5,Y,bind_text=n+'.lv',need_bind=n+'.on',align='right'),
-            box(x,y,570,60,'#00000000',need_bind=n+'.on',on_tap=f'switch.{i}')]
+    dgs[i//6]+=[card(x,y,570,58,DK,need_bind=n+'.on'),card(x,y,570,58,Y,need_bind=n+'.sel'),box(x,y,8,60,OR,need_bind=n+'.used'),
+            *iki(n,lambda c,g:[lab(x+24,y-4,60,6,c,390,bind_text=n+'.name',**g),lab(x+556,y-2,60,5,Y if c==B else K,bind_text=n+'.lv',align='right',**g)]),
+            box(x-15,y-4,600,67,'#00000000',need_bind=n+'.on',on_tap=f'switch.{i}')]
 for i in range(8):
     x=40+(i//4)*600; y=678+(i%4)*98; n=f'atk.{i}'
-    yet[i//4]+=[card(x,y,570,86,DK,need_bind=n+'.on'),card(x,y,570,86,'#FFE66A00',need_bind=n+'.best'),
-     icons(x+14,y+15,n+'.icon',Y,need_bind=n+'.on',hide_bind=n+'.best',hide_eq=1),icons(x+14,y+15,n+'.icon',Y,need_bind=n+'.best'),lab(x+84,y,86,6,B,285,bind_text=n+'.name',need_bind=n+'.on'),
-     lab(x+556,y,86,5,B,bind_text=n+'.cost',need_bind=n+'.on',hide_bind=n+'.best',hide_eq=1,align='right'),
-     lab(x+556,y+4,42,5,Y,text='WEAK!',need_bind=n+'.best',align='right'),lab(x+556,y+44,38,4,B,bind_text=n+'.cost',need_bind=n+'.best',align='right'),
-     box(x,y,570,86,'#A01A1A1A',need_bind=n+'.poor'),box(x,y,570,86,'#A01A1A1A',need_bind=n+'.bad'),
-     {'type':'rect','rect':[x,y,570,86],'color':Y,'frame':5,'need_bind':n+'.sel'},box(x,y,570,86,'#00000000',need_bind=n+'.on',on_tap=f'attack.{i}')]
+    yet[i//4]+=[card(x,y,570,86,DK,need_bind=n+'.on'),card(x,y,570,86,Y,need_bind=n+'.sel'),
+     *iki(n,lambda c,g:[icons(x+14,y+15,n+'.icon',Y if c==B else K,**g),lab(x+84,y-6,86,6,c,285,bind_text=n+'.name',**g),lab(x+556,y-5,86,5,c,bind_text=n+'.cost',align='right',**g)]),
+     box(x+376,y+24,74,38,OR,need_bind=n+'.best'),lab(x+413,y+20,38,4,K,text='Weak',align='center',need_bind=n+'.best'),
+     box(x,y,570,86,'#A01A1A1A',need_bind=n+'.poor'),box(x,y,570,86,'#A01A1A1A',need_bind=n+'.bad'),box(x-15,y-6,600,98,'#00000000',need_bind=n+'.on',on_tap=f'attack.{i}')]
 def belir(W,b,ms=150): return [{**w,'anim':{'group':b,'bind':b,'from':'fade','ms':ms,'easing':'linear','box':[24,654,1192,426]}} for w in W]
 for b,L in(('list.ring',kom),('list.stock',dgs),('list.skills',yet)): fight+=belir(L[0]+L[1],b)
 bas=len(fight); re=dict(repeat=64,repeat_dy=80,scroll='item')
 fight+=[{**card(52,668,1120,66,DK,need_bind='item.{i}.on'),**re},{**card(52,668,1120,66,Y,need_bind='item.{i}.sel'),**re},
  {**spr(70,673,56,56,'63',a='c',need_bind='item.{i}.icon',hide_bind='item.{i}.sel',hide_eq=1),**re},{**spr(70,673,56,56,'63',K,'c',need_bind='item.{i}.mark'),**re}]
 for c,g in((B,dict(need_bind='item.{i}.on',hide_bind='item.{i}.sel',hide_eq=1)),(K,dict(need_bind='item.{i}.sel'))):
-    fight+=[{**lab(144,668,66,7,c,560,bind_text='item.{i}.name',**g),**re},{**lab(1150,668,66,7,c,bind_text='item.{i}.count',align='right',**g),**re}]
+    fight+=[{**lab(144,661,66,7,c,560,bind_text='item.{i}.name',**g),**re},{**lab(1150,661,66,7,c,bind_text='item.{i}.count',align='right',**g),**re}]
 fight+=[{**box(52,660,1120,80,'#00000000',need_bind='item.{i}.on',on_tap='row',payload='{i}'),**re}]
 fight[bas:]=belir(fight[bas:],'list.rows'); bas=len(fight)
-for i in range(4):
-    x=40+(i%2)*600; y=690+(i//2)*180; n=f'ally.{i}'
-    fight+=[card(x,y,570,150,DK,need_bind=n+'.on'),card(x,y,570,150,Y,need_bind=n+'.sel')]
+for i in range(4): # one below the other: up and down go through them in this order in the game
+    x=40; y=678+i*98; n=f'ally.{i}'
+    fight+=[card(x,y,1170,86,DK,need_bind=n+'.on'),card(x,y,1170,86,Y,need_bind=n+'.sel')]
     for c1,c2,c3,g in((B,OR,GR,dict(need_bind=n+'.on',hide_bind=n+'.sel',hide_eq=1)),(K,K,K,dict(need_bind=n+'.sel'))):
-        fight+=[lab(x+30,y+12,70,8,c1,500,bind_text=n+'.name',**g),lab(x+30,y+86,50,6,c2,bind_text=n+'.hp',**g),lab(x+370,y+86,50,6,c3,bind_text=n+'.sp',**g)]
-    fight+=[box(x,y,570,150,'#00000000',need_bind=n+'.on',on_tap=f'ally.{i}')]
-fight[bas:]=belir(fight[bas:],'list.party')
+        fight+=[lab(x+30,y-9,86,8,c1,500,bind_text=n+'.name',**g),lab(x+850,y-6,86,6,c2,bind_text=n+'.hp',align='right',**g),lab(x+1140,y-6,86,6,c3,bind_text=n+'.sp',align='right',**g)]
+    fight+=[box(x,y-6,1170,98,'#00000000',need_bind=n+'.on',on_tap=f'ally.{i}')]
+fight[bas:]=belir(fight[bas:],'list.party'); bas=len(fight)
+for a in range(1,6): # the enemies once more below, side by side as they stand: the game goes left and right through them, and the rows above are thin for a finger
+    w=(1190-20*a)//a
+    for i in range(a):
+        x=35+i*(w+20); n=f'aim.{a}.{i}'
+        fight+=[card(x,690,w,220,DK,need_bind=n+'.on'),card(x,690,w,220,Y,need_bind=n+'.sel'),
+                *iki(n,lambda c,g:[{**lab(x+w//2,682,220,7,c,bind_text=f'en.{i}.name',align='center',**g),'wrap_width':w-20,'max_lines':3}]),
+                box(x-10,680,w+20,240,'#00000000',need_bind=n+'.on',on_tap=f'target.{i}')]
+fight[bas:]=belir(fight[bas:],'list.aim')
 MX,MY=60,158
 def mark(n,x,y,s,**k): return {'type':'image','rect':[x,y,s,s],'src':f'module:p4g:mark/{n}','tint':B,**k}
 harita=[*zemin('page',[150],930),lab(60,30,80,9,K,1120,bind_text='place'),
@@ -248,7 +254,7 @@ def magaza(ad,susler,tabela,yazi,secim,vurgu,plaka,pano,kenar):
         lab(50,856,50,6,B,560,bind_text='sh.v.0',need_bind='sh.v.on',color_markup=True),lab(640,856,50,6,B,550,bind_text='sh.v.1',need_bind='sh.v.on',color_markup=True),
         lab(50,906,44,5,vurgu,560,bind_text='sh.worn',need_bind='sh.worn.on'),lab(1190,906,44,5,vurgu,560,bind_text='sh.fits',need_bind='sh.fits.on',align='right')]
     W+=[*dugme(24,980,300,78,{'text':'Back'},'sh.back','back'),*dugme(916,980,300,78,{'text':'OK'},'sh.fine','fine')]
-    for i in range(3): W+=dugme(24+i*404,980,384,78,{'bind_text':f'opt.{i}.text'},f'sh.ask.{i}','choice',payload=str(i))+[{'type':'rect','rect':[24+i*404,980,384,78],'color':B,'frame':6,'need_bind':f'sh.pick.{i}'}]
+    for i in range(3): W+=dugme(24+i*404,980,384,78,{'bind_text':f'opt.{i}.text'},f'sh.ask.{i}','choice',payload=str(i))+[card(24+i*404,980,384,78,B,need_bind=f'sh.pick.{i}'),lab(216+i*404,980,78,7,K,364,bind_text=f'opt.{i}.text',align='center',need_bind=f'sh.pick.{i}')]
     return W
 # a battle's result: the top screen has the gains, this one how the party stands and what is left to the next level
 sonuc=[*zemin('page',[150],930),lab(60,30,80,9,K,text='Next level')]
