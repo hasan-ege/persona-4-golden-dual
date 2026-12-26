@@ -32,8 +32,8 @@ int main() {
     CHECK(filled({0xF2, 0x44, 0x02, 0x01}) == "\xF2\x44\x02\x01" && filled({0xF1, 0x21, 'x', 0x82, 0xC3}) == "\xF1\x21x*"); // an unset word stays: the line is then left to the top screen
     CHECK(Plain("\x82\x6D\x82\x81 \x82\x50\x81\x40x\x81") == "Na 1 x?");
     // A tap puts the cursor on the row and confirms it only once the game has kept it there.
-    const auto run = [](int from, int goal, int kept, int closes, int& presses) {
-        Drive d; d.Start(Mode::Ring, goal); int cursor = from, writes = 0; presses = 0;
+    const auto run = [](int from, int goal, int kept, int closes, int& presses, bool confirm = true) {
+        Drive d; d.Start(Mode::Ring, goal, confirm); int cursor = from, writes = 0; presses = 0;
         for (int i = 0; i < 60 && d.Active(); ++i)
             presses += d.Step(i >= closes ? Mode::Target : Mode::Ring, cursor, [&](int g) { ++writes; cursor = kept < 0 ? g : kept; return true; }) == Button::A;
         return !d.Active() && writes == (from != goal);
@@ -41,6 +41,7 @@ int main() {
     int n = 0;
     CHECK(run(3, 0, -1, 9, n) && n == 1);
     CHECK(run(3, 3, -1, 9, n) && n == 1);   // there already
+    CHECK(run(3, 0, -1, 60, n, false) && n == 0); // only shown
     CHECK(run(3, 1, 3, 9, n) && n == 0);    // the game puts it back: nothing is pressed
     CHECK(run(3, 0, -1, 2, n) && n == 0);   // the menu changed meanwhile
     CHECK(run(3, 3, -1, 60, n) && n == 2);  // the press was swallowed: once more, and no further
@@ -63,6 +64,7 @@ int main() {
         const auto hero = LeftToRight({225, 550}, foes), friend_ = LeftToRight({-300, -800}, foes);
         CHECK(hero[1] < hero[2] && hero[2] < hero[0] && friend_[0] < friend_[1]);
     }
+    CHECK(DiscAt(-1) == 0 && DiscAt(0) == 0 && DiscAt(10) == 320 && DiscAt(18) < 1163 && DiscAt(20) > 1170 && ShutAt(0) < 0.001f && std::abs(ShutAt(15) - 0.646f) < 0.01f && ShutAt(30) == 1); // 1163: from its middle to the far corner
     CHECK(WhiteOut(0) == 0 && WhiteOut(57) == 0 && WhiteOut(147) == 0.5f && WhiteOut(171) == 1 && WhiteOut(900) == 1);
     // What the game wrote for a Miss Gene that was knocked down after Matarukaja and Marakukaja, for a raised shield, and for lowered stages.
     Bytes status(0x26); status[0xE] = 0x10; status[0x14] = 0x0B; status[0x1C] = 0x11; status[0x1D] = 0x10;

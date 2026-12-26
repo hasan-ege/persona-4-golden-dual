@@ -22,6 +22,7 @@
 //   module:p4g:face/<who_expression_clothes>  a portrait the game has open, copied out of its memory (Keep)
 //   module:p4g:next                      the message window's ring, "press to go on"
 //   module:p4g:tunnel/<n>               frame n of the tunnel into a dungeon with its coloured edges, 9 the light before them (white, to tint)
+//   module:p4g:disc                      to tint: a disc, radius 600
 //   module:p4g:iris                      to tint: the lower edge of a round hole, radius 1200, centre 732 px above the picture
 //   module:p4g:row/<w>x<h>/<l|c|r|e>/<n.n.n>  sheet sprites side by side in a w x h picture; from 1000
 //                                        on they are the title screen's (data_e.cpk -> title/title.bin)
@@ -307,6 +308,7 @@ public:
         if (uint32_t n{}; key.starts_with("next/") && p3p_art::Number(key.substr(5), 10, 8, n)) { Next(n, out); return true; }
         if (uint32_t n{}; key.starts_with("say/") && p3p_art::Number(key.substr(4), 10, 17, n)) { Window(n, out); return true; }
         if (key == "iris") { Iris(out); return true; }
+        if (key == "disc") { Disc(out); return true; }
         if (uint32_t n{}; key.starts_with("lines/") && p3p_art::Number(key.substr(6), 10, 3, n)) { Lines(float(n) / 4, out); return true; }
         if (key == "eq") return Equaliser(out);
         if (uint32_t n{}; (key.starts_with("sweep/i") || key.starts_with("sweep/o")) && p3p_art::Number(key.substr(7), 10, 20, n)) return Sweep(key[6] == 'o', n, out);
@@ -482,6 +484,13 @@ public:
         return out;
     }
 private:
+    static void Disc(Image& out) {
+        constexpr int R = 600;
+        out = {2 * R, 2 * R, std::vector<uint8_t>(size_t(4) * R * R * 4, 255)};
+        for (int y = 0; y < 2 * R; ++y)
+            for (int x = 0; x < 2 * R; ++x)
+                out.rgba[(size_t(y) * 2 * R + x) * 4 + 3] = uint8_t(std::lround(255 * std::clamp(R - std::hypot(x + 0.5 - R, y + 0.5 - R), 0.0, 1.0)));
+    }
     static void Iris(Image& out) {
         constexpr int W = 1900, H = 468, Above = 732;
         out.w = W; out.h = H; out.rgba.assign(size_t(W) * H * 4, 255);

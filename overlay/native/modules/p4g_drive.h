@@ -12,7 +12,8 @@ class Drive {
 public:
     static constexpr int Settle = 2; // samples for the game to see the new cursor
     static constexpr int Again = 24; // samples a confirmed menu may stay up
-    void Start(Mode mode, int goal) { *this = {}; mode_ = mode; goal_ = goal; }
+    /// Without `confirm` the cursor only goes there.
+    void Start(Mode mode, int goal, bool confirm = true) { *this = {}; mode_ = mode; goal_ = goal; confirm_ = confirm; }
     bool Active() const { return mode_ != Mode::None; }
     /// `move(goal)` writes the game's cursor.
     template <class Move>
@@ -21,6 +22,7 @@ public:
         if (mode != mode_) { *this = {}; return Button::None; }
         if (wait_ > 0) { --wait_; return Button::None; }
         if (cursor == goal_) {
+            if (!confirm_) { *this = {}; return Button::None; }
             if (pressed_) *this = {}; else { pressed_ = true; wait_ = Again; }
             return Button::A;
         }
@@ -32,6 +34,6 @@ public:
 private:
     Mode mode_{Mode::None};
     int goal_{}, wait_{};
-    bool moved_{}, pressed_{};
+    bool moved_{}, pressed_{}, confirm_{true};
 };
 } // namespace p4g

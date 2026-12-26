@@ -283,9 +283,15 @@ struct Scene {
     int title{-1}, cursor{}; uint64_t at{};
     bool field{}, calendar{}, movie{}, saves{}, naming{}, event{}, loading{}, black{};
     Tunnel tunnel;
+    int panel{};                 // the list of saved games: 0 not up, 1 to 4 opening, 5 to 9 up, 10 closing
     int noise{};                 // how strong the static of a skipped scene is, 0 to 10
     std::array<float, 4> bands{}; // its rolling bands, in the game's 544 lines
 };
+/// The list of saved games opens with a yellow disc on black: its radius on this screen `n` samples after the start.
+/// Measured on the top screen, 1.65 n^2 at 640 px across; it covers this screen from the 19th on.
+inline int DiscAt(int n) { return n <= 0 ? 0 : int(std::lround(3.2 * n * n)); }
+/// How dark that list is `n` samples after it starts to close; measured too.
+inline float ShutAt(int n) { const float left = std::clamp(1 - float(n) / 30, 0.0f, 1.0f); return 1 - left * std::sin(left * 1.5707963f); }
 /// How far the game has blacked out the top screen, and in which of its three shapes.
 struct Fade {
     enum Shape { Flat = 1, Wipe = 2, Iris = 3 };
@@ -868,6 +874,7 @@ public:
             else if (name == "field root") s.field = true;
             else if (name == "Calendar" || name == "cldDayChange" || name == "cldTimeChange") s.calendar = true; // the day or the time changes
             else if (name == "mcProc") s.saves = true;
+            else if (name == "mc_panel" && work) s.panel = Get<u16>(work + 0x3532);
             else if (name == "nameEntry") s.naming = true;
             else if (name == "evtEvent") s.event = true;
             else if (name == "skip noise") {

@@ -82,14 +82,17 @@ for i in range(6):
      lab(x+w//2,146,34,4,DIM if i else K,text='NOW' if i==0 else str(i+1),align='center',need_bind=n+'.on')]
 fight+=sira
 COL=[545+k*97 for k in range(7)]
-# the Persona under the cursor, in place of the turn order; its affinities in the enemies' columns
-fight+=[card(20,10,1200,186,DK,need_bind='pk.on'),pic(20,10,240,186,'pk.pic',need_bind='pk.on'),*(lab(*r,bind_text='pk.'+n,need_bind='pk.on') for n,r in dict(name=(275,16,50,7,Y,325),lv=(608,16,50,5,B),hp=(275,150,40,3,OR),sp=(396,150,40,3,GR)).items())] # an unpublished text would show as a dash
+# the Persona under the cursor, in place of the turn order and the enemies; a tag on what hits a weakness
+fight+=[card(20,10,1200,186,DK,need_bind='pk.on'),pic(20,10,240,186,'pk.pic',need_bind='pk.on'),*(lab(*r,bind_text='pk.'+n,need_bind='pk.on') for n,r in dict(name=(275,16,50,7,Y,325),lv=(608,16,50,5,B),hp=(275,138,46,5,OR),sp=(480,138,46,5,GR)).items())] # an unpublished text would show as a dash
 for k,t in enumerate(STAT): fight+=[lab(742+k*94,16,50,4,Y,text=t,need_bind='pk.on'),lab(830+k*94,16,50,5,B,bind_text=f'pk.st.{k}',align='right',need_bind='pk.on')]
-for i in range(8): fight.append(lab(275+(i%4)*236,68+(i//4)*36,34,4,B,226,bind_text=f'sk.{i}.name',need_bind=f'sk.{i}.on'))
+for i in range(8):
+    x=40+(i//4)*600; y=228+(i%4)*77; n=f'sk.{i}'; g=dict(need_bind=n+'.on')
+    fight+=[card(x,y,570,68,DK,**g),icons(x+10,y+6,n+'.icon',Y,**g),lab(x+80,y-5,68,6,B,290,bind_text=n+'.name',**g),lab(x+556,y-4,68,5,B,bind_text=n+'.cost',align='right',**g),
+            box(x+376,y+15,74,38,OR,need_bind=n+'.best'),lab(x+413,y+11,38,4,K,text='Weak',align='center',need_bind=n+'.best')]
 for k in range(7):
-    g=dict(align='center',bind_text=f'pk.a.{k}')
-    fight+=[box(COL[k]-38,148,76,42,OR,need_bind=f'pk.wk.{k}'),lab(COL[k],146,46,5,K,need_bind=f'pk.wk.{k}',**g),lab(COL[k],146,46,5,GR,need_bind=f'pk.good.{k}',**g),lab(COL[k],146,46,5,B,need_bind='pk.on',hide_bind=f'pk.any.{k}',hide_eq=1,**g)]
-fight+=[lab(58,232,44,5,Y,text='Enemies')]+[spr(COL[k]-24,230,48,48,str(s),Y,'c') for k,s in enumerate(AFF)]
+    x=355+k*130; g=dict(align='center',bind_text=f'pk.a.{k}')
+    fight+=[spr(x-76,76,48,48,str(AFF[k]),Y,'c',need_bind='pk.on'),box(x-26,79,72,42,OR,need_bind=f'pk.wk.{k}'),lab(x+10,74,46,5,K,need_bind=f'pk.wk.{k}',**g),lab(x+10,74,46,5,GR,need_bind=f'pk.good.{k}',**g),lab(x+10,74,46,5,B,need_bind='pk.on',hide_bind=f'pk.any.{k}',hide_eq=1,**g)]
+fight+=[lab(58,232,44,5,Y,text='Enemies',hide_bind='pk.on',hide_eq=1)]+[spr(COL[k]-24,230,48,48,str(s),Y,'c',hide_bind='pk.on',hide_eq=1) for k,s in enumerate(AFF)]
 dus=[]
 for i in range(5):
     y=288; r=dict(y_bind=f'en.{i}.y') # the rows spread with the number of enemies; protections under the name
@@ -286,6 +289,10 @@ kayitlar=[bg('menu'),{**box(0,114,1240,142,'#F0141414',need_bind='slot.{i}.sel')
  {**lab(89,132,106,14,K,bind_text='slot.{i}.n',align='center'),**r},{**lab(190,120,64,8,B,460,bind_text='slot.{i}.date',**g),**r},{**lab(1204,120,64,6,B,560,bind_text='slot.{i}.time',align='right',**g),**r},
  {**lab(190,184,60,7,B,640,bind_text='slot.{i}.place',**g),**r},{**lab(1204,184,60,6,B,360,bind_text='slot.{i}.who',align='right',**g),**r},
  {**box(0,110,1240,150,'#00000000',on_tap='slot',payload='{i}'),**r},card(-14,18,760,78,'#FF2A2A2E'),lab(40,18,78,8,Y,680,text='Saved data'),card(940,18,280,78,'#FF2A2A2E'),lab(1080,18,78,7,B,align='center',text='Back'),box(920,0,320,108,'#00000000',on_tap='back')]
+kayitlar[1:]=[{**w,'anim':{'group':'save.list','bind':'save.list','from':'fade','ms':130,'easing':'linear','box':[0,0,1240,1080]}} for w in kayitlar[1:]]
+# the game's way in: a yellow disc grows on black from the left, then the plain yellow turns into the page's ground
+kayitlar+=[box(0,0,1240,1080,'#FF000000',need_bind='save.open'),{'type':'image','rect':[-310,69,1200,1200],'pivot':[600,600],'src':'module:p4g:disc','tint':'#FFFFF921','need_bind':'save.open','scale_bind':'save.disc'},
+ box(0,0,1240,1080,'#00FFF921',tint_bind='save.glow',tint_colors=[f'#{i*255//32:02X}FFF921' for i in range(33)])]
 # the page of the Persona chosen in the list, or on the card, on the top screen
 def kisi(vurgu,plaka,cizgi,bar):
     g=dict(need_bind='pk.on')
@@ -314,7 +321,7 @@ pages=[('wait',wait),('home',home),('forecast',fc),('persona',per),('battle',fig
 # 60 Hz: the runtime draws every sample only while a group slides, so an invisible 1 px group never arrives
 for _,W in pages: W.append(box(0,0,1,1,'#01000000',anim={'group':'hz','bind':'hz','from':'fade','ms':5000,'easing':'linear','box':[0,0,1,1]}))
 # the closing circle stands on every page as an invisible dot: Eden Duo drops pictures not drawn for long, and it cannot wait for its
-for _,W in pages: W+=[{'type':'image','rect':[0,0,1,1],'src':f'module:p4g:{k}','tint':'#01FFFFFF'} for k in('iris',*(f'say/{i}' for i in(*range(10),*range(11,18))),*(f'next/{i}' for i in range(9)),*(f'lines/{i}' for i in range(4)),*(f'sweep/i{i}' for i in range(3,18)),*(f'sweep/o{i}' for i in range(8)),*(f'stripe/{i}' for i in('base','wave','shade')))]
+for _,W in pages: W+=[{'type':'image','rect':[0,0,1,1],'src':f'module:p4g:{k}','tint':'#01FFFFFF'} for k in('iris','disc',*(f'say/{i}' for i in(*range(10),*range(11,18))),*(f'next/{i}' for i in range(9)),*(f'lines/{i}' for i in range(4)),*(f'sweep/i{i}' for i in range(3,18)),*(f'sweep/o{i}' for i in range(8)),*(f'stripe/{i}' for i in('base','wave','shade')))]
 # the game's fade, over everything: flat, a sliding curtain, a closing circle
 KB=dict(tint_bind='fade.white',tint_colors=['#FF000000','#FFFFFFFF'])
 # while pages of the pause menu come and go: the backdrop above, the stripes and the arrow ahead of them (the game's own movements)
@@ -354,6 +361,6 @@ M={'format':1,'title_id':'010062B01525C000','name':'Persona 4 Golden Dual','min_
   **{'press.'+b:{'kind':'button','button':v,'frames':5,'enabled_bind':'drv.'+b} for b,v in BTN.items()}},
  'enforce':[{'action':'press.'+b,'every_ms':1} for b in BTN],'enforce_gate':{'point':'drv.pending','max':1},
  'haptics':{'enabled':True,'respect_system':True,'tap':'click'},
- 'pages':[{'id':n,'title':n.upper(),'widgets':W,**({'scrolls':[{'id':SCROLL[n][0],'rect':SCROLL[n][1],'count_bind':SCROLL[n][2],**({'follow_bind':SCROLL[n][4]} if len(SCROLL[n])>4 else {}),'row_h':SCROLL[n][3],'bar':Y,'bar_track':'#33FFFFFF','bar_w':8}]} if n in SCROLL else {})} for n,W in pages],
- 'page_binds':[{'point':'ui.page','equals':i+plain,'when_equal':{'page':n,**({'transition':'fade','duration_ms':130} if not plain and n not in('battle','choice','rush','tunnel') else {})}} for plain in(0,32) for i,(n,_) in enumerate(pages)]}
+ 'pages':[{'id':n,'title':n.upper(),'widgets':W,**({'scrolls':[{'id':SCROLL[n][0],'rect':SCROLL[n][1],'count_bind':SCROLL[n][2],**({'follow_bind':SCROLL[n][4]} if len(SCROLL[n])>4 else {}),'row_h':SCROLL[n][3],'bar':Y if n!='saves' else '#00000000','bar_track':'#33FFFFFF' if n!='saves' else '#00000000','bar_w':8}]} if n in SCROLL else {})} for n,W in pages],
+ 'page_binds':[{'point':'ui.page','equals':i+plain,'when_equal':{'page':n,**({'transition':'fade','duration_ms':300 if n in('title','start') else 130} if not plain and n not in('battle','choice','rush','tunnel') else {})}} for plain in(0,32) for i,(n,_) in enumerate(pages)]}
 json.dump(M,open(G+'manifest.json','w'),indent=1); open(G+'p4g_font.txt','w').write('P4GFONT\n')
