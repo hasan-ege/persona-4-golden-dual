@@ -12,7 +12,7 @@ constexpr char Build[] = "66B2B6D53549A6364A43F69E282E3882F4D7028E00000000000000
 constexpr u64 Title = UINT64_C(0x010062B01525C000);
 enum Page { Wait, Home, Forecast, Personas, Fight, Choose, Map, Title_, Start, Film, Loading, Talking, Idle, Calendar }; // the manifest's page order
 constexpr int ForecastDays = 14;
-enum Hidden : u32 { HideDate = 1, HidePlace = 2, HideMap = 4, HideCommands = 8, HideChoice = 16, HideTitle = 32, HideTalk = 64 }; // bits tested by the load plan's hooks
+enum Hidden : u32 { HideDate = 1, HidePlace = 2, HideMap = 4, HideCommands = 8, HideChoice = 16, HideTitle = 32 }; // bits tested by the load plan's hooks
 
 // Sprites of the game's menu sheet (c_main01x2.spr).
 int WeatherIcon(int w) { static constexpr int icon[8]{260, 262, 261, 264, 261, 263, 263, 258}; return icon[w]; }
@@ -236,8 +236,7 @@ struct Module {
     std::string Sky(int day, bool lit) const {
         return "module:p4g:sky/" + std::to_string(WeatherIcon(reader.Weather(day, 1))) + "." + std::to_string(WeatherIcon(reader.Weather(day, 4))) + (lit ? ".1" : ".0");
     }
-    /// Whether the message window is this screen's: always in a conversation, so that it does not flash while it
-    /// opens. Not a line that could not be read.
+    /// Whether this is a conversation, also while its window opens. Not a line that could not be read.
     bool Told() const {
         if (menu.mode == Mode::Choice) return talk.window && !talk.text.empty();
         return scene == Talking && !stage.saves && !stage.naming && (!talk.key || (talk.window && !talk.text.empty()));
@@ -330,8 +329,7 @@ struct Module {
         const bool mirrored = menu.mode == Mode::Ring || menu.mode == Mode::Skills || menu.mode == Mode::Personas || Rows(menu.mode) || menu.mode == Mode::Target || menu.mode == Mode::Ally;
         Hide((view == Home ? HideDate | HidePlace : view == Map ? HideDate | HidePlace | HideMap : view == Fight && mirrored ? HideCommands : 0) |
              (stage.title >= 24 ? HideTitle : 0) | // 24 to 27: the licences, over the menu
-             (Told() ? HideTalk : 0) |
-             (!unread ? HideChoice : 0)); // armed beforehand, or the box would flash while it opens
+             (!unread && !Told() ? HideChoice : 0)); // a conversation stays whole on the top screen, next to its scene; other choices are armed beforehand, or the box would flash while it opens
         const auto live = [&](const std::string& key, int64_t v) { host.publish_i64(host.userdata, key.c_str(), v); };
         const int now = menu.mode == Mode::Choice ? int(Choose) : scene >= 0 ? scene : view;
         live("ui.page", now);
