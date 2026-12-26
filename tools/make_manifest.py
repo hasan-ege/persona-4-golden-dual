@@ -73,7 +73,8 @@ fight+=[lab(50,232,44,5,Y,text='Enemies')]+[spr(COL[k]-24,230,48,48,str(s),Y,'c'
 dus=[]
 for i in range(5):
     y=288+i*53
-    dus.append(lab(50,y,50,5,B,430,bind_text=f'en.{i}.name',need_bind=f'en.{i}.on'))
+    dus+=[lab(50,y,50,5,B,275,bind_text=f'en.{i}.name',need_bind=f'en.{i}.on'),lab(396,y,50,4,B,bind_text=f'en.{i}.stages',need_bind=f'en.{i}.on',align='right',color_markup=True),
+     box(403,y+6,97,38,'#FF46E6F0',need_bind=f'en.{i}.down'),lab(451,y+6,38,4,K,text='DOWN',align='center',need_bind=f'en.{i}.down')]
     for k in range(7):
         a=f'en.{i}.a.{k}'; wk=f'en.{i}.wk.{k}'
         dus+=[box(COL[k]-38,y+2,76,46,OR,need_bind=wk),lab(COL[k],y,50,5,K,bind_text=a,need_bind=wk,align='center'),
@@ -88,7 +89,7 @@ kom=[[],[]]; dgs=[[],[]]; yet=[[],[]]
 for j,(c,t) in enumerate(((3,'Attack'),(4,'Skill'),(5,'Persona'),(6,'Item'),(7,'Escape'),(0,'Analysis'),(1,'Tactics'),(2,'Guard'))):
     x=40+(j//4)*600; y=678+(j%4)*98; n=f'cmd.{c}'
     kom[j//4]+=[card(x,y,570,86,Y,need_bind=n+'.on'),card(x,y,570,86,'#FFFF8A1E',need_bind=n+'.sel'),lab(x+285,y,86,8,K,text=t,align='center',need_bind=n+'.on'),
-            box(x,y,570,86,'#00000000',need_bind=n+'.on',on_tap=f'command.{c}')]
+            *([box(x,y,570,86,'#A01A1A1A',need_bind='cmd.alone')] if c==1 else []),box(x,y,570,86,'#00000000',need_bind=n+'.on',on_tap=f'command.{c}')]
 for i in range(12):
     x=40+(i//6)*600; y=672+(i%6)*67; n=f'sw.{i}'
     dgs[i//6]+=[card(x,y,570,58,DK,need_bind=n+'.on'),card(x,y,570,58,'#FFA88C00',need_bind=n+'.sel'),box(x,y,8,60,OR,need_bind=n+'.used'),
@@ -102,20 +103,22 @@ for i in range(8):
      lab(x+556,y+4,42,5,Y,text='WEAK!',need_bind=n+'.best',align='right'),lab(x+556,y+44,38,4,B,bind_text=n+'.cost',need_bind=n+'.best',align='right'),
      box(x,y,570,86,'#A01A1A1A',need_bind=n+'.poor'),box(x,y,570,86,'#A01A1A1A',need_bind=n+'.bad'),
      {'type':'rect','rect':[x,y,570,86],'color':Y,'frame':5,'need_bind':n+'.sel'},box(x,y,570,86,'#00000000',need_bind=n+'.on',on_tap=f'attack.{i}')]
-for L in(kom,dgs,yet): fight+=L[0]+L[1]
-re=dict(repeat=64,repeat_dy=80,scroll='item')
+def belir(W,b,ms=150): return [{**w,'anim':{'group':b,'bind':b,'from':'fade','ms':ms,'easing':'linear','box':[24,654,1192,426]}} for w in W]
+for b,L in(('list.ring',kom),('list.stock',dgs),('list.skills',yet)): fight+=belir(L[0]+L[1],b)
+bas=len(fight); re=dict(repeat=64,repeat_dy=80,scroll='item')
 fight+=[{**card(52,668,1120,66,DK,need_bind='item.{i}.on'),**re},{**card(52,668,1120,66,Y,need_bind='item.{i}.sel'),**re},
  {**spr(70,673,56,56,'63',a='c',need_bind='item.{i}.icon',hide_bind='item.{i}.sel',hide_eq=1),**re},{**spr(70,673,56,56,'63',K,'c',need_bind='item.{i}.mark'),**re}]
 for c,g in((B,dict(need_bind='item.{i}.on',hide_bind='item.{i}.sel',hide_eq=1)),(K,dict(need_bind='item.{i}.sel'))):
     fight+=[{**lab(144,668,66,7,c,560,bind_text='item.{i}.name',**g),**re},{**lab(1150,668,66,7,c,bind_text='item.{i}.count',align='right',**g),**re}]
 fight+=[{**box(52,660,1120,80,'#00000000',need_bind='item.{i}.on',on_tap='row',payload='{i}'),**re}]
+fight[bas:]=belir(fight[bas:],'list.rows'); bas=len(fight)
 for i in range(4):
     x=40+(i%2)*600; y=690+(i//2)*180; n=f'ally.{i}'
     fight+=[card(x,y,570,150,DK,need_bind=n+'.on'),card(x,y,570,150,Y,need_bind=n+'.sel')]
     for c1,c2,c3,g in((B,OR,GR,dict(need_bind=n+'.on',hide_bind=n+'.sel',hide_eq=1)),(K,K,K,dict(need_bind=n+'.sel'))):
         fight+=[lab(x+30,y+12,70,8,c1,500,bind_text=n+'.name',**g),lab(x+30,y+86,50,6,c2,bind_text=n+'.hp',**g),lab(x+370,y+86,50,6,c3,bind_text=n+'.sp',**g)]
     fight+=[box(x,y,570,150,'#00000000',need_bind=n+'.on',on_tap=f'ally.{i}')]
-BR='#FF3A2408'
+fight[bas:]=belir(fight[bas:],'list.party')
 MX,MY=60,158
 def mark(n,x,y,s,**k): return {'type':'image','rect':[x,y,s,s],'src':f'module:p4g:mark/{n}','tint':B,**k}
 harita=[*zemin('page',[150],930),lab(60,30,80,9,K,1120,bind_text='place'),
@@ -128,7 +131,7 @@ harita=[*zemin('page',[150],930),lab(60,30,80,9,K,1120,bind_text='place'),
  spr(660,580,115,62,'302',GR),pic(800,574,280,76,'sp'),
  mark(6,664,690,60),lab(750,690,60,6,B,text='Shadow'),mark(7,664,770,60),lab(750,770,60,6,B,text='Treasure'),mark(4,664,850,60),lab(750,850,60,6,B,text='Stairs'),
  *[dict(w,text='Map') if w.get('text')=='Today' else w for w in nav(0)]]
-# scenes outside of play: title menu, film, loading, conversation
+# scenes outside of play: title menu, film, loading
 KEYS=['a','y']
 def tus(x,y,w,h,k,**w_): return box(x,y,w,h,'#00000000',on_tap=f'key.{KEYS.index(k)}',**w_)
 def star(i,x,y,s,c=B): return {**spr(x-s//2,y-s//2,s,s,'1004',c,'c'),'scale_bind':f'star.{i}'}
@@ -142,24 +145,18 @@ title+=[spr(1000,1000,200,56,'1010',B,'r'),tus(960,960,280,120,'y')]
 film=[bg('film'),pic(300,150,640,640,'static')]
 load=[*zemin('load',[885]),pic(300,-10,640,640,'static'),pic(0,618,300,300,'runner',x_bind='run.x',y_bind='run.y'),
  spr(440,930,360,100,'2099',Y,'c')]
-say=dict(bind_text='say.{i}',repeat=3)
-# conversations and choices share one layout: the portrait where the game has it (520,32 of 960x544, twice the size here), the game's window below
-YUZ=pic(360,122,1024,1024,'face',need_bind='face.on',x_bind='face.x',tint_bind='face.level',tint_colors=[f'#{i*17:02X}FFFFFF' for i in range(16)])
-GOZ=pic(360,122,1024,256,'lids',need_bind='lids.on',x_bind='face.x',y_bind='lids.y',tint_bind='lids.level',tint_colors=[f'#{i*17:02X}FFFFFF' for i in range(16)])
-# line pitch and letter size in the game's proportion: capitals 29 high, 45 apart (1280x720)
-SOZ=[pic(0,756,1240,324,'say.frame',need_bind='say.on'),lab(66,796,70,7,'#FF4B2A14',760,bind_text='say.name',need_bind='say.named',color_markup=True),
- *[{**lab(80,858,84,z,B,1120,need_bind='say.{i}.s'+str(z),color_markup=True),**say,'repeat_dy':round(55*z/7)} for z in range(4,8)]]
-ro=dict(repeat=32,repeat_dy=110,scroll='choice')
-choose=[*zemin(None,[],430),YUZ,GOZ,*SOZ,
- {**card(40,46,620,94,'#FF3A3A42',need_bind='opt.{i}.on'),**ro},{**card(40,46,620,94,'#FFFFA81E',need_bind='opt.{i}.sel'),**ro},{**box(46,54,10,78,'#FFFFF525',need_bind='opt.{i}.sel'),**ro},
- *[{**lab(76,46,94,z,B,560,bind_text='opt.{i}.text',need_bind='opt.{i}.s'+str(z),tint_bind='opt.{i}.sel',tint_colors=[B,BR],**k),**ro}
-   for z,k in((7,{}),(6,{}),(5,dict(fit_text=False,max_lines=2,line_gap=14)))], # long ones break into two lines
- {**box(40,46,620,94,'#00000000',need_bind='opt.{i}.on',on_tap='choice',payload='{i}'),**ro}]
-talk=[*zemin(None,[],430),pic(370,170,480,480,'static',need_bind='talk.empty'),
- YUZ,GOZ,
- *SOZ,
- pic(1136,987,62,62,'say.ring',need_bind='say.ringing'),
- tus(0,0,1240,1080,'a')]
+# choices: the game's dark band and white pill; the question and the speaker are on the top screen
+ro=dict(repeat=32,repeat_dy=120,scroll='choice',y_bind='opt.y',anim={'group':'opt','bind':'opt.open','from':'bottom','dist':120,'ms':130,'easing':'ease_out','box':[0,60,1240,960]})
+choose=[*zemin(None,[1080],700),
+ {**box(0,60,1240,120,'#EB141414',need_bind='opt.{i}.on'),**ro},{**card(80,70,1080,100,B,need_bind='opt.{i}.sel'),'src':'module:p4g:pill/1080x100',**ro},
+ *[{**lab(620,60,120,z,B,1040,bind_text='opt.{i}.text',need_bind='opt.{i}.s'+str(z),align='center',tint_bind='opt.{i}.sel',tint_colors=[B,K],**k),**ro}
+   for z,k in((9,{}),(8,{}),(7,{}),(6,dict(fit_text=False,max_lines=2,line_gap=10)))], # long ones break into two lines
+ {**box(0,60,1240,120,'#00000000',need_bind='opt.{i}.on',on_tap='choice',payload='{i}'),**ro}]
+# pause menu: the game's own lettering, the chosen entry large
+kamp=[*zemin(None,[1080],930)]
+for i in range(8):
+    y=46+i*124; n=f'camp.{i}'
+    kamp+=[pic(120,y+18,700,96,n+'.small',need_bind=n+'.on'),pic(96,y+2,900,138,n+'.large',need_bind=n+'.sel'),box(60,y,1120,120,'#00000000',on_tap=n)]
 idle=[*zemin('idle',[1080],70),star(0,1080,200,220),star(1,1090,900,170),star(2,450,150,100),pic(300,200,640,640,'static')] # settings, saves, name entry: the menu stays on the top screen
 start=[*idle,tus(0,0,1240,1080,'a')]
 cal=[bg('calendar'),pic(45,40,270,80,'cal.slot'),pic(80,170,200,54,'cal.wday',K),pic(60,240,240,110,'cal.day',K),pic(80,390,200,200,'cal.sky'),
@@ -170,11 +167,11 @@ for c in range(7):
           {**pic(x+22,196,80,80,p+'.sky',need_bind=p+'.on'),**ry}]
 wait=[*load,
  lab(620,1030,40,4,B,bind_text='module_error_message',need_bind='module_error',align='center')]
-pages=[('wait',wait),('home',home),('forecast',fc),('persona',per),('battle',fight),('choice',choose),('map',harita),('title',title),('start',start),('film',film),('loading',load),('talk',talk),('idle',idle),('calendar',cal)]
+pages=[('wait',wait),('home',home),('forecast',fc),('persona',per),('battle',fight),('choice',choose),('map',harita),('title',title),('start',start),('film',film),('loading',load),('camp',kamp),('idle',idle),('calendar',cal)]
 # 60 Hz: the runtime draws every sample only while a group slides, so an invisible 1 px group never arrives
 for _,W in pages: W.append(box(0,0,1,1,'#01000000',anim={'group':'hz','bind':'hz','from':'fade','ms':5000,'easing':'linear','box':[0,0,1,1]}))
-# the window's frames and the closing circle stand on every page as an invisible dot: Eden Duo drops pictures not drawn for long, and these cannot wait for theirs
-for _,W in pages: W+=[{'type':'image','rect':[0,0,1,1],'src':f'module:p4g:{k}','tint':'#01FFFFFF'} for k in('iris',*(f'say/{i}' for i in(*range(10),*range(11,18))),*(f'next/{i}' for i in range(9)))]
+# the closing circle stands on every page as an invisible dot: Eden Duo drops pictures not drawn for long, and it cannot wait for its
+for _,W in pages: W+=[{'type':'image','rect':[0,0,1,1],'src':f'module:p4g:{k}','tint':'#01FFFFFF'} for k in('iris',)]
 # the game's fade, over everything: flat, a sliding curtain, a closing circle
 KB=dict(tint_bind='fade.white',tint_colors=['#FF000000','#FFFFFFFF'])
 KAR=[box(0,0,1240,1080,'#00000000',need_bind='fade.flat',tint_bind='fade.level',tint_colors=[f'#{i*255//32:02X}{c}' for c in('000000','FFFFFF') for i in range(33)]),
@@ -196,7 +193,7 @@ def topla(w):
         if v and not v.startswith('module_error'): binds.update(v.replace('{i}',str(i)) for i in range(n)) if '{i}' in v else binds.add(v)
 for _,W in pages: [topla(w) for w in W]
 BTN={'a':'A','b':'B','x':'X','y':'Y'}
-SCROLL={'forecast':(DAY,[40,222,1160,700],'day.count',108),'choice':('choice',[24,34,660,556],'opt.count',110,'opt.at'),'battle':('item',[40,660,1160,400],'item.count',80,'item.at')}
+SCROLL={'forecast':(DAY,[40,222,1160,700],'day.count',108),'choice':('choice',[0,60,1240,960],'opt.count',120,'opt.at'),'battle':('item',[40,660,1160,400],'item.count',80,'item.at')}
 M={'format':1,'title_id':'010062B01525C000','name':'Persona 4 Golden Dual','min_runtime':22,'requires_module':True,'poll_hz':60,
  'canvas_w':1240,'canvas_h':1080,'background':Y,'font':'file:p4g_font.txt','font_atlas':'module:p4g_font',
  'module':{'abi':1,'build_ids':['66B2B6D53549A6364A43F69E282E3882F4D7028E'+'0'*24],'libraries':{}},
@@ -204,7 +201,7 @@ M={'format':1,'title_id':'010062B01525C000','name':'Persona 4 Golden Dual','min_
  'module_outputs':sorted(binds|{'ui.page','hz','day.count','per.count','opt.count','opt.at','item.count','item.at','drv.pending',*('drv.'+b for b in BTN)}),
  'actions':{**{f'page.{i}':{'kind':'module','action':'page','argument':i} for i in(1,2,3)},'persona':{'kind':'module','action':'persona','argument':'$payload'},
   'choice':{'kind':'module','action':'choice','argument':'$payload'},'row':{'kind':'module','action':'row','argument':'$payload'},'back':{'kind':'module','action':'back'},
-  **{f'{a}.{i}':{'kind':'module','action':a,'argument':i} for a,c in(('command',8),('attack',8),('switch',12),('target',5),('ally',4),('title',5),('key',len(KEYS))) for i in range(c)},
+  **{f'{a}.{i}':{'kind':'module','action':a,'argument':i} for a,c in(('command',8),('attack',8),('switch',12),('target',5),('ally',4),('title',5),('key',len(KEYS)),('camp',8)) for i in range(c)},
   **{'press.'+b:{'kind':'button','button':v,'frames':5,'enabled_bind':'drv.'+b} for b,v in BTN.items()}},
  'enforce':[{'action':'press.'+b,'every_ms':1} for b in BTN],'enforce_gate':{'point':'drv.pending','max':1},
  'haptics':{'enabled':True,'respect_system':True,'tap':'click'},

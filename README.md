@@ -7,7 +7,7 @@ On dual-screen handhelds such as the AYN Thor it makes the game play like a DS g
 |---|---|
 | Title ID | `010062B01525C000` |
 | Game version | update v0.2.0, build `66B2B6D53549A636` (the only build it accepts) |
-| Companion | 0.6.9, `min_runtime` 22, native module (`android-arm64-v8a`, `linux-x86_64`) |
+| Companion | 0.7.0, `min_runtime` 22, native module (`android-arm64-v8a`, `linux-x86_64`) |
 | Status | early; see [Testing](#testing) |
 
 ## What the bottom screen shows
@@ -16,18 +16,20 @@ On dual-screen handhelds such as the AYN Thor it makes the game play like a DS g
 - **Weather:** the forecast for the coming days
 - **Persona:** your Personas and their skills
 - **Dungeon map:** grows as you explore, with enemies, chests and stairs
-- **Battle:** turn order, the enemy affinities you have discovered and which skill to use; tap to pick commands,
-  skills, items, Personas and targets
-- **Conversations:** the message window with the speaker's portrait, blinking as in the game; tap the options and the quick travel menu
+- **Battle:** turn order, the enemy affinities you have discovered and which skill to use; the enemies from left to right
+  as they stand, with raised and lowered At/Df/Hit, reflecting shields and who is down; tap to pick commands, skills, items,
+  Personas and targets
+- **Choices:** the answers in a conversation and the quick travel menu, by touch
+- **Pause menu:** its entries, by touch; the pages behind them are on the top screen
 - **Between scenes:** title menu, loading and calendar pages; the bottom screen fades with the top one
 
-What the bottom screen shows is no longer drawn on the top screen, except conversations: they stay on both, so that you
-can follow the scene and the words together. Without a second screen the game draws everything
+What the bottom screen shows is no longer drawn on the top screen. Conversations stay on the top screen, next to their
+scene; only the answers are down here. Without a second screen the game draws everything
 on top as usual.
 
 ## Screenshots
 
-Top screen on the left, bottom screen on the right. Taken on PC; conversations from 0.6.1, the rest from 0.4.0.
+Top screen on the left, bottom screen on the right. Taken on PC; choices from 0.7.0, the rest from 0.4.0.
 
 | Title menu | Loading |
 |---|---|
@@ -37,7 +39,7 @@ Top screen on the left, bottom screen on the right. Taken on PC; conversations f
 
 Conversation choices:
 
-![A question with its options and the speaker's portrait](docs/screenshots/choices.jpg)
+![The conversation on the top screen, its answers on the bottom one](docs/screenshots/choices.jpg)
 
 Battle commands (lower half of the bottom screen):
 
@@ -54,27 +56,28 @@ You need your own copy of the game with the v0.2.0 update.
 ## What it changes in the game
 
 **This companion changes your game.** When the game loads it patches the game's code in memory, so that the top screen
-stops drawing what the bottom screen shows, conversations aside. When you tap, it moves the game's menu cursor and presses the game's buttons
-for you, in battles, conversations and quick travel. It does not edit your save, but what you do by touch counts like
+stops drawing what the bottom screen shows. When you tap, it moves the game's menu cursor and presses the game's buttons
+for you, in battles, conversations, the pause menu and quick travel. It does not edit your save, but what you do by touch counts like
 any other play and is saved the next time you save. Keep a backup of your save.
 
 ## How it works
 
 - A native module reads the game's memory. It writes to its own mailbox and to the game's menu cursors.
 - A tap puts the game's own cursor on the entry and presses A for you, so the game does the rest itself.
-- A load plan (26 hooks) stops the top screen from drawing what the bottom screen shows. If the module stops, a
+- A load plan (27 hooks) stops the top screen from drawing what the bottom screen shows. If the module stops, a
   countdown runs out and the game draws everything again.
 
 ## Testing
 
-- **PC (Eden Duo, Linux):** 0.6.9 in conversations and choices, on a dungeon floor and in a battle, including blinking, the text
-  fading in and long lines.
-- **AYN Thor:** 0.3.0 ran at 60 FPS outside battle. 0.6.9 has not been run on the Thor yet; neither have battles and
+- **PC (Eden Duo, Linux):** 0.7.0 in conversations and choices, the pause menu, on a dungeon floor and in battles, including a
+  lost one; alone, not with a full party.
+- **AYN Thor:** 0.3.0 ran at 60 FPS outside battle. 0.7.0 has not been run on the Thor yet; neither have battles and
   dungeons.
 
 ## Known limits
 
-- Commands and skills you cannot use right now are not greyed out.
+- Of the commands you cannot use right now only Tactics is greyed out.
+- The navigator's comments, 1 MORE and help boxes are on the top screen only.
 - On story days the weather may differ from the forecast.
 - Made for the English game text; other languages fall back to generic names.
 

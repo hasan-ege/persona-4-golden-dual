@@ -35,38 +35,16 @@ int main() {
     std::array<float, 96> letter; letter.fill(3); letter['W' - ' '] = 6;
     CHECK(TextSize("short", letter, 1000, 8, 4) == 8 && TextSize(std::string(50, 'a') + "\nb", letter, 1000, 8, 4) == 6);
     CHECK(TextSize("b\n" + std::string(25, 'W'), letter, 1000, 8, 4) == 6 && TextSize(std::string(500, 'a'), letter, 1000, 8, 4) == 4);
-    // Portraits: only a slot that is shown and holds a plain picture counts; the clearest one wins.
-    static std::vector<uint8_t> ram; // stands in for the game's memory from the table on
-    constexpr uint64_t Slots = 0x4A70DB8, Slot = 0x250, Picture = Slot * 10;
-    ram.assign(Picture + 0x60, 0);
-    const auto put = [&](uint64_t at, auto v) { std::memcpy(&ram[at], &v, sizeof v); };
-    const auto slot = [&](int i, int state, int who, int alpha, uint64_t picture) {
-        put(i * Slot, uint16_t(state)); put(i * Slot + 4, uint16_t(who)); put(i * Slot + 6, uint16_t(10)); put(i * Slot + 0x18, Slots + picture); ram[i * Slot + 0x2B] = uint8_t(alpha);
-    };
-    put(Picture, uint16_t(1024)); put(Picture + 2, uint16_t(1024)); put(Picture + 4, uint32_t(3)); put(Picture + 0x18, uint64_t(0x1000)); // as the game has it
-    put(Picture + 0x30, uint16_t(256)); put(Picture + 0x32, uint16_t(256)); put(Picture + 0x34, uint32_t(9)); put(Picture + 0x48, uint64_t(0x1000)); // another format
-    EdenDsmodHostApi game{};
-    game.is_mapped = [](void*, uint64_t at, uint64_t n) -> EdenDsmodBool { return at >= Slots && at + n <= Slots + ram.size(); };
-    game.read_memory = [](void*, uint64_t at, void* to, uint64_t n) -> EdenDsmodBool { std::memcpy(to, &ram[at - Slots], n); return 1; };
-    const Reader reader(game);
-    CHECK(!reader.ReadFace().level);
-    slot(0, 4, 2, 40, Picture); slot(1, 3, 3, 255, Picture); slot(2, 4, 11, 255, Picture); slot(3, 4, 5, 255, Picture + 0x30);
-    const Face face = reader.ReadFace();
-    CHECK(face.id == "11_10_0" && face.level == 15 && face.slide == 0 && face.w == 1024 && face.pixels == 0x1000);
-    CHECK(!face.lids && !face.shut);
-    put(2 * Slot + 0xC, 541.0f); ram[2 * Slot + 0x2B] = 0x55; ram[1 * Slot] = 0; ram[3 * Slot] = 0; // on its way in, a third there
-    ram[0] = 0; CHECK(reader.ReadFace().slide == 42 && reader.ReadFace().level == 5);
-    put(2 * Slot + 0xC, 520.0f); ram[2 * Slot + 0x2B] = 255;
-    // Closed eyes: 512 units of the screen are the portrait's 1024 pixels, so 100 units down is 200 pixels.
-    ram.resize(Picture + 0x90); put(Picture + 0x60, uint16_t(1024)); put(Picture + 0x62, uint16_t(256)); put(Picture + 0x64, uint32_t(3)); put(Picture + 0x78, uint64_t(0x2000));
-    put(2 * Slot + 0x20, Slots + Picture + 0x60); put(2 * Slot + 0x68, uint32_t(1)); put(2 * Slot + 0x234, uint32_t(100));
-    CHECK(!reader.ReadFace().shut); // an expression that never blinks
-    put(2 * Slot + 0x64, uint32_t(1));
-    const Face blink = reader.ReadFace();
-    CHECK(blink.shut && blink.lids == 0x2000 && blink.lids_h == 256 && blink.lids_y == 200);
-    // Lettering fades in evenly and ends as the plain text.
-    CHECK(FadeIn(0) == 0 && FadeIn(1) == 85 && FadeIn(3) == 255 && FadeIn(30) == 255);
-    CHECK(Appearing("a\u00e9b", 127) == "{c:#7FFFFFFF}a\u00e9b{/c}" && Appearing("Yu", 0, "4B2A14") == "{c:#004B2A14}Yu{/c}" && Appearing("Good.", 255) == "Good.");
+    CHECK(WhiteOut(0) == 0 && WhiteOut(57) == 0 && WhiteOut(147) == 0.5f && WhiteOut(171) == 1 && WhiteOut(900) == 1);
+    // What the game wrote for a Miss Gene that was knocked down after Matarukaja and Marakukaja, for a raised shield, and for lowered stages.
+    Bytes status(0x20); status[0xE] = 0x10; status[0x14] = 0x0B; status[0x1C] = 0x11; status[0x1D] = 0x10;
+    const Condition hurt = ConditionOf(status);
+    CHECK(hurt.down && !hurt.mirror && !hurt.veil && hurt.attack == 1 && hurt.defense == 1 && hurt.agility == 0);
+    CHECK(Stages(hurt) == "{c:#FFFFA83C}At+{/c} {c:#FFFFA83C}Df+{/c}" && Stages({}).empty());
+    status[0xE] = 0; status[0x16] = 2; status[0x1C] = 0xEE; status[0x1D] = 0x0E;
+    const Condition weakened = ConditionOf(status);
+    CHECK(!weakened.down && weakened.mirror && !weakened.veil && weakened.attack == -1 && weakened.defense == 0 && weakened.agility == -1);
+    status[0x16] = 4; CHECK(!ConditionOf(status).mirror && ConditionOf(status).veil);
     // The font halved: advances by the game's units, full white, empty pixels clear.
     p5r_font::Atlas font;
     font.width = 64 * p5r_font::AtlasColumns; font.height = 64; font.line_height = 40;

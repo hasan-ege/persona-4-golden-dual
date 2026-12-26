@@ -17,7 +17,7 @@ GIZLE=[(0xd3070,0,None),(0xd3570,0,None),(0xd3760,0,None),(0x1e7484,1,0x1e7714),
  (0x206970,4,0x2077fc),(0x20a6c0,4,0x20ac18),(0x2084b8,4,0x208424), # choice box, three window styles
  # its opening and closing count as finished at once
  (0x206768,4,0x2068ec),(0x206b44,4,0x206d78),(0x20a450,4,0x20a694),(0x20a904,4,0x20a224),
- (0x26ef10,5,None)] # title menu entries (logo and stars stay)
+ (0x26ef10,5,None),(0x104bcc,6,0x104cd8)] # title menu entries (logo and stars stay), pause menu entries
 KARE=0x2ddec0; CIZ=(0x527ea4,0x527ef4) # nvn DrawArrays / DrawElementsBaseVertex wrappers
 w=lambda a: struct.unpack_from('<I',IMG,a)[0]
 def ilk(a,geri):

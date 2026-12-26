@@ -12,12 +12,10 @@
 //   module:p4g:run/<n>, tv/<n>           loading screen: the running Teddie, the television with noise
 //   module:p4g:map/<cols>x<rows>/<cells>  dungeon floor, 3 hex digits a cell (sides open, doors, mark)
 //   module:p4g:mark/<n>                 sprite n of the game's own dungeon map sheet
-//   module:p4g:card/<w>x<h>              raised panel to tint, 12 px larger on every side
+//   module:p4g:card/<w>x<h>              raised panel to tint, 12 px larger on every side; pill/<w>x<h> flat, with round ends
 //   module:p4g:static/<band|grain>       a skipped scene's static (init_free.bin -> init/camp.arc -> event_skip.spr)
-//   module:p4g:face/<who_expression_clothes>  a portrait the game has open, copied out of its memory (Keep)
-//   module:p4g:next                      the message window's ring, "press to go on"
 //   module:p4g:iris                      to tint: the lower edge of a round hole, radius 1200, centre 732 px above the picture
-//   module:p4g:row/<w>x<h>/<l|c|r>/<n.n.n>  sheet sprites side by side in a w x h picture; from 1000
+//   module:p4g:row/<w>x<h>/<l|c|r|e>/<n.n.n>  sheet sprites side by side in a w x h picture; from 1000
 //                                        on they are the title screen's (data_e.cpk -> title/title.bin)
 #include "p3p_art.h"
 #include "p5r_font.h"
@@ -124,24 +122,12 @@ inline void Trim(Image& img) {
 
 class Library {
 public:
-    /// Remembers a portrait for the page to ask for; the game drops its own copy after the conversation.
-    bool Has(const std::string& id) { std::scoped_lock guard{faces_lock_}; return std::ranges::any_of(faces_, [&](const auto& f) { return f.first == id; }); }
-    void Keep(std::string id, Image face) {
-        std::scoped_lock guard{faces_lock_};
-        if (faces_.size() >= 12) faces_.erase(faces_.begin()); // six portraits of 4 MB and their closed eyes
-        faces_.emplace_back(std::move(id), std::move(face));
-    }
     bool Load(const EdenDsmodHostApi& host, std::string_view key, Image& out) {
         if (!key.starts_with("module:p4g:")) return false;
         key.remove_prefix(11);
         if (key == "fill") {
             out = {8, 8, std::vector<uint8_t>(8 * 8 * 4, 0xff)};
             return true;
-        }
-        if (key.starts_with("face/")) {
-            std::scoped_lock guard{faces_lock_};
-            for (const auto& [id, face] : faces_) if (id == key.substr(5)) { out = face; return true; }
-            return false;
         }
         std::scoped_lock guard{lock_};
         if (!tried_) {
@@ -153,7 +139,8 @@ public:
                 sheet_.assign(sheet.begin(), sheet.end());
             }
         }
-        if (key.starts_with("card/")) return Card(key.substr(5), out);
+        if (key.starts_with("card/")) return Card(key.substr(5), false, out);
+        if (key.starts_with("pill/")) return Card(key.substr(5), true, out);
         if (key.starts_with("map/")) return Map(key.substr(4), host, out);
         if (uint32_t n{}; key.starts_with("mark/") && p3p_art::Number(key.substr(5), 10, 99, n)) return Mark(host, n, out);
         if (uint32_t n{}; key.starts_with("run/") && p3p_art::Number(key.substr(4), 10, 11, n)) return Runner(host, n, out);
@@ -166,8 +153,6 @@ public:
         if (uint32_t n{}; key.starts_with("month/") && p3p_art::Number(key.substr(6), 10, 12, n) && n) return Month(n, out);
         if (key.starts_with("sky/")) return Sky(key.substr(4), out);
         if (key == "static/band" || key == "static/grain") return Tape(host, key == "static/band" ? 2 : 3, out);
-        if (uint32_t n{}; key.starts_with("next/") && p3p_art::Number(key.substr(5), 10, 8, n)) { Next(n, out); return true; }
-        if (uint32_t n{}; key.starts_with("say/") && p3p_art::Number(key.substr(4), 10, 17, n)) { Window(n, out); return true; }
         if (key == "iris") { Iris(out); return true; }
         if (key == "lines") { Lines(out); return true; }
         if (uint32_t n{}; key.starts_with("eq/") && p3p_art::Number(key.substr(3), 10, 7, n)) return Equaliser(n, out);
@@ -183,8 +168,6 @@ public:
     }
 
 private:
-    std::mutex faces_lock_;
-    std::vector<std::pair<std::string, Image>> faces_;
     static constexpr const char* Tv = "user_community/userCommunity.arc"; // the TV Listings screen
     /// A file out of an archive inside init_free.bin.
     static std::vector<uint8_t> Nested(const EdenDsmodHostApi& host, const char* archive, const std::string& name) {
@@ -234,71 +217,6 @@ private:
         std::vector<p3p_art::Sprite> sprites;
         const auto sheet = Nested(host, "init/camp.arc", "event_skip.spr");
         return p3p_art::ParseSpr(sheet, textures, sprites) && texture < textures.size() && p3p_art::DecodeTmx(sheet, textures[texture], out);
-    }
-    /// The ring of a message that waits for a button, by the game's frame: 0 to 5 it turns in, 5 it rests, 6 to 8 it turns away.
-    static void Next(uint32_t n, Image& out) {
-        static constexpr int Turn[9]{-131, -87, -52, -28, -12, 0, 94, 181, 256}, Shown[9]{20, 39, 56, 71, 84, 100, 74, 50, 29};
-        constexpr int Size = 62;
-        const float angle = float(Turn[n]) * 3.14159265f / 180, cos = std::cos(angle), sin = std::sin(angle);
-        out = {Size, Size, std::vector<uint8_t>(Size * Size * 4)};
-        for (int y = 0; y < Size; ++y)
-            for (int x = 0; x < Size; ++x) {
-                const float px = float(x) + 0.5f - Size / 2, py = float(y) + 0.5f - Size / 2, r = std::hypot(px, py);
-                const float dx = px * cos + py * sin, dy = py * cos - px * sin;
-                const float gap = dy > 0 ? 9.8f - std::abs(dx) : -9.0f; // the ring is open at the bottom
-                const float in = std::max(14.6f - r, std::min(2.45f - std::abs(r - 26.8f), -gap));
-                uint8_t* o = &out.rgba[size_t(y * Size + x) * 4];
-                o[0] = 255; o[1] = 162; o[2] = 0; o[3] = uint8_t(2.55f * float(Shown[n]) * std::clamp(in + 0.5f, 0.0f, 1.0f));
-            }
-    }
-    /// The message window as the game's own frames have it: 0 to 9 its three sheets rise and turn into place, 9 it stands,
-    /// 11 to 17 they fade one after the other. Measured in the top screen's 1280x720 (rows from 400 on), drawn 1.22 times
-    /// as high here so that the lettering stays readable. The moving frames, on for a sixtieth of a second each, are half
-    /// the size: all of them have to stay in the host's 64 MB of pictures along with the portraits. What lies outside is clear: the portrait stands behind it.
-    static constexpr int WindowTop = 756;
-    static void Window(uint32_t n, Image& out) {
-        constexpr int W = 1240, H = 1080 - WindowTop;
-        constexpr float Wide = W / 1280.0f, High = 1.22f;
-        struct Rgb { float r, g, b; };
-        struct Edge { float x0, y0, x1, y1; float at(float x) const { return y0 + (y1 - y0) * (x - x0) / (x1 - x0); } };
-        static constexpr float Tops[10][6]{ // the upper edges of yellow at x = 110 and 1200, orange at 70 and 1200, brown at 60 and 1220
-            {279, 280, 309, 290, 359, 293}, {226, 233, 253, 251, 313, 261}, {180, 196, 203, 218, 273, 233}, {137, 169, 162, 192, 237, 209}, {99, 151, 126, 169, 207, 187},
-            {67, 145, 99, 155, 183, 171}, {61, 146, 81, 146, 165, 157}, {61, 146, 77, 144, 151, 148}, {61, 146, 77, 144, 143, 143}, {61, 146, 77, 144, 141, 141}};
-        static constexpr float Fades[8][3]{{1, 1, 1}, {0.36f, 1, 1}, {0.13f, 1, 1}, {0.05f, 0.37f, 1}, {0.02f, 0.14f, 1}, {0, 0.05f, 0.5f}, {0, 0.02f, 0.17f}, {0, 0, 0.05f}};
-        const float* top = Tops[std::min(n, 9u)];
-        const float* fade = Fades[n > 10 ? n - 10 : 0];
-        const float turned = std::min(float(n) / 6, 1.0f);
-        const auto lerp = [&](float a, float b) { return a + (b - a) * turned; };
-        const int step = n == 9 ? 1 : 2;
-        out = {uint32_t(W / step), uint32_t(H / step), std::vector<uint8_t>(size_t(W / step) * (H / step) * 4)};
-        const auto sheet = [&](const Edge& edge, float left, float right, float low_left, float low_right, float bottom, float round, float alpha, auto&& paint) {
-            std::array<std::array<float, 2>, 4> p{{{left, edge.at(left)}, {right, edge.at(right)}, {low_right, bottom}, {low_left, bottom}}}; // clockwise
-            if (alpha <= 0) return;
-            for (auto& [x, y] : p) { x *= Wide; y = float(H) - (320 - y) * High; }
-            for (int y = 0; y < H / step; ++y)
-                for (int x = 0; x < W / step; ++x) {
-                    const float px = (float(x) + 0.5f) * step, py = (float(y) + 0.5f) * step;
-                    float a = 1e9f, b = 1e9f; // how far inside the two nearest edges
-                    for (size_t i = 0; i < 4; ++i) {
-                        const auto s = p[i], e = p[(i + 1) % 4];
-                        const float dx = e[0] - s[0], dy = e[1] - s[1], d = (dx * (py - s[1]) - dy * (px - s[0])) / std::hypot(dx, dy);
-                        if (d < a) { b = a; a = d; } else b = std::min(b, d);
-                    }
-                    if (b < round && a > -step) a = round - std::hypot(round - a, round - b);
-                    a /= step;
-                    if (a <= -0.5f) continue;
-                    const Rgb c = paint(px / Wide, 320 - (float(H) - py) / High);
-                    const uint8_t rgb[3]{uint8_t(c.r + 0.5f), uint8_t(c.g + 0.5f), uint8_t(c.b + 0.5f)};
-                    Blend(&out.rgba[(size_t(y) * out.w + size_t(x)) * 4], rgb, std::min(1.0f, a + 0.5f) * alpha);
-                }
-        };
-        sheet({110, top[0], 1200, top[1]}, lerp(93, 99), lerp(1264, 1268), 93, lerp(1264, 1255), 322, 4, fade[0], [](float, float) { return Rgb{255, 245, 37}; });
-        sheet({70, top[2], 1200, top[3]}, lerp(47, 51), lerp(1256, 1263), 47, lerp(1256, 1251), 317, 4, fade[1],
-              [](float x, float) { return Rgb{255, 182.6f - 0.0768f * x, std::max(0.0f, 24 - 0.028f * x)}; });
-        sheet({60, top[4], 1220, top[5]}, 30, 1248, 30, 1248, 313 + std::max(0.0f, top[5] - 141) , 6, fade[2], [&](float x, float y) {
-            const float t = std::min(1.0f, std::hypot((x - 640) / 610, (y - 86 - (top[4] + top[5]) / 2) / 566));
-            return Rgb{149 - 59 * t, 127 - 51 * t, 82 - 36 * t};
-        });
     }
     static void Iris(Image& out) {
         constexpr int W = 1900, H = 468, Above = 732;
@@ -446,8 +364,8 @@ private:
         }
         return true;
     }
-    /// A raised w x h panel to tint, with 12 px around it for its shadow.
-    static bool Card(std::string_view size, Image& out) {
+    /// A raised w x h panel to tint, with 12 px around it for its shadow; a pill is flat and round at both ends.
+    static bool Card(std::string_view size, bool pill, Image& out) {
         constexpr int E = 12;
         const auto by = size.find('x');
         uint32_t w{}, h{};
@@ -455,7 +373,7 @@ private:
         out = {w + 2 * E, h + 2 * E, {}};
         out.rgba.resize(size_t(out.w) * out.h * 4);
         const auto inside = [&](float x, float y) { // signed px inside the rounded panel
-            const float r = std::min(9.0f, float(h) / 2), qx = std::abs(x - float(w) / 2) - float(w) / 2 + r, qy = std::abs(y - float(h) / 2) - float(h) / 2 + r;
+            const float r = std::min(pill ? 1e9f : 9.0f, float(h) / 2), qx = std::abs(x - float(w) / 2) - float(w) / 2 + r, qy = std::abs(y - float(h) / 2) - float(h) / 2 + r;
             return r - std::hypot(std::max(qx, 0.0f), std::max(qy, 0.0f)) - std::min(std::max(qx, qy), 0.0f);
         };
         for (uint32_t py = 0; py < out.h; ++py)
@@ -463,10 +381,10 @@ private:
                 const float x = float(px) + 0.5f - E, y = float(py) + 0.5f - E, d = inside(x, y);
                 uint8_t* o = &out.rgba[(size_t(py) * out.w + px) * 4];
                 static constexpr uint8_t black[3]{};
-                Blend(o, black, std::clamp(inside(x - 2, y - 6) / 9 + 0.45f, 0.0f, 1.0f) * 0.5f);
-                float v = 252 - 52 * std::max(0.0f, y) / float(h);       // light from above
+                if (!pill) Blend(o, black, std::clamp(inside(x - 2, y - 6) / 9 + 0.45f, 0.0f, 1.0f) * 0.5f);
+                float v = pill ? 255 : 252 - 52 * std::max(0.0f, y) / float(h);       // light from above
                 if (y < 3.5f) v = 255;                                   // lit rim
-                if (y > float(h) - 5) v = 135;                           // the edge that faces down
+                if (!pill && y > float(h) - 5) v = 135;                           // the edge that faces down
                 const uint8_t c[3]{uint8_t(v), uint8_t(v), uint8_t(v)};
                 Blend(o, c, std::clamp(d + 0.5f, 0.0f, 1.0f));
             }
@@ -550,6 +468,8 @@ private:
             spec.remove_prefix(std::min(dot + 1, spec.size()));
         }
         if (parts.empty()) return false;
+        const bool entry = align == 'e'; // an entry of the pause menu: they share one scale, whether a letter hangs below the line or not
+        if (entry) top = top > 100 ? 148 : 92;
         // One scale for the whole row, so digits keep their relative sizes; bottoms aligned.
         const float gap = float(h) * 0.07f * float(parts.size() - 1);
         const float scale = std::min(float(h) / float(top), std::max(1.0f, float(w) - gap) / float(total));
@@ -560,7 +480,7 @@ private:
         for (const Image* s : parts) {
             Image part = *s;
             p3p_art::Resize(part, std::max<uint32_t>(1, uint32_t(float(s->h) * scale + 0.5f)));
-            Paste(out, part, int(at + 0.5f), int(base - float(part.h) + 0.5f));
+            Paste(out, part, int(at + 0.5f), entry ? 0 : int(base - float(part.h) + 0.5f));
             at += float(s->w) * scale + float(h) * 0.07f;
         }
         return true;

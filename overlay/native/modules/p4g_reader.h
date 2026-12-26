@@ -56,7 +56,25 @@ struct Skill {
     bool Attack() const { return element >= Phys && element <= Dark; }
 };
 struct Persona { int id{}, level{}; std::array<int, 8> skills{}; };
-struct Enemy { int id{}; std::string name; std::array<std::string, 7> affinity; u64 action{}; }; // "?" = not discovered yet
+/// What a battle has done to someone for now: the status record's flags at +0xC and +0x14, and its stages, four bits each, from +0x1C on.
+struct Condition {
+    int attack{}, defense{}, agility{}; // above 0 raised, below lowered
+    bool down{}, mirror{}, veil{};      // mirror: Tetrakarn throws physical attacks back, veil: Makarakarn the others
+};
+inline Condition ConditionOf(const Bytes& status) {
+    const auto stage = [&](size_t half) { const int v = At<u8>(status, 0x1C + half / 2) >> (half % 2 * 4) & 15; return v > 7 ? v - 15 : v; };
+    const auto either = [&](size_t a, size_t b) { return stage(a) ? stage(a) : stage(b); };
+    const u32 flags = At<u32>(status, 0x14);
+    return {either(0, 1), stage(3), either(2, 4), (At<u32>(status, 0xC) >> 20 & 1) != 0, (flags >> 17 & 1) != 0, (flags >> 18 & 1) != 0};
+}
+struct Enemy { int id{}; std::string name; std::array<std::string, 7> affinity; u64 action{}; Condition state{}; float side{}; }; // affinity "?": not discovered yet; side: how far right of the others the party sees it
+/// The stages as a line for a label with colour tags: raised ones orange, lowered ones blue.
+inline std::string Stages(const Condition& c) {
+    std::string out;
+    for (const auto& [name, v] : {std::pair{"At", c.attack}, {"Df", c.defense}, {"Hit", c.agility}})
+        if (v) out += std::string(out.empty() ? "" : " ") + (v > 0 ? "{c:#FFFFA83C}" : "{c:#FF6EC8FF}") + name + (v > 0 ? "+" : "-") + "{/c}";
+    return out;
+}
 struct Turn { std::string name; bool ally{}; };
 struct Ally { int id{}; std::string name; int hp{}, most{}, sp{}, orders{}; u64 action{}; };
 struct Item { int id{}, count{}; std::string name; };
@@ -69,13 +87,12 @@ struct Battle {
     std::string actor_name;
     bool now{};              // it is that member's turn
     int sp{};
+    bool lost{};             // the player's own character has fallen, which ends the game
     std::vector<Skill> skills;
 };
 /// What the game is waiting for in battle: the command ring, one of its lists or a target.
-struct Menu { Mode mode{Mode::None}; int cursor{-1}, count{}; uint64_t at{}, top{}; int seen{}; std::vector<int> targets; bool all{}; }; // where the cursor and the first visible row are kept
+struct Menu { Mode mode{Mode::None}; int cursor{-1}, count{}; uint64_t at{}, top{}; int seen{}; std::vector<int> targets; bool all{}; std::vector<int> entries; bool ready{true}; }; // where the cursor and the first visible row are kept
 struct Choice { std::vector<std::string> options; int cursor{-1}; uint64_t at{}; };
-/// The page of a conversation the game shows now; key 0 = no message window is open.
-struct Talk { u64 key{}; std::string speaker, text; bool window{}; u64 at{}; bool open{}, done{}; }; // window: the usual brown one, not a help box or a film's subtitle; at: that window; open: it is done unfolding and writes; done: past its last page, about to close
 /// The largest text size from `most` down to `least` at which every line fits, so that they all share one.
 /// `advance`: the letters' widths from ' ' on, at size 1.
 inline int TextSize(const std::string& lines, const std::array<float, 96>& advance, float room, int most, int least) {
@@ -87,19 +104,6 @@ inline int TextSize(const std::string& lines, const std::array<float, 96>& advan
     while (most > least && widest * float(most) > room) --most;
     return most;
 }
-/// `line` in the colour `rgb` at the given opacity, for a label that has that colour by itself.
-inline std::string Appearing(const std::string& line, int alpha, const char* rgb = "FFFFFF") {
-    if (alpha >= 255 || line.empty()) return line;
-    char tag[20];
-    std::snprintf(tag, sizeof tag, "{c:#%02X%s}", unsigned(std::max(alpha, 0)), rgb);
-    return tag + line + "{/c}";
-}
-/// How opaque lettering is in its n-th frame: all of it evenly, in the three frames the game takes.
-inline int FadeIn(int n) { return std::clamp(n * 85, 0, 255); }
-/// The portrait beside the message window: who, which expression, what clothes; `level` 0 to 15 while it fades,
-/// `slide`: how many pixels right of its place it still is on its way in.
-/// `lids`: the closed eyes, a picture of their own that belongs `lids_y` pixels down the portrait; `shut`: the game shows them right now.
-struct Face { std::string id; int level{}; u32 w{}, h{}; u64 pixels{}; bool shut{}; u32 lids_w{}, lids_h{}; u64 lids{}; int lids_y{}, slide{}; };
 /// What the game is doing outside of play. `title` is the title screen's state, -1 without it.
 struct Scene {
     static constexpr int PressAny = 9, TitleMenu = 29;
@@ -123,6 +127,8 @@ inline Fade FadeAt(uint32_t state, uint32_t shape, uint32_t frames, float at) {
     f.amount = length < 1 || !std::isfinite(at) ? 1.0f : std::clamp((at - (state == 2 ? 0.0f : cut)) / length, 0.0f, 1.0f);
     return f;
 }
+/// How white the top screen is `n` frames after a battle is lost: it glares slowly, then goes all white.
+inline float WhiteOut(int n) { return n <= 57 ? 0.0f : n < 147 ? float(n - 57) / 180 : std::min(1.0f, 0.5f + float(n - 147) / 48); }
 /// The dungeon floor as far as the player has walked it. Cells are 1200 world units.
 struct Floor {
     static constexpr int Cols = 16, Rows = 24;
@@ -215,10 +221,14 @@ public:
         b.active = true;
         // The unit list: every action holds its unit, and the unit its status record.
         std::set<u64> seen;
+        std::array<std::vector<std::pair<float, float>>, 2> where; // on the floor: the party, the enemies
         const u64 affinity = Table(0x8806E0), known = Pointer(Main(0x885630));
         for (u64 a = Get<u64>(work + 0x1C0); a; a = Get<u64>(a + 0x520)) {
             if (!seen.insert(a).second || seen.size() > 32) throw std::runtime_error("unit list changed");
             const Unit u = ReadUnit(a);
+            auto& side = where[u.enemy];
+            if (u.hp || !u.enemy) side.push_back({Get<float>(Pointer(a + 0x38) + 4), Get<float>(Pointer(a + 0x38) + 12)});
+            if (!u.enemy && u.id == 1) b.lost = !u.hp;
             if (!u.enemy) b.allies.push_back({u.id, Name(u), u.hp, 0, u.sp, u.orders, a});
             if (!u.enemy || !u.hp) continue;
             Enemy e; e.id = u.id; e.name = Name(u); e.action = a;
@@ -226,8 +236,15 @@ public:
             const u8 bits = Get<u8>(known + u64(u.id)); // one bit per element, set once discovered (0x54610)
             for (size_t k = 0; k < Shown.size(); ++k)
                 e.affinity[k] = bits >> Shown[k] & 1 ? AffinityLabel(At<u16>(row, size_t(Shown[k]) * 2)) : "?";
+            e.state = ConditionOf(Memory(Pointer(Pointer(a + 0x38) + 0xCF0), 0x20));
+            for (size_t k = 0; k < Shown.size(); ++k) if (Shown[k] == Phys ? e.state.mirror : e.state.veil) e.affinity[k] = "Rpl";
             b.enemies.push_back(std::move(e));
         }
+        // Seen from the party towards the enemies, right is across that line.
+        const auto middle = [](const auto& all) { std::pair<float, float> m{}; for (const auto& [x, z] : all) { m.first += x / float(all.size()); m.second += z / float(all.size()); } return m; };
+        const auto us = middle(where[0]), them = middle(where[1]);
+        for (size_t i = 0; i < b.enemies.size(); ++i)
+            b.enemies[i].side = (us.second - them.second) * where[1][i].first + (them.first - us.first) * where[1][i].second;
         // The unit list has them in no useful order; the HP panel has the party's.
         const auto party = Party();
         const auto place = [&](int id) { size_t i = 0; while (i < party.size() && party[i].first != id) ++i; return i; };
@@ -289,6 +306,18 @@ public:
         }
         return m;
     }
+    /// The pause menu while its first page is up: which of the eight entries (0 Skill to 7 System) it lists, in `entries`.
+    Menu ReadCamp() const {
+        const u64 at = Task("cmpMain");
+        if (!at) return {};
+        const auto w = Memory(at, 0x5C);
+        const u32 count = At<u32>(w, 0x58), cursor = At<u32>(w, 0x2C);
+        if (At<u32>(w, 0) != 2 || !count || count > 8 || cursor >= count) return {}; // 2: that page, others: Skill, Item, ...
+        Menu m{Mode::Camp, int(cursor), int(count), at + 0x2C};
+        for (size_t i = 0; i < count; ++i) m.entries.push_back(std::min<int>(At<u32>(w, 0x38 + i * 4), 7));
+        m.ready = At<u32>(w, 4) == 2; // 3: closing
+        return m;
+    }
     /// Puts the cursor of the menu just read on entry `goal`; the list scrolls along.
     bool Move(const Menu& m, int goal) const {
         if (!host.write_memory || !m.at || goal < 0 || goal >= m.count) return false;
@@ -300,6 +329,8 @@ public:
         }
         return put(m.at, u16(goal));
     }
+    /// Whether the battle has ended and only shows how.
+    bool Over() const { const u64 work = Get<u64>(Pointer(Main(0x880528))); return work && Get<u32>(work + 0x458) == 14; }
     /// The battle's item list in the game's order.
     std::vector<Item> ReadItems() const {
         const u64 panel = Task("battle_panel");
@@ -408,67 +439,16 @@ public:
         f.white = At<u8>(hue, 0) + At<u8>(hue, 4) + At<u8>(hue, 8) > 382; // shortcut: only black and white, add colours if the game turns out to use one
         return f;
     }
-    Face ReadFace() const {
-        constexpr size_t Size = 0x250;
-        const auto slots = Memory(Main(0x4A70DB8), Size * 10);
-        Face f;
-        for (size_t at = 0; at < slots.size(); at += Size) {
-            const u64 texture = At<u64>(slots, at + 0x18);
-            const int level = (slots[at + 0x2B] + 16) / 17;
-            if (At<u16>(slots, at) != 4 || !texture || level <= f.level) continue; // 4: loaded and shown
-            const auto t = Memory(texture, 0x20);
-            const u32 w = At<u16>(t, 0), h = At<u16>(t, 2);
-            if (At<u32>(t, 4) != 3 || !w || !h || w > 1024 || h > 1024 || !At<u64>(t, 0x18)) continue; // 3: plain RGBA
-            f = {std::to_string(At<u16>(slots, at + 4)) + "_" + std::to_string(At<u16>(slots, at + 6)) + "_" + std::to_string(At<u16>(slots, at + 8)), level, w, h, At<u64>(t, 0x18)};
-            const float right = At<float>(slots, at + 0xC) - 520; // its place is 520; the game brings it in from 541
-            f.slide = right > 0 && right < 40 ? int(std::lround(right * 2)) : 0;
-            const u64 closed = At<u64>(slots, at + 0x20);
-            if (!closed) continue; // not everyone has eyes to close
-            const auto c = Memory(closed, 0x20);
-            const int down = At<int>(slots, at + 0x234) * int(w) / 512; // the portrait is 512 of the game's units wide
-            if (At<u32>(c, 4) != 3 || At<u16>(c, 0) != w || !At<u16>(c, 2) || At<u16>(c, 2) > h || !At<u64>(c, 0x18) || down < 0 || down >= int(h)) continue;
-            f.shut = At<u32>(slots, at + 0x64) && At<u32>(slots, at + 0x68); // some expressions never blink
-            f.lids_w = w; f.lids_h = At<u16>(c, 2); f.lids = At<u64>(c, 0x18); f.lids_y = down;
-        }
-        return f;
-    }
-    /// Whether a portrait is on the screen or on its way: its window waits for it.
-    bool Portrayed() const {
-        const auto slots = Memory(Main(0x4A70DB8), 0x250 * 10);
-        for (size_t at = 0; at < slots.size(); at += 0x250) if (At<u16>(slots, at)) return true;
-        return false;
-    }
-    Bytes Pixels(u64 at, u32 w, u32 h) const { return Memory(at, size_t(w) * h * 4); }
-    Talk ReadTalk() const {
+    /// Whether somebody is talking: a message window with something to say is open.
+    bool Talking() const {
         const auto table = Memory(Main(0x4A82F38), 64 * 0x40);
         for (size_t i = 0; i < 64; ++i) {
             const u64 at = At<u64>(table, i * 0x40);
             if (!at) continue;
-            const auto w = Memory(at, 0x50);
-            const u64 script = At<u64>(w, 8), message = At<u64>(w, 0x30);
-            if (!At<u32>(w, 0) || !script || !message) continue;
-            const int pages = Get<u16>(message + 0x18), speaker = Get<u16>(message + 0x1A);
-            if (pages < 1 || pages > 64) continue;
-            const int page = std::min<int>(At<u16>(w, 0x48), pages - 1); // finished: the last one stays
-            Talk t{message * 64 + u64(page), {}, {}, Get<u64>(at + 0x250) == Main(0x206110)}; // what draws it
-            const u64 text = Get<u64>(message + 0x20 + u64(page) * 8);
-            Bytes raw;
-            // The last page may lie right before the end of its file's memory. Only it ends in 0: the others run into the next one, which nobody has said yet.
-            const u64 next = page + 1 < pages ? Get<u64>(message + 0x28 + u64(page) * 8) : 0;
-            const size_t most = next > text && next - text < 1024 ? size_t(next - text) : 1024;
-            for (size_t n = most; raw.empty() && n >= (next ? most : 64); n /= 2) try { raw = Memory(text, n); } catch (const std::exception&) {}
-            if (raw.empty() || !p3p_talk::Decode(raw, names, t.text, &t.speaker)) t.text.clear();
-            if (t.speaker.empty() && speaker != 0xFFFF) {
-                const u64 table_at = script + 0x30 + u64(Get<u32>(script + 0x18)) * 16;
-                if (u32(speaker) < Get<u32>(table_at + 8)) {
-                    const auto name = Memory(Get<u64>(Get<u64>(table_at) + u64(speaker) * 8), 48);
-                    if (!p3p_talk::Decode(name, names, t.speaker)) t.speaker.clear();
-                }
-            }
-            t.at = at; t.open = (Get<u32>(at) & 7) >= 3; t.done = At<u16>(w, 0x48) >= pages;
-            return t;
+            const auto w = Memory(at, 0x38);
+            if (At<u32>(w, 0) && At<u64>(w, 8) && At<u64>(w, 0x30)) return true;
         }
-        return {};
+        return false;
     }
     Floor ReadFloor() const {
         Floor f;

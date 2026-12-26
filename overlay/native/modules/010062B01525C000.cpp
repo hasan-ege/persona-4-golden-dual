@@ -10,9 +10,9 @@ namespace {
 using namespace p4g;
 constexpr char Build[] = "66B2B6D53549A6364A43F69E282E3882F4D7028E000000000000000000000000";
 constexpr u64 Title = UINT64_C(0x010062B01525C000);
-enum Page { Wait, Home, Forecast, Personas, Fight, Choose, Map, Title_, Start, Film, Loading, Talking, Idle, Calendar }; // the manifest's page order
+enum Page { Wait, Home, Forecast, Personas, Fight, Choose, Map, Title_, Start, Film, Loading, Camp, Idle, Calendar }; // the manifest's page order
 constexpr int ForecastDays = 14;
-enum Hidden : u32 { HideDate = 1, HidePlace = 2, HideMap = 4, HideCommands = 8, HideChoice = 16, HideTitle = 32 }; // bits tested by the load plan's hooks
+enum Hidden : u32 { HideDate = 1, HidePlace = 2, HideMap = 4, HideCommands = 8, HideChoice = 16, HideTitle = 32, HideCamp = 64 }; // bits tested by the load plan's hooks
 
 // Sprites of the game's menu sheet (c_main01x2.spr).
 int WeatherIcon(int w) { static constexpr int icon[8]{260, 262, 261, 264, 261, 263, 263, 258}; return icon[w]; }
@@ -64,7 +64,6 @@ struct Module {
     int linger{};              // samples left of the loading page, so that it never just flashes
     int gone{};                // samples since the floor went away
     int lost{};                // samples in no known place
-    int quiet{};               // samples since the last message window closed
     unsigned clock{};
     int shown{-1};             // the page on screen, and the samples since it came up
     unsigned entered{};
@@ -72,12 +71,12 @@ struct Module {
     unsigned turned{};         // when the calendar page went on to the new one
     bool started{};
     Scene stage;
-    int unfold{}, folding{}, frame{-1}, ring{-1}; // of the message window: frames since it began to open and to close, its picture and its ring's
-    Face leaving, arriving;  // the portrait the open window has; the one of the next frame
-    int faceless{60};        // frames without a portrait
-    u64 writing{}; int written{}; // the page whose words show and its frames so far
-    Talk talk;                // the page being said (the last one stays for a moment)
-    Face face;
+    bool talking{};            // a message window is open on the top screen
+    Choice asked;              // the choice on show: it stays while it fades
+    int answered{};            // samples since that choice closed
+    int fallen{};              // samples since the battle was lost
+    bool lost_battle{};
+    std::map<u64, float> places; // where the enemies stand, by unit: they run about while they attack
     explicit Module(const EdenDsmodHostApi& h) : host(h), font_host(h), reader(h) {}
 
     static bool Rows(Mode m) { return m == Mode::Items || m == Mode::Tactics || m == Mode::Orders; } // shown as one long list
@@ -89,7 +88,8 @@ struct Module {
             return true;
         };
         if (action == "choice") return walk(Mode::Choice, menu.count);
-        if (action == "command") return walk(Mode::Ring, menu.count);
+        if (action == "command") return (arg != 1 || friends.size() > 1) && walk(Mode::Ring, menu.count); // 1: Tactics, for the others
+        if (action == "camp") return menu.ready && walk(Mode::Camp, menu.count);
         if (action == "attack") return walk(Mode::Skills, menu.count);
         if (action == "switch") return walk(Mode::Personas, menu.count);
         if (action == "target") return walk(Mode::Target, menu.count);
@@ -148,7 +148,7 @@ struct Module {
         // The calendar comes and goes in the middle of the game's darkness: a plain fade of its own, once its many pictures are there.
         if (stage.calendar) soft = true; else if (f.amount <= 0 || cover >= 1) soft = false;
         const float pace = soft ? 0.06f : 0.12f;
-        const bool lit = (stage.calendar && now == Calendar && clock - entered > 24) || stage.movie || stage.saves || stage.naming || talk.key || now == Choose || (now == Loading && waited);
+        const bool lit = (stage.calendar && now == Calendar && clock - entered > 24) || stage.movie || stage.saves || stage.naming || now == Choose || (now == Loading && waited);
         cover += std::clamp((lit ? 0.0f : f.amount) - cover, -pace, pace);
         const double shut = std::sin(cover * 1.5707963);
         const bool flat = (soft || f.shape == Fade::Flat) && cover > 0, wipe = !soft && f.shape == Fade::Wipe && cover > 0, iris = !soft && f.shape == Fade::Iris && cover > 0;
@@ -171,37 +171,6 @@ struct Module {
     std::mutex letters_lock;
     std::array<float, 96> letters = [] { std::array<float, 96> a; a.fill(3.3f); return a; }();
     std::array<float, 96> Letters() { std::scoped_lock guard{letters_lock}; return letters; }
-    void ShowTalk(bool choosing) {
-        const auto live = [&](const std::string& key, int64_t v) { host.publish_i64(host.userdata, key.c_str(), v); };
-        const auto text = [&](const std::string& key, const std::string& v) { host.publish_text(host.userdata, key.c_str(), v.c_str()); };
-        const auto lines = [&](const std::string& prefix, const std::string& all, int alpha = 255) { // returns how many
-            int n = 0;
-            for (size_t at = 0; at <= all.size() && n < 3; ++n) {
-                const size_t end = std::min(all.find('\n', at), all.size());
-                text(prefix + std::to_string(n), Appearing(all.substr(at, end - at), alpha));
-                at = end + 1;
-            }
-            return n;
-        };
-        live("face.on", face.level > 0); live("face.level", face.level); live("face.x", face.slide);
-        if (face.level) text("face", "module:p4g:face/" + face.id);
-        if (face.level && face.lids) { // always there, just clear: the first blink must not wait for its picture
-            text("lids", "module:p4g:face/" + face.id + ".lids");
-            live("lids.on", 1); live("lids.y", face.lids_y); live("lids.level", face.shut ? face.level : 0);
-        }
-        const bool told = talk.key && talk.window && !talk.text.empty();
-        if (const int art = choosing ? 9 : frame; art >= 0) { live("say.on", 1); text("say.frame", "module:p4g:say/" + std::to_string(art)); }
-        if (!choosing && ring >= 0) { live("say.ringing", 1); text("say.ring", "module:p4g:next/" + std::to_string(ring)); }
-        if (choosing || (told && written)) {
-            const std::string said = told || Question() ? talk.text : "What will you do?";
-            const int count = lines("say.", said, choosing ? 255 : FadeIn(written));
-            const std::string size = ".s" + std::to_string(TextSize(said, Letters(), 1120, 7, 4));
-            for (int i = 0; i < count; ++i) live("say." + std::to_string(i) + size, 1);
-            const bool named = told && !talk.speaker.empty();
-            live("say.named", named);
-            if (named) text("say.name", Appearing(talk.speaker, choosing ? 255 : FadeIn(unfold - 17), "4B2A14")); // only as the window opens
-        }
-    }
     /// The month around the change of day: the mark moves from the day that ends to the one that begins.
     void ShowCalendar() {
         const auto I = [&](const std::string& key, int64_t v) { host.publish_i64(host.userdata, key.c_str(), v); };
@@ -236,65 +205,22 @@ struct Module {
     std::string Sky(int day, bool lit) const {
         return "module:p4g:sky/" + std::to_string(WeatherIcon(reader.Weather(day, 1))) + "." + std::to_string(WeatherIcon(reader.Weather(day, 4))) + (lit ? ".1" : ".0");
     }
-    /// Whether this is a conversation, also while its window opens. Not a line that could not be read.
-    bool Told() const {
-        if (menu.mode == Mode::Choice) return talk.window && !talk.text.empty();
-        return scene == Talking && !stage.saves && !stage.naming && (!talk.key || (talk.window && !talk.text.empty()));
-    }
-    /// A short line nobody in particular says is the title of the choice below it.
-    bool Question() const { return talk.speaker.empty() && !talk.text.empty() && talk.text[0] != '>' && talk.text.size() < 48; }
-    /// The words of a page fade in as one, in frames of this screen.
-    void Write(const Talk& now) {
-        if (!now.key || !now.window) { writing = 0; return; } // the same words fade in anew next time
-        if (now.key != writing) { writing = now.key; written = 0; }
-        if (written < 30) written = now.open ? written + 1 : 0;
-    }
-    /// Picks the page for everything that is not play: title, films, loading, conversations.
-    /// The window and its ring, frame by frame as the game moves them: it is seen from the eighth frame of its opening on, or at once without a portrait to load.
-    void Unfold(const Talk& now) {
-        const bool up = now.key && now.window && !now.text.empty();
-        if (up) {
-            if (unfold == 2 && !reader.Portrayed()) unfold = 7;
-            unfold = std::max(unfold + 1, now.open ? 17 : 0); folding = 0;
-        }
-        else if (unfold) { folding = unfold > 8; unfold = 0; }
-        else if (folding && ++folding > 9) folding = 0; // the text goes first
-        frame = up ? std::clamp(unfold - 8, -1, 9) : folding > 2 ? 8 + folding : folding ? 9 : -1;
-        if (up && !now.done && written > 3) ring = std::min(written - 4, 5);
-        else if (ring >= 0) ring = ring < 6 ? 6 : ring < 8 ? ring + 1 : -1;
-    }
+    /// Picks the page for everything that is not play: title, films, loading.
     void ReadStage() {
         ++clock;
         Scene& s = stage;
-        Talk now;
-        try { s = reader.ReadScene(); now = reader.ReadTalk(); }
+        try { s = reader.ReadScene(); talking = reader.Talking(); }
         catch (const std::exception&) { return; } // torn by a scene change: keep the last answer
-        if (now.key != talk.key) {
-            talk = now;
-        } else if (now.key) talk = now;
-        Write(now);
-        try { Unfold(now); } catch (const std::exception&) {}
-        quiet = now.key ? 0 : quiet + 1;
-        try {
-            face = std::exchange(arriving, reader.ReadFace()); // the game's screen shows it a frame after its memory
-            if (const Face& face = arriving; face.level && !art.Has(face.id)) {
-                p4g_art::Image copy{face.w, face.h, reader.Pixels(face.pixels, face.w, face.h)};
-                if (face.lids) art.Keep(face.id + ".lids", {face.lids_w, face.lids_h, reader.Pixels(face.lids, face.lids_w, face.lids_h)});
-                art.Keep(face.id, std::move(copy)); // last: Has() stands for both
-            }
-        } catch (const std::exception&) { face = arriving = {}; }
-        // Its slot is emptied sooner than the game's screen shows: it goes along with the window.
-        static constexpr int Leaving[7]{0, 15, 15, 12, 8, 3, 1};
-        if (!folding) leaving = face;
-        else if (const int level = folding < 7 && leaving.level ? Leaving[folding] : 0; level > face.level) { face = leaving; face.level = level; }
-        faceless = face.level ? 0 : std::min(faceless + 1, 60);
         if (s.title >= 0) started = true;
         fade = {};
         try { fade = reader.ReadFade(); } catch (const std::exception&) {} // before the game has set it up
+        // A lost battle turns white by itself, before that fade: the game's steps, counted from the battle's last state on.
+        try { fallen = lost_battle && view == Fight && reader.Over() ? fallen + 1 : 0; } catch (const std::exception&) {}
+        if (const float white = WhiteOut(fallen); white > 0 && fade.amount <= 0) { fade = {Fade::Flat, white}; fade.white = true; }
         if (fade.amount > 0 && fade.amount < 1 && !fade.opening && shown >= Title_ && scene >= 0) return; // the page stays while the curtain falls
-        const bool wait = s.loading || s.calendar || (s.black && !s.event && !now.key);
+        const bool wait = s.loading || s.calendar || (s.black && !s.event && !talking);
         waited = wait ? waited + 1 : 0;
-        linger = waited > 90 || (wait && linger) ? 20 : now.key ? 0 : std::max(0, linger - 1); // the curtain is enough for a short wait
+        linger = waited > 90 || (wait && linger) ? 20 : talking ? 0 : std::max(0, linger - 1); // the curtain is enough for a short wait
         if (s.movie) scene = Film;
         else if (s.saves || s.naming) scene = Idle;
         else if (s.title >= 0) {
@@ -303,9 +229,9 @@ struct Module {
         }
         else if (s.calendar || (scene == Calendar && linger)) scene = Calendar;
         else if (linger) scene = Loading;
-        else if (view != Fight && (s.event || (now.key && now.window && (view != Map || !now.speaker.empty())) || (scene == Talking && quiet < 30))) scene = Talking;
         // Neither in the field nor in battle: some menu of its own, or the logos before the title.
-        else if (started && view != Fight && !s.field) { if (++lost > 30) scene = Idle; return; }
+        else if (view == Wait && (s.event || talking)) scene = Idle; // a scene before there is anything to show about the day
+        else if (started && view != Fight && !s.field && !s.event && !talking) { if (++lost > 30) scene = Idle; return; }
         else scene = -1;
         lost = 0;
     }
@@ -329,9 +255,9 @@ struct Module {
         const bool mirrored = menu.mode == Mode::Ring || menu.mode == Mode::Skills || menu.mode == Mode::Personas || Rows(menu.mode) || menu.mode == Mode::Target || menu.mode == Mode::Ally;
         Hide((view == Home ? HideDate | HidePlace : view == Map ? HideDate | HidePlace | HideMap : view == Fight && mirrored ? HideCommands : 0) |
              (stage.title >= 24 ? HideTitle : 0) | // 24 to 27: the licences, over the menu
-             (!unread && !Told() ? HideChoice : 0)); // a conversation stays whole on the top screen, next to its scene; other choices are armed beforehand, or the box would flash while it opens
+             (!unread ? HideChoice : 0) | HideCamp); // both armed beforehand, or they would flash while they open. Whoever talks stays on the top screen, next to the scene
         const auto live = [&](const std::string& key, int64_t v) { host.publish_i64(host.userdata, key.c_str(), v); };
-        const int now = menu.mode == Mode::Choice ? int(Choose) : scene >= 0 ? scene : view;
+        const int now = !asked.options.empty() ? int(Choose) : scene >= 0 ? scene : menu.mode == Mode::Camp ? int(Camp) : view;
         live("ui.page", now);
         Animate(now);
         Curtain(now);
@@ -339,25 +265,33 @@ struct Module {
         if (now == Calendar) ShowCalendar();
         if (scene >= 0 || view == Wait) {
             const auto text = [&](const std::string& key, const std::string& v) { host.publish_text(host.userdata, key.c_str(), v.c_str()); };
-            live("talk.empty", faceless > 45 && !talk.key); // not between two lines of one talk
-            live("talk.event", stage.event);
             for (int i = 0; i < 4; ++i) live("star." + std::to_string(i), 800 + std::lround(250 * std::sin(clock * 0.045 + i * 1.7)));
             text("runner", "module:p4g:run/" + std::to_string(clock / 4 % 12));
             text("static", "module:p4g:tv/" + std::to_string(clock / 5 % 4));
         }
         std::string answers;
-        for (const auto& o : choice.options) answers += o + '\n';
-        const std::string size = ".s" + std::to_string(TextSize(answers, Letters(), 560, 7, 5));
-        for (size_t i = 0; i < choice.options.size(); ++i) {
-            live("opt." + std::to_string(i) + ".on", 1); live("opt." + std::to_string(i) + ".sel", 0);
+        for (const auto& o : asked.options) answers += o + '\n';
+        const std::string size = ".s" + std::to_string(TextSize(answers, Letters(), 1040, 9, 6));
+        for (size_t i = 0; i < asked.options.size(); ++i) {
+            live("opt." + std::to_string(i) + ".on", 1); live("opt." + std::to_string(i) + ".sel", int(i) == asked.cursor);
             live("opt." + std::to_string(i) + size, 1);
-            host.publish_text(host.userdata, ("opt." + std::to_string(i) + ".text").c_str(), choice.options[i].c_str());
+            host.publish_text(host.userdata, ("opt." + std::to_string(i) + ".text").c_str(), asked.options[i].c_str());
         }
-        live("opt.count", int64_t(choice.options.size())); live("opt.at", choice.cursor);
-        if (now == Choose || now == Talking) ShowTalk(now == Choose);
+        live("opt.count", int64_t(asked.options.size())); live("opt.at", asked.cursor); live("opt.y", std::max(0, 8 - int(asked.options.size())) * 60); // in the middle of the page
+        live("opt.open", now == Choose && !answered && clock != entered); // the band comes up once the page is there
+        for (size_t i = 0; i < menu.entries.size(); ++i) {
+            // The entries' names in the game's lettering, large and small.
+            static constexpr int large[8]{267, 268, 269, 270, 271, 272, 275, 273}, small[8]{278, 279, 280, 281, 282, 283, 285, 284};
+            const auto p = "camp." + std::to_string(i);
+            live(p + (int(i) == menu.cursor ? ".sel" : ".on"), 1);
+            host.publish_text(host.userdata, (p + ".large").c_str(), ("module:p4g:row/900x138/e/" + std::to_string(large[menu.entries[i]])).c_str());
+            host.publish_text(host.userdata, (p + ".small").c_str(), ("module:p4g:row/700x96/e/" + std::to_string(small[menu.entries[i]])).c_str());
+        }
+        for (const auto& [name, is] : {std::pair{"ring", menu.mode == Mode::Ring}, {"skills", menu.mode == Mode::Skills}, {"stock", menu.mode == Mode::Personas}, {"rows", Rows(menu.mode)}, {"party", menu.mode == Mode::Ally}})
+            live(std::string("list.") + name, is);
         for (const auto& [key, button] : {std::pair{"drv.a", Button::A}, {"drv.b", Button::B}, {"drv.x", Button::X}, {"drv.y", Button::Y}}) live(key, press == button);
         live("drv.pending", press != Button::None);
-        for (const auto& [name, mode] : {std::pair{"opt", Mode::Choice}, {"cmd", Mode::Ring}, {"atk", Mode::Skills}, {"sw", Mode::Personas}, {"en", Mode::Target}, {"ally", Mode::Ally},  {"ttl", Mode::Title}})
+        for (const auto& [name, mode] : {std::pair{"cmd", Mode::Ring}, {"atk", Mode::Skills}, {"sw", Mode::Personas}, {"en", Mode::Target}, {"ally", Mode::Ally},  {"ttl", Mode::Title}})
             if (menu.mode == mode && menu.cursor >= 0)
                 for (int i = menu.all ? 0 : menu.cursor, end = menu.all ? menu.count : i + 1; i < end; ++i) live(std::string(name) + "." + std::to_string(i) + ".sel", 1);
         host.publish_text(host.userdata, "act.aim", menu.all ? "All enemies" : "Tap an enemy");
@@ -376,10 +310,13 @@ struct Module {
             unread = false;
             if (!choice.options.empty()) menu = {Mode::Choice, choice.cursor, int(choice.options.size()), choice.at};
             else if (view == Fight) menu = reader.ReadMenu(foes, friends);
+            else menu = reader.ReadCamp();
             // A list that is not the one shown here stays the game's own.
             if ((menu.mode == Mode::Skills && menu.count != usable) || (menu.mode == Mode::Personas && menu.count != stock) ||
                 (menu.mode == Mode::Tactics && menu.count != int(friends.size())) || (menu.mode == Mode::Orders && menu.count != 5)) menu = {Mode::Other};
         } catch (const std::exception&) {}
+        if (!choice.options.empty()) { asked = choice; answered = 0; }
+        else if (!asked.options.empty() && ++answered > 8) asked = {};
     }
     std::vector<Output> Build() {
         std::vector<Output> out;
@@ -394,7 +331,11 @@ struct Module {
             }
         };
         const Snapshot s = reader.Read();
-        const Battle b = reader.ReadBattle(s);
+        Battle b = reader.ReadBattle(s);
+        if (!b.active) places.clear();
+        for (const auto& e : b.enemies) if (menu.mode != Mode::None || !places.contains(e.action)) places[e.action] = e.side;
+        std::ranges::stable_sort(b.enemies, {}, [&](const Enemy& e) { return places[e.action]; }); // left to right, as they stand
+        lost_battle = b.lost;
         foes = b.enemies; friends = b.allies;
         if (b.active) {
             view = Fight;
@@ -404,7 +345,7 @@ struct Module {
             }
             for (size_t i = 0; i < std::min<size_t>(b.enemies.size(), 5); ++i) {
                 const auto p = "en." + std::to_string(i);
-                I(p + ".on", 1); T(p + ".name", b.enemies[i].name);
+                I(p + ".on", 1); T(p + ".name", b.enemies[i].name); I(p + ".down", b.enemies[i].state.down); T(p + ".stages", Stages(b.enemies[i].state));
                 for (size_t k = 0; k < Shown.size(); ++k) {
                     const auto& a = b.enemies[i].affinity[k];
                     T(p + ".a." + std::to_string(k), a); I(p + ".wk." + std::to_string(k), a == "Wk");
@@ -447,6 +388,7 @@ struct Module {
                 I("item.count", int64_t(rows.size())); I("item.at", menu.cursor);
             }
             for (int i = 0; m == Mode::Ring && i < 8; ++i) I("cmd." + std::to_string(i) + ".on", 1);
+            I("cmd.alone", m == Mode::Ring && friends.size() < 2);
             for (size_t i = 0; m == Mode::Personas && i < s.stock.size(); ++i) {
                 const auto p = "sw." + std::to_string(i);
                 I(p + ".on", 1); I(p + ".used", int(i) == s.selected);
