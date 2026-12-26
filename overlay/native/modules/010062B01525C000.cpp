@@ -71,6 +71,7 @@ struct Module {
     unsigned turned{};         // when the calendar page went on to the new one
     bool started{};
     Scene stage;
+    std::vector<uint8_t> alpha; u64 writing{}; int written{}, missed{}; // of the page's letters, that page, its frames so far and those without its letters
     Talk talk, before_;       // the page being said (the last one stays for a moment), and the one before it
     Face face;
     struct Line { std::string text; bool name{}; };
@@ -126,7 +127,9 @@ struct Module {
         const auto live = [&](const char* key, int64_t v) { host.publish_i64(host.userdata, key, v); };
         if (now != shown) { shown = now; entered = clock; }
         const unsigned in = clock - entered;
-        live("hz", clock / 120 % 2); // keeps a hidden group of the page sliding: only then is every sample drawn, not every other one
+        // Keeps a hidden group of the page sliding: only then is every sample drawn, not every other one. From the page's
+        // first moments on, and a little further out than back: it stands still for a frame whenever it arrives.
+        live("hz", in >= 4 && (in - 4) % 239 < 120);
         live("sway", std::lround(40 * std::sin(clock * 0.022)));
         // Two waves over twelve columns, like an equaliser, a step every tenth of a second.
         const double at = clock / 6 * 0.1;
@@ -165,15 +168,15 @@ struct Module {
     std::mutex letters_lock;
     std::array<float, 96> letters = [] { std::array<float, 96> a; a.fill(3.3f); return a; }();
     std::array<float, 96> Letters() { std::scoped_lock guard{letters_lock}; return letters; }
-    unsigned turned_page{}; // the tick the page of the conversation turned
     void ShowTalk(bool choosing) {
         const auto live = [&](const std::string& key, int64_t v) { host.publish_i64(host.userdata, key.c_str(), v); };
         const auto text = [&](const std::string& key, const std::string& v) { host.publish_text(host.userdata, key.c_str(), v.c_str()); };
-        const auto lines = [&](const std::string& prefix, const std::string& all, int age = 1000) { // returns how many
+        const auto lines = [&](const std::string& prefix, const std::string& all, const std::vector<uint8_t>& alpha = {}) { // returns how many
             int n = 0;
+            size_t letter = 0;
             for (size_t at = 0; at <= all.size() && n < 3; ++n) {
                 const size_t end = std::min(all.find('\n', at), all.size());
-                text(prefix + std::to_string(n), Appearing(all.substr(at, end - at), age));
+                text(prefix + std::to_string(n), Appearing(all.substr(at, end - at), alpha, letter));
                 at = end + 1;
             }
             return n;
@@ -187,7 +190,7 @@ struct Module {
         const bool told = talk.key && talk.window && !talk.text.empty();
         if (told || choosing) {
             const std::string said = told || Question() ? talk.text : "What will you do?";
-            const int count = lines("say.", said, told ? int(clock - turned_page) : 1000);
+            const int count = lines("say.", said, choosing ? std::vector<uint8_t>{} : alpha);
             const std::string size = ".s" + std::to_string(TextSize(said, Letters(), 1000, 8, 4));
             for (int i = 0; i < count; ++i) live("say." + std::to_string(i) + size, 1);
             const bool named = told && !talk.speaker.empty();
@@ -254,6 +257,21 @@ struct Module {
         before_ = t;
         while (heard.size() > Lines) { heard.erase(heard.begin()); if (latest) --latest; }
     }
+    /// The letters of the page fade in by the game's rule but in frames of this screen: reading the opacity
+    /// itself misses a step whenever the two do not meet.
+    void Write(const Talk& now) {
+        if (!now.key || !now.window) { writing = 0; return; } // the same words fade in anew next time
+        if (now.key != writing) { writing = now.key; written = missed = 0; }
+        if (written > 30) return; // long done
+        written = now.open ? written + 1 : 0;
+        const size_t count = LetterCount(now.text);
+        try { alpha = reader.Pace(now.at, count); } catch (const std::exception&) { alpha.clear(); }
+        if (alpha.empty()) { // still the letters of the page before, which do not count, or never the text's: do without
+            if (now.open && ++missed <= 3) written = 0;
+            alpha.assign(count, 255);
+        }
+        for (auto& a : alpha) a = uint8_t(std::min(255, a * written));
+    }
     /// Picks the page for everything that is not play: title, films, loading, conversations.
     void ReadStage() {
         ++clock;
@@ -263,8 +281,9 @@ struct Module {
         catch (const std::exception&) { return; } // torn by a scene change: keep the last answer
         if (now.key != talk.key) {
             if (talk.key && talk.window && !talk.text.empty() && !titled) Note(talk);
-            talk = now; titled = false; turned_page = clock;
+            talk = now; titled = false;
         } else if (now.key) talk = now;
+        Write(now);
         quiet = now.key ? 0 : quiet + 1;
         if (quiet > 120 && !s.event) { heard.clear(); before_ = {}; }
         try {

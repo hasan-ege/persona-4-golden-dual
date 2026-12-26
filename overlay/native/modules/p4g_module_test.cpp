@@ -60,7 +60,11 @@ int main() {
     put(2 * Slot + 0x64, uint32_t(1));
     const Face blink = reader.ReadFace();
     CHECK(blink.shut && blink.lids == 0x2000 && blink.lids_h == 256 && blink.lids_y == 200);
-    // Letters fade in, each whole, and end as the plain line.
-    CHECK(Appearing("a\u00e9", 0) == "{c:#00FFFFFF}a{/c}{c:#00FFFFFF}\u00e9{/c}" && Appearing("Good.", 13) == "Good." && Appearing("Good.", 12).find("#FF") != std::string::npos);
+    // Letters take the game's own opacity, across lines and letters of several bytes.
+    CHECK(LetterPace(40, 24) == 106 && LetterPace(40, 14) == 182 && LetterPace(40, 10) == 255 && LetterPace(255, 24) == 255);
+    size_t letter_at = 0; const std::vector<uint8_t> fading{106, 106, 255, 7};
+    CHECK(LetterCount("a\u00e9b\nc") == 4);
+    CHECK(Appearing("a\u00e9b", fading, letter_at) == "{c:#6AFFFFFF}a\u00e9{/c}b" && letter_at == 3);
+    CHECK(Appearing("c", fading, letter_at) == "{c:#07FFFFFF}c{/c}" && Appearing("Good.", {}, letter_at) == "Good.");
     std::puts("ok");
 }

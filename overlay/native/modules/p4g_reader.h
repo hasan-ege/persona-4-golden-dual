@@ -75,7 +75,7 @@ struct Battle {
 struct Menu { Mode mode{Mode::None}; int cursor{-1}, count{}; uint64_t at{}, top{}; int seen{}; std::vector<int> targets; bool all{}; }; // where the cursor and the first visible row are kept
 struct Choice { std::vector<std::string> options; int cursor{-1}; uint64_t at{}; };
 /// The page of a conversation the game shows now; key 0 = no message window is open.
-struct Talk { u64 key{}; std::string speaker, text; bool window{}; }; // window: the usual brown one, not a help box or a film's subtitle
+struct Talk { u64 key{}; std::string speaker, text; bool window{}; u64 at{}; bool open{}; }; // window: the usual brown one, not a help box or a film's subtitle; at: that window; open: it is done unfolding and writes
 /// The largest text size from `most` down to `least` at which every line fits, so that they all share one.
 /// `advance`: the letters' widths from ' ' on, at size 1.
 inline int TextSize(const std::string& lines, const std::array<float, 96>& advance, float room, int most, int least) {
@@ -87,20 +87,33 @@ inline int TextSize(const std::string& lines, const std::array<float, 96>& advan
     while (most > least && widest * float(most) > room) --most;
     return most;
 }
-/// A new line's letters fade in one by one in no particular order, as in the game's own window. `age`: ticks since the page turned.
-inline std::string Appearing(const std::string& line, int age) {
-    constexpr int Spread = 8, Fading = 5; // about a fifth of a second in all
-    if (age >= Spread + Fading) return line;
+/// `line` with each letter as opaque as the game's own window has it. `alpha` is one value per letter from `at` on,
+/// which moves past the line; empty: all of it shows.
+inline std::string Appearing(const std::string& line, const std::vector<uint8_t>& alpha, size_t& at) {
     std::string out;
-    for (size_t at = 0, next; at < line.size(); at = next) {
-        next = at + 1;
+    int last = 255;
+    for (size_t i = 0, next; i < line.size(); i = next, ++at) {
+        next = i + 1;
         while (next < line.size() && (line[next] & 0xC0) == 0x80) ++next; // a letter of several bytes
-        const int start = int((at * 7 + size_t(uint8_t(line[at]))) * 2654435761u >> 16 & 0xffff) % Spread;
-        char tag[16];
-        std::snprintf(tag, sizeof tag, "{c:#%02XFFFFFF}", unsigned(std::clamp(age - start, 0, Fading) * 255 / Fading));
-        out.append(tag).append(line, at, next - at).append("{/c}");
+        const int now = at < alpha.size() ? alpha[at] : 255;
+        if (now != last) {
+            if (last != 255) out += "{/c}";
+            char tag[16];
+            std::snprintf(tag, sizeof tag, "{c:#%02XFFFFFF}", unsigned(now));
+            if (now != 255) out += tag;
+            last = now;
+        }
+        out.append(line, i, next - i);
     }
-    return out;
+    return last != 255 ? out + "{/c}" : out;
+}
+/// What the game adds to a letter's opacity each frame; 255 = it is there at once.
+inline uint8_t LetterPace(int speed, int width) {
+    return uint8_t(speed == 255 || width <= 0 ? 255 : std::min(255, speed * 64 / width));
+}
+/// Letters in the text, line breaks aside.
+inline size_t LetterCount(const std::string& text) {
+    return size_t(std::ranges::count_if(text, [](char c) { return c != '\n' && (c & 0xC0) != 0x80; }));
 }
 /// The portrait beside the message window: who, which expression, what clothes; `level` 0 to 8 while it fades.
 /// `lids`: the closed eyes, a picture of their own that belongs `lids_y` pixels down the portrait; `shut`: the game shows them right now.
@@ -462,9 +475,27 @@ public:
                     if (!p3p_talk::Decode(name, names, t.speaker)) t.speaker.clear();
                 }
             }
+            t.at = at; t.open = (Get<u32>(at) & 7) >= 3;
             return t;
         }
         return {};
+    }
+    /// How much more opaque each of the page's `count` letters gets per frame in the window `at`; empty when its
+    /// letters are not (yet) those of the text. The game's own rule: they all start together, the wider the slower.
+    std::vector<uint8_t> Pace(u64 at, size_t count) const {
+        std::vector<uint8_t> all;
+        const u64 page = Get<u64>(at + 0x38);
+        if (!page) return all;
+        const int speed = Get<uint8_t>(page + 2);
+        for (u64 run = Get<u64>(page + 0x40); run; run = Get<u64>(run + 0x38)) { // a line, or its part in one colour
+            const int spacing = Get<int8_t>(run + 3);
+            for (u64 letter = Get<u64>(run + 0x20); letter; letter = Get<u64>(letter + 0x38)) {
+                if (all.size() == count) return {};
+                all.push_back(LetterPace(speed, Get<int>(letter + 0xC) + spacing));
+            }
+        }
+        if (all.size() != count) all.clear();
+        return all;
     }
     Floor ReadFloor() const {
         Floor f;
