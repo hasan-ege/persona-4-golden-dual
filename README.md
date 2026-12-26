@@ -43,18 +43,18 @@ on top as usual.
 
 ## Screenshots
 
-Both screens one above the other, in the sizes they have on the AYN Thor. Taken on PC with 0.11.1, except the conversation (0.7.2) and the All-Out
-Attack (0.8.0). In battle the top screen is left out and the enemies' names are blurred, to avoid spoilers.
+Taken on PC with 0.11.1; the conversation is from 0.7.2, the All-Out Attack from 0.8.0. In battle only the bottom screen is shown, to avoid spoilers.
 
-| Today | Weather |
-|:-:|:-:|
-| ![Date, weather, level, HP, SP, money and place](docs/screenshots/stacked-today.webp) | ![Weather forecast](docs/screenshots/stacked-weather.webp) |
-| **Shop** | **Velvet Room** |
-| ![The medicine shop above, its goods and prices below](docs/screenshots/stacked-shop.webp) | ![The compendium above, the chosen Persona's picture, stats, affinities and skills below](docs/screenshots/stacked-velvet-room.webp) |
-| **Conversation** | **Pause menu** |
-| ![The scene on the top screen; the speaker, the question and its answers on the bottom one](docs/screenshots/stacked-conversation.webp) | ![The pause menu's entries on the bottom screen, its stripes on both](docs/screenshots/stacked-pause-menu.webp) |
-| **Battle (bottom screen)** | **All-Out Attack (bottom screen)** |
-| ![Turn order, enemy affinities and the command buttons](docs/screenshots/stacked-battle.webp) | ![Everyone who takes part in the All-Out Attack](docs/screenshots/stacked-all-out.webp) |
+<p align="center">
+  <img src="docs/screenshots/stacked-today.webp" width="49%" alt="Date, weather, level, HP, SP, money and place">
+  <img src="docs/screenshots/stacked-weather.webp" width="49%" alt="Weather forecast">
+  <img src="docs/screenshots/stacked-shop.webp" width="49%" alt="The medicine shop above, its goods and prices below">
+  <img src="docs/screenshots/stacked-velvet-room.webp" width="49%" alt="The compendium above, the chosen Persona's picture, stats, affinities and skills below">
+  <img src="docs/screenshots/stacked-conversation.webp" width="49%" alt="The scene on the top screen; the speaker, the question and its answers on the bottom one">
+  <img src="docs/screenshots/stacked-pause-menu.webp" width="49%" alt="The pause menu's entries on the bottom screen, its stripes on both">
+  <img src="docs/screenshots/stacked-battle.webp" width="49%" alt="Turn order, enemy affinities and the command buttons">
+  <img src="docs/screenshots/stacked-all-out.webp" width="49%" alt="Everyone who takes part in the All-Out Attack">
+</p>
 
 ## Install
 
