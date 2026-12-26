@@ -427,6 +427,20 @@ public:
         }
         return m;
     }
+    /// The pause menu's stripes: 1 while they come in or stand, 2 while they leave, and how far the move is (to 10 and to 7).
+    struct Stripes {
+        int move{}; float at{};
+        bool Coming() const { return move == 1 && at >= 1.5f; } // nothing of them is on this screen before, and nothing once Gone
+        bool Gone() const { return move == 2 && at >= 3.9f; }
+        bool Still() const { return move == 1 && at >= 9; }
+        bool Listed() const { return move == 1 && at >= 7; } // all but at rest: the entries may stand on them
+        /// The picture of them on their way, see p4g_art.h; empty while there is none.
+        std::string Picture() const {
+            if (!(Coming() && !Still()) && !(move == 2 && at >= 0 && !Gone())) return {};
+            return "module:p4g:sweep/" + std::string(move == 1 ? "i" : "o") + std::to_string(std::lround(at * 2));
+        }
+    };
+    Stripes ReadStripes() const { return {int(Get<u32>(Main(0x9FAB34))), Get<float>(Main(0x9FAB38))}; }
     /// The pause menu while its first page is up: which of the eight entries (0 Skill to 7 System) it lists, in `entries`.
     Menu ReadCamp() const {
         const u64 at = Task("cmpMain");

@@ -69,6 +69,7 @@ struct Module {
     int linger{};              // samples left of the loading page, so that it never just flashes
     int gone{};                // samples since the floor went away
     int lost{};                // samples in no known place
+    Reader::Stripes stripes, nearly, coming; // the pause menu's
     int quiet{600};            // samples since the last message window closed
     unsigned clock{};
     int shown{-1};             // the page on screen, and the samples since it came up
@@ -309,6 +310,7 @@ struct Module {
     bool Told() const {
         if (stage.saves || stage.naming) return false;
         if (talk.key && talk.window) return Said() && (scene == Talking || !asked.options.empty());
+        if (talk.key && !folding) return false; // a help box is the top screen's
         return (view != Fight && view != Map) || scene == Talking; // also while the last one folds away under a help box
     }
     /// The words of a page fade in as one, in frames of this screen.
@@ -409,9 +411,10 @@ struct Module {
         try { if (const int n = view == Fight ? reader.Rush() : 0) { rush = std::max(rush, n); charged = clock; } } catch (const std::exception&) {}
         if (view != Fight || menu.mode != Mode::None || clock - charged > 900 || std::ranges::none_of(foes, [](const Enemy& e) { return e.state.down; })) rush = 0;
         // The owner's words come first; the shop's own question about a purchase stays on the top screen, its answers belong to the goods.
+        const bool camp = menu.mode == Mode::Camp && !stripes.Gone(); // while a page of it still leaves, that one stays
         const bool trading = shop.kind >= 0 && !Said() && !(scene == Talking && quiet < 10) && scene != Loading && scene != Falling && (asked.options.empty() || shop.step == Shop::Confirm);
-        const int now = trading ? int(Trading) + shop.kind : !asked.options.empty() ? int(Choose) : scene >= 0 ? scene : menu.mode == Mode::Camp ? int(Camp) : rush > 1 && rush <= int(fighters.size()) ? int(AllOut) : view;
-        if (now != shown) plain = shown == Falling || (fade.white && cover > 0); // a page fades in from black: not under a white screen
+        const int now = trading ? int(Trading) + shop.kind : !asked.options.empty() ? int(Choose) : scene >= 0 ? scene : camp ? stripes.Coming() || stripes.move == 2 ? int(Camp) : shown : rush > 1 && rush <= int(fighters.size()) ? int(AllOut) : view;
+        if (now != shown) plain = shown == Falling || now == Camp || (fade.white && cover > 0); // a page fades in from black: not under a white screen
         live("ui.page", now + (plain ? 32 : 0));
         Animate(now);
         Curtain(now);
@@ -436,11 +439,13 @@ struct Module {
         }
         live("opt.count", int64_t(asked.options.size())); live("opt.at", asked.cursor); live("opt.y", std::max(0, 6 - int(asked.options.size())) * 55); // in the middle of the page
         live("opt.open", now == Choose && !answered && clock != entered); // the band comes up once the page is there
+        live("camp.still", stripes.Still()); live("camp.moving", !stripes.Picture().empty());
+        if (camp && !stripes.Picture().empty()) host.publish_text(host.userdata, "camp.sweep", stripes.Picture().c_str());
         for (size_t i = 0; i < menu.entries.size(); ++i) {
             // The entries' names in the game's lettering, large and small.
             static constexpr int large[8]{267, 268, 269, 270, 271, 272, 275, 273}, small[8]{278, 279, 280, 281, 282, 283, 285, 284};
             const auto p = "camp." + std::to_string(i);
-            live(p + (int(i) == menu.cursor ? ".sel" : ".on"), 1);
+            if (stripes.Listed()) live(p + (int(i) == menu.cursor ? ".sel" : ".on"), 1); // their pictures are made ready while the stripes move
             host.publish_text(host.userdata, (p + ".large").c_str(), ("module:p4g:row/900x138/e/" + std::to_string(large[menu.entries[i]])).c_str());
             host.publish_text(host.userdata, (p + ".small").c_str(), ("module:p4g:row/700x96/e/" + std::to_string(small[menu.entries[i]])).c_str());
         }
@@ -472,6 +477,8 @@ struct Module {
             else if (view == Fight) menu = reader.ReadMenu(foes, friends);
             else if (shop.kind >= 0) menu = counter;
             else menu = reader.ReadCamp();
+            // The game's screen shows them two frames after its memory.
+            stripes = std::exchange(nearly, std::exchange(coming, menu.mode == Mode::Camp ? reader.ReadStripes() : Reader::Stripes{}));
             // A list that is not the one shown here stays the game's own.
             if ((menu.mode == Mode::Skills && menu.count != usable) || (menu.mode == Mode::Personas && menu.count != stock) ||
                 (menu.mode == Mode::Tactics && menu.count != int(friends.size())) || (menu.mode == Mode::Orders && menu.count != 5)) menu = {Mode::Other};

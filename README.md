@@ -7,7 +7,7 @@ On dual-screen handhelds such as the AYN Thor it makes the game play like a DS g
 |---|---|
 | Title ID | `010062B01525C000` |
 | Game version | update v0.2.0, build `66B2B6D53549A636` (the only build it accepts) |
-| Companion | 0.9.0, `min_runtime` 22, native module (`android-arm64-v8a`, `linux-x86_64`) |
+| Companion | 0.9.1, `min_runtime` 22, native module (`android-arm64-v8a`, `linux-x86_64`) |
 | Status | early; see [Testing](#testing) |
 
 ## What the bottom screen shows
@@ -25,7 +25,8 @@ On dual-screen handhelds such as the AYN Thor it makes the game play like a DS g
   how many you own, the game's line about the item, and for equipment who can wear it and what changes. Tap a row to see
   it, tap it again to take it; the game still asks before it buys or sells
 - **Quick travel:** its places, by touch
-- **Pause menu:** its entries, by touch; the pages behind them are on the top screen
+- **Pause menu:** its entries, by touch, and its coloured stripes, which sweep in and out in step with the top screen; the
+  pages behind the entries are on the top screen
 - **Between scenes:** title menu, loading and calendar pages; the bottom screen fades with the top one, and the tunnel into
   a dungeon goes on down here
 
@@ -80,11 +81,12 @@ any other play and is saved the next time you save. Keep a backup of your save.
 
 ## Testing
 
-- **PC (Eden Duo, Linux):** 0.9.0 in the three shops. 0.8.0 on the way into a dungeon and in battles with two party
+- **PC (Eden Duo, Linux):** 0.9.1 opening and closing the pause menu, compared with the top screen frame by frame. 0.9.0 in
+  the three shops. 0.8.0 on the way into a dungeon and in battles with two party
   members, including the All-Out Attack and changing Persona. Conversations, choices and the pause menu were gone through
   in 0.7. A boss conversation has not been seen since 0.8.0 put it on the bottom screen.
-- **AYN Thor:** up to 0.7.2, in conversations and in battles with a party, a boss among them. 0.8.0 and 0.9.0 have not been
-  run there yet, and their frame rate there has not been measured.
+- **AYN Thor:** up to 0.7.2, in conversations and in battles with a party, a boss among them. 0.9.0 on the day page and
+  in the pause menu, with the game at 60 fps. Its shops and 0.9.1 have not been tried there yet.
 
 ## Known limits
 

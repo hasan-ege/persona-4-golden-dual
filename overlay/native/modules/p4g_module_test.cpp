@@ -108,6 +108,16 @@ int main() {
     const Menu goods{Mode::ShopList, 4, 20, Slots + 0x9E, Slots + 0x34, 6};
     CHECK(till.Move(goods, 5) && word(0x34) == 3 && word(0x9E) == 2 && word(0x32) == 2);
     CHECK(till.Move(goods, 12) && word(0x34) == 7 && word(0x9E) == 5 && till.Move(goods, 0) && word(0x34) == 0 && word(0x9E) == 0 && !till.Move(goods, 20));
+    // The pause menu's stripes: a picture per frame on the way, none at rest or gone, and at rest where the band stands.
+    const auto pic = [](int move, float at) { return Reader::Stripes{move, at}.Picture(); };
+    const Reader::Stripes almost{1, 6.9f}, listed{1, 7}, still{1, 9}, gone{2, 3.9f};
+    CHECK(pic(1, 1).empty() && pic(1, 1.5f) == "module:p4g:sweep/i3" && pic(1, 8.4f) == "module:p4g:sweep/i17" && pic(1, 9).empty());
+    CHECK(pic(2, 0) == "module:p4g:sweep/o0" && pic(2, 3.7f) == "module:p4g:sweep/o7" && pic(2, 3.9f).empty() && pic(8, 3).empty());
+    CHECK(!almost.Listed() && listed.Listed() && !listed.Still() && still.Still() && gone.Gone());
+    p4g_art::Image way, band; CHECK(p4g_art::Library::Sweep(false, 18, way) && p4g_art::Library::Stripe("base", band) && way.w == 620 && way.h == 270);
+    const auto alike = [&](int top) { const int x = int((float(top) - 285) * p4g_art::Zoom); const auto *a = &way.rgba[(135 * 620 + size_t(x + 12) / 2) * 4], *b = &band.rgba[(540 * 642 + size_t(x)) * 4]; return a[3] == 255 && std::abs(a[0] - b[0]) < 12 && std::abs(a[1] - b[1]) < 12 && std::abs(a[2] - b[2]) < 12; };
+    CHECK(alike(299) && alike(332) && alike(355) && alike(542) && alike(566) && alike(614) && alike(633));
+    CHECK(p4g_art::Library::Sweep(false, 0, way) && std::ranges::all_of(way.rgba, [](uint8_t v) { return v == 0; }));
     // Lettering fades in evenly and ends as the plain text.
     CHECK(FadeIn(0) == 0 && FadeIn(1) == 85 && FadeIn(3) == 255 && FadeIn(30) == 255);
     CHECK(Appearing("a\u00e9b", 127) == "{c:#7FFFFFFF}a\u00e9b{/c}" && Appearing("Yu", 0, "4B2A14") == "{c:#004B2A14}Yu{/c}" && Appearing("Good.", 255) == "Good.");

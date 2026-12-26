@@ -183,10 +183,12 @@ choose=[*zemin(None,[1080],430),YUZ,GOZ,*SOZ,
 talk=[*zemin(None,[1080],430),YUZ,GOZ,*SOZ,pic(1136,239,62,62,'say.ring',need_bind='say.ringing'),tus(0,0,1240,1080,'a')]
 # pause menu: the game's own lettering, the chosen entry large
 # the top screen's wide stripe (its pixels 285 to 659) goes on in line; the wave runs up in it
-kamp=[*zemin(None,[1080]),*[{'type':'image','rect':[12+x,0,w,h],'src':'module:p4g:stripe/'+n,'tint':B,**k} for n,x,w,h,k in(('base',0,642,1080,{}),('wave',151,266,1697,dict(y_bind='wave')),('shade',151,266,1080,{}))]]
+kamp=[*zemin(None,[1080]),*[{'type':'image','rect':[12+x,0,w,h],'src':'module:p4g:stripe/'+n,'tint':B,'need_bind':'camp.still',**k} for n,x,w,h,k in(('base',0,642,1080,{}),('wave',151,266,1697,dict(y_bind='wave')),('shade',151,266,1080,{}))],
+ {'type':'image','rect':[0,0,1240,1080],'src_bind':'camp.sweep','tint':B,'need_bind':'camp.moving'}] # on their way in and out: in step with the game's own
 for i in range(8):
     y=46+i*124; n=f'camp.{i}'
     kamp+=[pic(120,y+18,700,96,n+'.small',need_bind=n+'.on'),pic(96,y+2,900,138,n+'.large',need_bind=n+'.sel'),box(60,y,1120,120,'#00000000',on_tap=n)]
+kamp+=[{'type':'image','rect':[0,0,1,1],'src_bind':f'camp.{i}.{n}','tint':'#01FFFFFF','need_bind':'camp.moving'} for i in range(8) for n in('small','large')] # loaded before the entries take their places
 idle=[*zemin('idle',[1080],70),star(0,1080,200,220),star(1,1090,900,170),star(2,450,150,100),pic(300,200,640,640,'static')] # settings, saves, name entry: the menu stays on the top screen
 start=[*idle,tus(0,0,1240,1080,'a')]
 cal=[bg('calendar'),pic(45,40,270,80,'cal.slot'),pic(80,170,200,54,'cal.wday',K),pic(60,240,240,110,'cal.day',K),pic(80,390,200,200,'cal.sky'),
@@ -256,7 +258,7 @@ pages=[('wait',wait),('home',home),('forecast',fc),('persona',per),('battle',fig
 # 60 Hz: the runtime draws every sample only while a group slides, so an invisible 1 px group never arrives
 for _,W in pages: W.append(box(0,0,1,1,'#01000000',anim={'group':'hz','bind':'hz','from':'fade','ms':5000,'easing':'linear','box':[0,0,1,1]}))
 # the closing circle stands on every page as an invisible dot: Eden Duo drops pictures not drawn for long, and it cannot wait for its
-for _,W in pages: W+=[{'type':'image','rect':[0,0,1,1],'src':f'module:p4g:{k}','tint':'#01FFFFFF'} for k in('iris',*(f'say/{i}' for i in(*range(10),*range(11,18))),*(f'next/{i}' for i in range(9)),*(f'lines/{i}' for i in range(4)))]
+for _,W in pages: W+=[{'type':'image','rect':[0,0,1,1],'src':f'module:p4g:{k}','tint':'#01FFFFFF'} for k in('iris',*(f'say/{i}' for i in(*range(10),*range(11,18))),*(f'next/{i}' for i in range(9)),*(f'lines/{i}' for i in range(4)),*(f'sweep/i{i}' for i in range(3,18)),*(f'sweep/o{i}' for i in range(8)),*(f'stripe/{i}' for i in('base','wave','shade')))]
 # the game's fade, over everything: flat, a sliding curtain, a closing circle
 KB=dict(tint_bind='fade.white',tint_colors=['#FF000000','#FFFFFFFF'])
 KAR=[box(0,0,1240,1080,'#00000000',need_bind='fade.flat',tint_bind='fade.level',tint_colors=[f'#{i*255//32:02X}{c}' for c in('000000','FFFFFF') for i in range(33)]),

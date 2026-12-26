@@ -17,6 +17,7 @@
 //   module:p4g:map/<cols>x<rows>/<cells>  dungeon floor, 3 hex digits a cell (sides open, doors, mark)
 //   module:p4g:mark/<n>                 sprite n of the game's own dungeon map sheet
 //   module:p4g:card/<w>x<h>              raised panel to tint, 12 px larger on every side; pill/<w>x<h> flat, with round ends
+//   module:p4g:sweep/<i|o><n>           the stripes of the pause menu n frames into coming in, or into going out
 //   module:p4g:static/<band|grain>       a skipped scene's static (init_free.bin -> init/camp.arc -> event_skip.spr)
 //   module:p4g:face/<who_expression_clothes>  a portrait the game has open, copied out of its memory (Keep)
 //   module:p4g:next                      the message window's ring, "press to go on"
@@ -189,6 +190,7 @@ public:
         if (key == "iris") { Iris(out); return true; }
         if (uint32_t n{}; key.starts_with("lines/") && p3p_art::Number(key.substr(6), 10, 3, n)) { Lines(float(n) / 4, out); return true; }
         if (key == "eq") return Equaliser(out);
+        if (uint32_t n{}; (key.starts_with("sweep/i") || key.starts_with("sweep/o")) && p3p_art::Number(key.substr(7), 10, 20, n)) return Sweep(key[6] == 'o', n, out);
         if (key.starts_with("stripe/")) return Stripe(key.substr(7), out);
         if (key.starts_with("persona/")) return Persona(host, key.substr(8), out);
         if (key.starts_with("rush/")) return Rush(host, key.substr(5), out);
@@ -465,6 +467,7 @@ private:
                 }
         return true;
     }
+public:
     /// The band beside the pause menu's entries. Its wave repeats every 360 px of the top screen.
     static bool Stripe(std::string_view part, Image& out) {
         struct Band { float x; uint32_t dark, bright; };
@@ -499,6 +502,47 @@ private:
         }
         return true;
     }
+    /// The stripes on their way, half as wide and a quarter as high (the runtime keeps 64 MiB of pictures): `out` as they leave, `half` in frames of the game (half a unit of its clock each).
+    /// Places, widths and times are the ones the game moves its own by; the bend goes on where the top screen's lower edge has it.
+    static bool Sweep(bool leave, uint32_t half, Image& out) {
+        struct Line { float x, far, width, wide, in, off; uint32_t dark, bright; }; // at rest and out of sight, 960 px across the top screen
+        static constexpr Line lines[]{
+            {360, 969, 36, 60, 0.25f, 1.925f, 0xF14400, 0xFFB316}, {218, -61, 12, 17, 3, 0, 0x9E0000, 0xFC1B00}, {230, -49, 8, 14, 2.5f, 0.35f, 0xC7C7C7, 0xFFFFFF},
+            {238, -42, 6, 24, 2, 0.7f, 0x958E0D, 0x958E0D}, {244, -36, 10, 26, 1.5f, 1.05f, 0x85A300, 0xD3FD00}, {254, -25, 6, 20, 1, 1.4f, 0x678015, 0x678015},
+            {260, -19, 12, 21, 0.5f, 1.75f, 0xECC800, 0xFFFFA1}, {276, -4, 4, 14, 0, 2.1f, 0xFFFFA1, 0xFFFFA1}, {350, 960, 6, 16, 0, 2.1f, 0xFFB316, 0xFFB316},
+            {396, 1005, 6, 18, 0.5f, 1.75f, 0xFF7207, 0xFF7207}, {402, 1011, 10, 26, 0.75f, 1.575f, 0xE0F700, 0xE0F700}, {412, 1021, 6, 20, 1, 1.4f, 0x00AD44, 0x00AD44},
+            {418, 1027, 14, 20, 1.25f, 1.225f, 0xECC800, 0xFFFFA1}, {432, 1041, 6, 12, 1.5f, 1.05f, 0xFF7207, 0xFF7207}, {438, 1047, 6, 10, 1.75f, 0.875f, 0xFFFFFF, 0xFFFFFF},
+            {450, 1057, 4, 10, 2, 0.7f, 0xFFFFFF, 0xFFFFFF}, {454, 1060, 14, 24, 2.25f, 0.525f, 0x00AEE8, 0x6DFFFF}, {468, 1075, 14, 32, 2.5f, 0.35f, 0x939C00, 0xC8F600},
+            {482, 1090, 6, 12, 2.75f, 0.175f, 0x007607, 0x007607}, {488, 1095, 6, 16, 3, 0, 0xFFFFFF, 0xFFFFFF}};
+        static constexpr float bends[]{0, 0.19f, 0.36f, 0.51f, 0.64f, 0.75f, 0.84f, 0.91f, 0.96f, 0.99f, 1, 0.593f, 0.307f, 0.09f, -0.054f, -0.155f, -0.195f, -0.117f, -0.044f, -0.011f, 0};
+        constexpr int W = 620, H = 270;
+        constexpr float Px = Zoom * 4 / 3 / 2; // of this picture to one of those 960
+        out = {W, H, std::vector<uint8_t>(size_t(W) * H * 4)};
+        const float now = float(half) / 2, span = leave ? 4.725f : 5.75f;
+        // The panel between them opens from its middle.
+        const float open = std::clamp(leave ? 1 - now / 3 : now / 6, 0.0f, 1.0f), middle = 6 + (420.0f - 285) * Zoom / 2, reach = 47 * Zoom / 2 * open;
+        for (const Line& l : lines) {
+            const float t = now - (leave ? l.off : l.in), way = std::clamp(t / (span * 0.8f), 0.0f, 1.0f), phase = std::clamp(t / span, 0.0f, 1.0f);
+            const float gone = leave ? 1 - (1 - way) * (1 - way) : (1 - way) * (1 - way), fast = phase < 0.5f ? 1 - (1 - 2 * phase) * (1 - 2 * phase) : (2 - 2 * phase) * (2 - 2 * phase);
+            const float left = 6 + (l.x + (l.far - l.x) * gone) * Px - 285 * Zoom / 2, width = (l.width + (l.wide - l.width) * fast) * Px;
+            const float slot = phase * float(std::size(bends) - 1); const size_t s = std::min(size_t(slot), std::size(bends) - 2);
+            const float bend = 60 * Px * (bends[s] + (bends[s + 1] - bends[s]) * (slot - float(s))) * (l.far < l.x ? -1.0f : 1.0f);
+            for (int y = 0; y < H; ++y) {
+                const float v = (float(y) + 0.5f) / H * 2 - 1, x0 = left + bend * (1 - std::sqrt(1 - v * v)), light = std::pow(std::sqrt(1 - v * v), 1.15f);
+                uint8_t rgb[3];
+                for (int c = 0; c < 3; ++c) rgb[c] = uint8_t(std::lround(float(l.dark >> (16 - 8 * c) & 255) * (1 - light) + float(l.bright >> (16 - 8 * c) & 255) * light));
+                for (int x = std::max(0, int(std::floor(x0))); x < std::min(W, int(std::ceil(x0 + width))); ++x)
+                    Blend(&out.rgba[(size_t(y) * W + size_t(x)) * 4], rgb, std::min({1.0f, float(x) + 1 - x0, x0 + width - float(x)}));
+            }
+            if (&l == lines) { // over the broad one, under the others
+                static constexpr uint8_t amber[3]{0xFF, 0xBC, 0x0A};
+                for (int y = 0; open > 0 && y < H; ++y)
+                    for (int x = std::max(0, int(middle - reach)); x < std::min(W, int(middle + reach)); ++x) Blend(&out.rgba[(size_t(y) * W + size_t(x)) * 4], amber, open * 0.9f);
+            }
+        }
+        return true;
+    }
+private:
     /// A file of data.cpk.
     std::vector<uint8_t> Loose(const EdenDsmodHostApi& host, const std::string& path) {
         p5r_assets::Cpk::Entry entry;
