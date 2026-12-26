@@ -121,7 +121,7 @@ for i in range(5):
     dus+=[box(40,y,1160,50,'#48FFD800',need_bind=f'en.{i}.sel',**r),box(40,y,8,50,Y,need_bind=f'en.{i}.sel',**r)]
     dus+=[lab(58,y,50,5,B,267,bind_text=f'en.{i}.name',need_bind=f'en.{i}.on',y_bind=f'en.{i}.ny'),lab(396,y,50,4,B,bind_text=f'en.{i}.stages',need_bind=f'en.{i}.on',align='right',color_markup=True,**r),
      lab(58,y+42,36,5,'#FF7FE8FF',1122,bind_text=f'en.{i}.aid',need_bind=f'en.{i}.aid.l',**r),lab(58,y+30,20,3,'#FF7FE8FF',432,bind_text=f'en.{i}.aid',need_bind=f'en.{i}.aid.s',**r),
-     box(403,y+6,97,38,'#FF46E6F0',need_bind=f'en.{i}.down',**r),lab(451,y+6,38,5,K,text='DOWN',align='center',need_bind=f'en.{i}.down',**r)]
+     box(403,y+6,97,38,'#FF46E6F0',need_bind=f'en.{i}.down',**r),lab(451,y+6,38,4,K,text='DOWN',align='center',need_bind=f'en.{i}.down',**r)]
     for k in range(7):
         a=f'en.{i}.a.{k}'; wk=f'en.{i}.wk.{k}'
         dus+=[box(COL[k]-38,y+2,76,46,OR,need_bind=wk,**r),lab(COL[k],y,50,5,K,bind_text=a,need_bind=wk,align='center',**r),
@@ -130,6 +130,9 @@ for i in range(5):
 fight+=[*fg('orders',need_bind='mode.target'),*dus]
 fight+=[lab(40,576,56,7,K,560,bind_text='act.title',need_bind='mode.on',hide_bind='mode.help',hide_eq=1),lab(40,576,56,6,K,920,bind_text='act.help',need_bind='mode.help'),lab(40,576,56,7,K,560,bind_text='act.aim',need_bind='mode.target'),
  *press(980,582,230,62,'Back','mode.back','back')]
+# what the fight asks: All-Out Attack, follow-up, run; in place of pressing A or B
+fight+=[lab(40,576,56,7,K,1000,bind_text='ask',need_bind='ask.on')]
+for i,t in enumerate(('YES','NO')): fight+=[box(40+i*600,678,570,190,'#C0FFFFB4',need_bind='ask.on'),lab(325+i*600,678,190,11,K,text=t,align='center',need_bind='ask.on'),box(25+i*600,660,600,226,'#00000000',need_bind='ask.on',on_tap=f'answer.{i}')]
 # the game's own order, from Attack on and down each column, so that Down moves down here too
 kom=[[],[]]; dgs=[[],[]]; yet=[[],[]]
 for j,(c,t) in enumerate(((3,'Attack'),(4,'Skill'),(5,'Persona'),(6,'Item'),(7,'Escape'),(0,'Analysis'),(1,'Tactics'),(2,'Guard'))):
@@ -341,10 +344,18 @@ velvet=[bg('velvet'),*({**spr(x,y,s,s,'9038','#48285AFF','c'),'rotate_bind':f'tu
  spr(-6,0,150,1080,'9037',VM,'c'),{**spr(312,120,740,152,'9039',VM,'c'),'need_bind':'study.idle'},lab(682,318,60,8,'#FFD2FF1E',text='Your Personas',align='center',need_bind='own.0.on'),
  *[w for i in range(12) for x,y,n in [(150+i//6*538,400+i%6*104,f'own.{i}')] for w in(card(x,y,528,90,'#E0141E8C',need_bind=n+'.on'),lab(x+24,y,90,8,B,335,bind_text=n+'.name',need_bind=n+'.on'),lab(x+508,y,90,6,'#FFD2FF1E',bind_text=n+'.lv',align='right',need_bind=n+'.on'))],*kisi('#FFD2FF1E','#E0141E8C',VM,'#FFB4DCFF')]
 kartlar=[bg('menu'),box(126,146,1114,440,'#E6141414'),box(0,0,126,1080,'#30FFFFFF'),*kisi(Y,'#FF141414',OR,Y)]
-# the pause menu's own pages: the skill, item, equipment, Persona or link the cursor above is on; black on the game's pale strips
-SOL='#A0FFFFB4'
-ic=[*zemin(None,[],-116),box(150,28,1090,104,'#FF1E1E1E'),box(150,132,1090,6,OR),lab(180,28,104,12,Y,720,bind_text='in.name'),lab(1204,28,104,9,B,bind_text='in.side',align='right')]
 def uzun(x,y,w,h,s,c,b,n=2,orta=0,**k): return {**lab(x,y,h,s,c,bind_text=b,**k),'text_center_h':orta,'wrap_width':w,'max_lines':n,'line_gap':4}
+# a Persona with eight skills learns a new one: which to forget
+SOL='#A0FFFFB4'
+ogren=[*zemin(None,[],-116),box(150,28,1090,104,'#FF1E1E1E'),box(150,132,1090,6,OR),lab(180,28,104,12,Y,720,bind_text='in.name'),lab(1204,28,104,9,B,bind_text='in.side',align='right'),
+ lab(160,142,64,7,K,1000,text='Forget which skill?'),box(160,742,1056,300,'#FF1E1E1E'),box(160,742,10,300,OR),lab(200,756,70,9,Y,980,bind_text='ln.name')]
+ogren+=[{**uzun(200,836,990,48,7,B,'ln.about',3),'line_gap':12},lab(1190,966,64,6,Y,text='Tap it again to forget it',align='right',need_bind='ln.hint')]
+for i in range(9):
+    n=f'ln.{i}'; x,y,w=(160+i//4*536,316+i%4*104,520) if i<8 else (160,212,1056); u=136 if i>7 else 0
+    ogren+=[*bant(x,y,w,92,n),*iki(n,lambda c,k: [icons(x+14+u,y+18,n+'.icon',c,**k),lab(x+80+u,y,92,7,c,305 if i<8 else 560,bind_text=n+'.name',**k),lab(x+w-14,y,92,5,c,bind_text=n+'.cost',align='right',**k)]),
+     *([box(x+14,y+22,112,48,OR,need_bind=n+'.on'),lab(x+70,y+22,48,6,K,text='NEW',align='center',need_bind=n+'.on')] if i>7 else []),box(x-8,y-6,w+16,104,'#00000000',on_tap=f'forget.{i}')]
+# the pause menu's own pages: the skill, item, equipment, Persona or link the cursor above is on; black on the game's pale strips
+ic=[*zemin(None,[],-116),box(150,28,1090,104,'#FF1E1E1E'),box(150,132,1090,6,OR),lab(180,28,104,12,Y,720,bind_text='in.name'),lab(1204,28,104,9,B,bind_text='in.side',align='right')]
 for k,t in enumerate(STAT):
     x=160+k*212; g=dict(need_bind='in.sheet')
     ic+=[box(x,154,202,66,SOL,**g),box(x,154,78,66,OR,**g),lab(x+39,154,66,7,K,text=t,align='center',**g),lab(x+140,154,66,9,K,bind_text=f'in.st.{k}',align='center',**g)]
@@ -380,7 +391,7 @@ for r in range(8):
     y=48+r*123; x=kenar(y+61); n=f'town.{r}'
     sehir+=[box(x+26,y+16,1240-x-26,92,'#FFFFFF81',need_bind=n+'.on'),pic(x+66,y+31,600,64,n+'.name','#FFB84800',need_bind=n+'.on'),
      box(x-46,y,1240-x+46,123,'#FF2D2D2D',need_bind=n+'.sel'),pic(x+66,y+31,600,64,n+'.name',need_bind=n+'.sel'),box(0,y,1240,123,'#00000000',on_tap=n)]
-pages=[('wait',wait),('home',home),('forecast',fc),('persona',per),('battle',fight),('choice',choose),('map',harita),('title',title),('start',start),('film',film),('loading',load),('camp',kamp),('talk',talk),('idle',idle),('calendar',cal),('rush',hucum),('tunnel',tunel),('result',sonuc),('saves',kayitlar),('velvet',velvet),('cards',kartlar),('inside',ic),('town',sehir),('armory',silah),('pharmacy',eczane),('books',kitap),('market',manav),('trade',takas),('costume',kiyafet)]
+pages=[('wait',wait),('home',home),('forecast',fc),('persona',per),('battle',fight),('choice',choose),('map',harita),('title',title),('start',start),('film',film),('loading',load),('camp',kamp),('talk',talk),('idle',idle),('calendar',cal),('rush',hucum),('tunnel',tunel),('result',sonuc),('saves',kayitlar),('velvet',velvet),('cards',kartlar),('inside',ic),('town',sehir),('learn',ogren),('armory',silah),('pharmacy',eczane),('books',kitap),('market',manav),('trade',takas),('costume',kiyafet)]
 # 60 Hz: the runtime draws every sample only while a group slides, so an invisible 1 px group never arrives
 for _,W in pages: W.append(box(0,0,1,1,'#01000000',anim={'group':'hz','bind':'hz','from':'fade','ms':5000,'easing':'linear','box':[0,0,1,1]}))
 # the closing circle stands on every page as an invisible dot: Eden Duo drops pictures not drawn for long, and it cannot wait for its
@@ -421,7 +432,7 @@ M={'format':1,'title_id':'010062B01525C000','name':'Persona 4 Golden Dual','min_
  'actions':{**{f'page.{i}':{'kind':'module','action':'page','argument':i} for i in(1,2,3)},'persona':{'kind':'module','action':'persona','argument':'$payload'},
   'choice':{'kind':'module','action':'choice','argument':'$payload'},'slot':{'kind':'module','action':'slot','argument':'$payload'},'ware':{'kind':'module','action':'ware','argument':'$payload'},'fine':{'kind':'module','action':'fine'},
   **{f'amount.{i}':{'kind':'module','action':'amount','argument':v} for i,v in enumerate((-1,1))},**{f'turn.{i}':{'kind':'module','action':'turn','argument':v} for i,v in enumerate((-1,1))},'row':{'kind':'module','action':'row','argument':'$payload'},'back':{'kind':'module','action':'back'},
-  **{f'{a}.{i}':{'kind':'module','action':a,'argument':i} for a,c in(('command',8),('attack',8),('switch',12),('target',5),('ally',4),('title',5),('key',len(KEYS)),('camp',8),('town',8),('shop',6),('member',8),('tab',5)) for i in range(c)},
+  **{f'{a}.{i}':{'kind':'module','action':a,'argument':i} for a,c in(('command',8),('attack',8),('switch',12),('target',5),('ally',4),('title',5),('key',len(KEYS)),('camp',8),('town',8),('shop',6),('member',8),('tab',5),('answer',2),('forget',9)) for i in range(c)},
   **{'press.'+b:{'kind':'button','button':v,'frames':5,'enabled_bind':'drv.'+b} for b,v in BTN.items()}},
  'enforce':[{'action':'press.'+b,'every_ms':1} for b in BTN],'enforce_gate':{'point':'drv.pending','max':1},
  'haptics':{'enabled':True,'respect_system':True,'tap':'click'},

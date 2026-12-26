@@ -155,6 +155,8 @@ struct Battle {
 };
 /// What the game is waiting for in battle: the command ring, one of its lists or a target.
 struct Menu { Mode mode{Mode::None}; int cursor{-1}, count{}; uint64_t at{}, top{}; int seen{}; std::vector<int> targets; bool all{}; std::vector<int> entries; bool ready{true}; }; // where the cursor and the first visible row are kept
+/// The full Persona that has to forget one of its skills for a new one.
+struct Learning { bool open{}, choosing{}; Persona who; int fresh{}, cursor{-1}; uint64_t at{}; }; // cursor: 8 is the new one
 /// One line of a shop's list. left: how many can still be bought, or when selling how many there are; 0 is greyed out.
 constexpr int AllMaterials = 0x500; // "Sell all materials", in the place of an item
 struct Ware { int id{}; u32 price{}; int left{}; bool fresh{}; std::array<std::array<int, 2>, 2> needs{}; }; // needs: what the trader takes for it, item and number
@@ -454,6 +456,13 @@ public:
         }
         return out;
     }
+    /// What the fight asks right now, to be answered with A or B: 1 All-Out Attack, 3 follow-up, 5 run; 0: nothing.
+    int Asked() const {
+        const u64 work = Get<u64>(Pointer(Main(0x880528)));
+        return work ? Question(Memory(work + 0x10D0, 0x20)) : 0;
+    }
+    /// Its kind stays after the answer; the picture that asks (+8 a friend, +0x18 the navigator) does not.
+    static int Question(const std::vector<u8>& w) { const int kind = At<u16>(w, 0); return At<u64>(w, kind == 5 ? 0x18 : 8) && (kind == 1 || kind == 3 || kind == 5) ? kind : 0; }
     /// How many fight in the All-Out Attack that is on, 0: none. The panels of its cut-in stay loaded while it lasts.
     int Rush() const {
         const u64 work = Get<u64>(Pointer(Main(0x880528)));
@@ -694,6 +703,19 @@ public:
         }
         return in;
     }
+    /// 0x2AB3F0: step 2 waits for the row; the row is a single byte. A task keeps 23 letters of its name.
+    Learning ReadLearning() const {
+        const u64 task = Task("shdPersonaSkillSelectSe");
+        if (!task) return {};
+        Learning l;
+        const u64 sheet = Get<u64>(Get<u64>(task + 0x18) + 0x48);
+        l.who = ParsePersona(Memory(Get<u64>(sheet), 0x30), 0);
+        l.fresh = Get<u16>(sheet + (Get<u32>(sheet + 0x704) & 0x80000 ? 0x6A0 : 0x106));
+        l.at = sheet + 0x9C; l.cursor = Get<u8>(l.at);
+        l.choosing = Get<u32>(task + 0xC) == 2 && l.cursor < 9;
+        l.open = l.who.id > 0 && l.who.id < 256 && l.fresh > 0 && l.fresh < 624;
+        return l;
+    }
     int Arcana(int persona) const { return persona < 1 || persona > 255 ? 0 : Get<u8>(Table(0x880730) + u64(persona) * 14 + 2); }
     /// Puts the cursor of the menu just read on entry `goal`; the list scrolls along.
     bool Move(const Menu& m, int goal) const {
@@ -703,6 +725,7 @@ public:
             const int top = int(Get<u32>(m.top)), to = std::clamp(top, std::max(0, goal - m.seen + 1), goal);
             return put(m.top, u32(to)) && put(m.at, u16(goal - to)) && put(m.at - 0x6C, u16(goal - to));
         }
+        if (m.mode == Mode::Learn) return put(m.at, u8(goal));
         if (!m.targets.empty()) return m.targets[size_t(goal)] >= 0 && put(m.at, u16(m.targets[size_t(goal)]));
         if (m.top && m.seen > 0) {
             const int top = Get<u16>(m.top), to = std::clamp(top, std::max(0, goal - m.seen + 1), goal);

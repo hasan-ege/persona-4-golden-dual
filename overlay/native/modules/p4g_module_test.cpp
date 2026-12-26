@@ -123,6 +123,9 @@ int main() {
     const Menu places = Reader::Town(ram, 0x1000);
     CHECK(places.mode == Mode::Town && places.ready && places.cursor == 2 && places.at == 0x1014 && (places.entries == std::vector<int>{4, 0, 9}));
     put(0, uint32_t(3)); CHECK(!Reader::Town(ram, 0x1000).ready); put(0x14, uint32_t(3)); CHECK(Reader::Town(ram, 0x1000).mode == Mode::None);
+    // A question in battle is up while its picture is: a friend's, or the navigator's for running away.
+    ram.assign(0x20, 0); put(0, uint16_t(1)); CHECK(!Reader::Question(ram)); put(8, uint64_t(0x40)); CHECK(Reader::Question(ram) == 1);
+    put(0, uint16_t(5)); CHECK(!Reader::Question(ram)); put(0x18, uint64_t(0x40)); CHECK(Reader::Question(ram) == 5);
     // Its list keeps the row within the window, twice, and what is above the window.
     ram.assign(0x100, 0); put(0x34, uint32_t(3)); put(0x9E, uint16_t(1));
     game.write_memory = [](void*, uint64_t at, const void* from, uint64_t n) -> EdenDsmodBool { std::memcpy(&ram[at - Slots], from, n); return 1; };

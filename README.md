@@ -7,7 +7,7 @@ On dual-screen handhelds such as the AYN Thor it makes the game play like a DS g
 |---|---|
 | Title ID | `010062B01525C000` |
 | Game version | update v0.2.0, build `66B2B6D53549A636` (the only build it accepts) |
-| Companion | 0.12.0, `min_runtime` 22, native module (`android-arm64-v8a`, `linux-x86_64`) |
+| Companion | 0.12.1, `min_runtime` 22, native module (`android-arm64-v8a`, `linux-x86_64`) |
 | Status | early; see [Testing](#testing) |
 
 ## What the bottom screen shows
@@ -20,7 +20,9 @@ On dual-screen handhelds such as the AYN Thor it makes the game play like a DS g
 - **Battle:** turn order, the enemy affinities you have discovered and which skill to use; the enemies from left to right
   as they stand, with raised and lowered At/Df/Hit, who is down, and what protects them (guarding, element walls, reflecting
   shields, charges); before you change Persona, every skill the one at the cursor has, with cost and a tag on what hits a
-  weakness (tap to look, tap again to change); tap to pick commands, skills, items and targets
+  weakness (tap to look, tap again to change); tap to pick commands, skills, items and targets, and to answer
+  the All-Out Attack, follow-up and escape questions
+- **Level-up with eight skills:** the new skill and the old ones, with what each does; tap the one to forget
 - **After a battle:** everyone's level, HP and SP, the EXP they gain and what is left to the next level, and the same for your
   Personas, while the top screen shows the Result
 - **All-Out Attack:** a page of its own, with everyone who takes part, while it runs
@@ -85,7 +87,7 @@ any other play and is saved the next time you save. Keep a backup of your save.
 
 ## Testing
 
-- **PC (Eden Duo, Linux):** 0.12.0 on the map of the town, in the six pages behind the pause menu's entries, in the weapon
+- **PC (Eden Duo, Linux):** 0.12.1 in battles with two party members: the All-Out Attack and escape questions and a level-up with eight skills, by touch. 0.12.0 on the map of the town, in the six pages behind the pause menu's entries, in the weapon
   shop, the Velvet Room and in a battle with two party members. 0.11.4 from the title into the saved games, back, and into the game, compared with the top screen frame by
   frame, on the day pages, on a dungeon floor and by touch in a battle. 0.11.3 changing Persona in battle. 0.11.2 in battles, alone and with three party members. 0.11.1 in the medicine shop. 0.11.0 in the produce, trade and clothes shops, the Velvet Room (fusion search, two and three Persona fusion,
   compendium), the list of saved games and the card selection. 0.10.0 on dungeon floors, in battles and on the Result screen, and in the pages of the pause menu; the
@@ -99,7 +101,7 @@ any other play and is saved the next time you save. Keep a backup of your save.
 
 ## Known limits
 
-- The settings, the Quest and System pages of the pause menu, replacing a skill, Social Link rank-ups, fishing and other minigames
+- The settings, the Quest and System pages of the pause menu, Social Link rank-ups, fishing and other minigames
   are on the top screen only.
 - In the Velvet Room the pages for skill cards and for registering Personas show only its emblem.
 - Of the commands you cannot use right now only Tactics is greyed out.

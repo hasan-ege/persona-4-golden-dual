@@ -10,7 +10,7 @@ namespace {
 using namespace p4g;
 constexpr char Build[] = "66B2B6D53549A6364A43F69E282E3882F4D7028E000000000000000000000000";
 constexpr u64 Title = UINT64_C(0x010062B01525C000);
-enum Page { Wait, Home, Forecast, Personas, Fight, Choose, Map, Title_, Start, Film, Loading, Camp, Talking, Idle, Calendar, AllOut, Falling, Result, Saves, Velvet, Cards, Camping, Town, Trading }; // the manifest's page order, Trading and on: the shops by kind
+enum Page { Wait, Home, Forecast, Personas, Fight, Choose, Map, Title_, Start, Film, Loading, Camp, Talking, Idle, Calendar, AllOut, Falling, Result, Saves, Velvet, Cards, Camping, Town, Learn, Trading }; // the manifest's page order, Trading and on: the shops by kind
 constexpr int ForecastDays = 14;
 enum Hidden : u32 { HideDate = 1, HidePlace = 2, HideMap = 4, HideCommands = 8, HideChoice = 16, HideTitle = 32, HideCamp = 64, HideTalk = 128, HideShop = 256, HideSaves = 512, HideTown = 1024 }; // bits tested by the load plan's hooks
 
@@ -80,6 +80,7 @@ struct Module {
     float raised = 1; // the columns at the foot of the page
     int inner{};      // the page of the pause menu that is open or picked
     Inside inside;    // and what its cursor points at
+    Learning learn;   // a skill to forget for a new one
     int quiet{600};            // samples since the last message window closed
     unsigned clock{};
     int shown{-1};             // the page on screen, and the samples since it came up
@@ -135,6 +136,7 @@ struct Module {
         if (action == "target") return walk(Mode::Target, menu.count);
         if (action == "ally") return walk(Mode::Ally, menu.count);
         if (action == "row" && Rows(menu.mode)) return walk(menu.mode, menu.count);
+        if (action == "forget") { if (menu.mode != Mode::Learn || arg < 0 || arg > 8) return false; drive.Start(Mode::Learn, int(arg), arg == menu.cursor); return true; } // the first tap tells what it does
         if (action == "slot") return walk(Mode::Slots, menu.count);
         if (action == "back" && shown == Saves) { drive = {}; once = Button::B; return true; }
         if (action == "shop") return walk(Mode::ShopMenu, menu.count);
@@ -154,6 +156,7 @@ struct Module {
             once = Button::B;
             return true;
         }
+        if (action == "answer" && view == Fight && reader.Asked()) { once = arg ? Button::B : Button::A; return true; }
         if (action == "title") return walk(Mode::Title, 5);
         if (action == "key" && scene >= Title_ && !drive.Active()) {
             static constexpr Button keys[]{Button::A, Button::Y}; // go on, licences
@@ -487,7 +490,7 @@ struct Module {
         if (view != Fight || menu.mode != Mode::None || clock - charged > 900 || std::ranges::none_of(foes, [](const Enemy& e) { return e.state.down; })) rush = 0;
         // The owner's words come first; the shop's own question about a purchase stays on the top screen, its answers belong to the goods.
         const bool trading = shop.kind >= 0 && !Said() && !(scene == Talking && quiet < 10) && scene != Loading && scene != Falling && (asked.options.empty() || shop.step == Shop::Confirm);
-        const int now = (slotted >= 0 || (stage.panel > 0 && stage.panel < 5)) && !Said() ? int(Saves) : trading ? int(Trading) + shop.kind : study.open && asked.options.empty() && !Said() && scene != Talking && scene != Loading && scene != Falling ? int(Velvet) : !asked.options.empty() ? int(Choose) : menu.mode == Mode::Town && !Said() && scene != Loading && scene != Falling ? int(Town) : scene >= 0 ? scene : study.card ? int(Cards) : stripes.First(shown == Camp) ? int(Camp) : rush > 1 && rush <= int(fighters.size()) ? int(AllOut) : inside.what && view != Fight ? int(Camping) : view;
+        const int now = (slotted >= 0 || (stage.panel > 0 && stage.panel < 5)) && !Said() ? int(Saves) : trading ? int(Trading) + shop.kind : learn.open && asked.options.empty() && !Said() && scene != Talking && scene != Loading && scene != Falling ? int(Learn) : study.open && asked.options.empty() && !Said() && scene != Talking && scene != Loading && scene != Falling ? int(Velvet) : !asked.options.empty() ? int(Choose) : menu.mode == Mode::Town && !Said() && scene != Loading && scene != Falling ? int(Town) : scene >= 0 ? scene : study.card ? int(Cards) : stripes.First(shown == Camp) ? int(Camp) : rush > 1 && rush <= int(fighters.size()) ? int(AllOut) : inside.what && view != Fight ? int(Camping) : view;
         if (now != shown) plain = (stage.panel && stage.panel < 5) || shown == Falling || now == Camp || stripes.Between() || !stripes.Over().empty() || (fade.white && cover > 0); // a page fades in from black: not under a white screen
         live("ui.page", now + (plain ? 32 : 0));
         Animate(now);
@@ -559,12 +562,14 @@ struct Module {
         try {
             study = reader.ReadStudy();
             if (const Inside now = reader.ReadInside(); now != inside) { inside = now; ticks = 0; }
+            learn = reader.ReadLearning();
             choice = reader.ReadChoice();
             unread = false;
             Menu counter;
             if (view == Fight) shop = {};
             else if (Shop s = reader.ReadShop(counter); s.step || s.kind != shop.kind) shop = std::move(s); // in between, the last step stays
             if (!choice.options.empty()) menu = {Mode::Choice, choice.cursor, int(choice.options.size()), choice.at};
+            else if (learn.choosing) menu = {Mode::Learn, learn.cursor, 9, learn.at};
             else if (view == Fight) menu = reader.ReadMenu(foes, friends);
             else if (shop.kind >= 0) menu = counter;
             else if (menu = reader.ReadSlots(slotted); slotted < 0 && (menu = reader.ReadCamp()).mode == Mode::None) menu = reader.ReadTown();
@@ -710,6 +715,16 @@ struct Module {
         else if (study.open && !study.who.id) // while the menu is up: what there is to fuse with
             for (size_t i = 0; i < s.stock.size(); ++i) { const auto p = "own." + std::to_string(i); I(p + ".on", 1); T(p + ".name", reader.PersonaName(s.stock[i].id)); T(p + ".lv", "Lv " + std::to_string(s.stock[i].level)); }
         else if (study.who.id) { I("pk.on", 1); T("pk.name", "??"); T("pk.lv", "Lv " + std::to_string(study.who.level)); }
+        if (learn.open) {
+            T("in.name", reader.PersonaName(learn.who.id)); T("in.side", "Lv " + std::to_string(learn.who.level));
+            for (int i = 0; i < 9; ++i) {
+                const int id = i < 8 ? learn.who.skills[size_t(i)] : learn.fresh; const auto one = reader.Skills({id}, 1);
+                if (one.empty()) continue;
+                const auto p = "ln." + std::to_string(i); const bool sel = i == learn.cursor;
+                I(p + ".on", 1); I(p + ".sel", sel); T(p + ".name", one[0].name); T(p + ".icon", row("56x56/c", std::to_string(SkillIcon(one[0].element)))); T(p + ".cost", one[0].Cost(reader.MaxHp(1, s.hp)));
+                if (sel) { I("ln.hint", learn.choosing); T("ln.name", one[0].name); T("ln.about", reader.Help("skill_000", id)); }
+            }
+        }
         Battle b = reader.ReadBattle(s);
         if (!b.active) places.clear();
         for (const auto& e : b.enemies) if (menu.mode != Mode::None || !places.contains(e.action)) places[e.action] = e.side;
@@ -765,6 +780,7 @@ struct Module {
                 }
             }
             if (b.actor) T("act.title", b.actor == 1 ? b.now ? "Your turn" : "Your next turn" : b.actor_name + (b.now ? "'s turn" : " is next"));
+            if (const int kind = reader.Asked()) { I("ask.on", 1); T("ask", kind == 1 ? "All-Out Attack?" : kind == 3 ? "Follow up?" : "Run away?"); }
             std::vector<Skill> usable;
             for (const auto& k : b.skills) if (k.id < 472) usable.push_back(k); // passives are not commands
             this->usable = int(usable.size()); stock = int(s.stock.size());
