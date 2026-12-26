@@ -19,7 +19,7 @@ GIZLE=[(0xd3070,0,None),(0xd3570,0,None),(0xd3760,0,None),(0x1e7484,1,0x1e7714),
  (0x206768,4,0x2068ec),(0x206b44,4,0x206d78),(0x20a450,4,0x20a694),(0x20a904,4,0x20a224),
  # message window: two frames, opening pieces, text; the portrait
  *((a,6,'sus') for a in (0x207ac0,0x207c50,0x20cba0,0x2dc9b0)),(0x2c43bc,6,0x2c46f8), # the blink timer keeps running
- *((a,6,a+4) for a in (0x206e90,0x206ec0,0x207104,0x207134)), # the ring that waits for a press
+ *((a,6,a+4) for a in (0x205ca4,0x205cd4,0x206e90,0x206ec0,0x207104,0x207134)), # the ring that waits for a press: closing, waiting, pressed
  (0x26ef10,5,None)] # title menu entries (logo and stars stay)
 KARE=0x2ddec0; CIZ=(0x527ea4,0x527ef4) # nvn DrawArrays / DrawElementsBaseVertex wrappers
 w=lambda a: struct.unpack_from('<I',IMG,a)[0]
