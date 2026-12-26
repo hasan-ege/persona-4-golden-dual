@@ -12,7 +12,6 @@ constexpr char Build[] = "66B2B6D53549A6364A43F69E282E3882F4D7028E00000000000000
 constexpr u64 Title = UINT64_C(0x010062B01525C000);
 enum Page { Wait, Home, Forecast, Personas, Fight, Choose, Map, Title_, Start, Film, Loading, Talking, Idle, Calendar }; // the manifest's page order
 constexpr int ForecastDays = 14;
-constexpr size_t Lines = 8; // of a conversation, on its page
 enum Hidden : u32 { HideDate = 1, HidePlace = 2, HideMap = 4, HideCommands = 8, HideChoice = 16, HideTitle = 32, HideTalk = 64 }; // bits tested by the load plan's hooks
 
 // Sprites of the game's menu sheet (c_main01x2.spr).
@@ -77,12 +76,8 @@ struct Module {
     Face leaving, arriving;  // the portrait the open window has; the one of the next frame
     int faceless{60};        // frames without a portrait
     u64 writing{}; int written{}; // the page whose words show and its frames so far
-    Talk talk, before_;       // the page being said (the last one stays for a moment), and the one before it
+    Talk talk;                // the page being said (the last one stays for a moment)
     Face face;
-    struct Line { std::string text; bool name{}; };
-    std::vector<Line> heard;   // what was said before the page on the top screen, oldest first
-    bool titled{};             // the page was the title of a choice, no part of the conversation
-    size_t latest{};           // the first line of the newest part
     explicit Module(const EdenDsmodHostApi& h) : host(h), font_host(h), reader(h) {}
 
     static bool Rows(Mode m) { return m == Mode::Items || m == Mode::Tactics || m == Mode::Orders; } // shown as one long list
@@ -206,10 +201,6 @@ struct Module {
             live("say.named", named);
             if (named) text("say.name", Appearing(talk.speaker, choosing ? 255 : FadeIn(unfold - 17), "4B2A14")); // only as the window opens
         }
-        if (!choosing && face.level && !before_.text.empty()) {
-            text("prev.name", before_.speaker);
-            live("prev." + std::to_string(lines("prev.t", before_.text)), 1);
-        }
     }
     /// The month around the change of day: the mark moves from the day that ends to the one that begins.
     void ShowCalendar() {
@@ -253,19 +244,6 @@ struct Module {
     }
     /// A short line nobody in particular says is the title of the choice below it.
     bool Question() const { return talk.speaker.empty() && !talk.text.empty() && talk.text[0] != '>' && talk.text.size() < 48; }
-    /// Adds a finished page to the conversation, in the game's own lines.
-    void Note(const Talk& t) {
-        if (!heard.empty()) heard.push_back({});
-        latest = heard.size();
-        if (!t.speaker.empty()) heard.push_back({t.speaker, true});
-        for (size_t at = 0; at <= t.text.size();) {
-            const size_t end = std::min(t.text.find('\n', at), t.text.size());
-            heard.push_back({t.text.substr(at, end - at)});
-            at = end + 1;
-        }
-        before_ = t;
-        while (heard.size() > Lines) { heard.erase(heard.begin()); if (latest) --latest; }
-    }
     /// The words of a page fade in as one, in frames of this screen.
     void Write(const Talk& now) {
         if (!now.key || !now.window) { writing = 0; return; } // the same words fade in anew next time
@@ -293,13 +271,11 @@ struct Module {
         try { s = reader.ReadScene(); now = reader.ReadTalk(); }
         catch (const std::exception&) { return; } // torn by a scene change: keep the last answer
         if (now.key != talk.key) {
-            if (talk.key && talk.window && !talk.text.empty() && !titled) Note(talk);
-            talk = now; titled = false;
+            talk = now;
         } else if (now.key) talk = now;
         Write(now);
         try { Unfold(now); } catch (const std::exception&) {}
         quiet = now.key ? 0 : quiet + 1;
-        if (quiet > 120 && !s.event) { heard.clear(); before_ = {}; }
         try {
             face = std::exchange(arriving, reader.ReadFace()); // the game's screen shows it a frame after its memory
             if (const Face& face = arriving; face.level && !art.Has(face.id)) {
@@ -365,17 +341,11 @@ struct Module {
         if (now == Calendar) ShowCalendar();
         if (scene >= 0 || view == Wait) {
             const auto text = [&](const std::string& key, const std::string& v) { host.publish_text(host.userdata, key.c_str(), v.c_str()); };
-            const bool alone = faceless > 45; // not between two lines of one talk
-            live("talk.empty", heard.empty() && alone && !talk.key);
-            live("talk.log", !heard.empty() && alone);
+            live("talk.empty", faceless > 45 && !talk.key); // not between two lines of one talk
             live("talk.event", stage.event);
             for (int i = 0; i < 4; ++i) live("star." + std::to_string(i), 800 + std::lround(250 * std::sin(clock * 0.045 + i * 1.7)));
             text("runner", "module:p4g:run/" + std::to_string(clock / 4 % 12));
             text("static", "module:p4g:tv/" + std::to_string(clock / 5 % 4));
-            for (size_t i = 0; scene == Talking && alone && i < heard.size(); ++i) {
-                const auto p = "log." + std::to_string(i);
-                live(p + (heard[i].name ? ".who" : i >= latest ? ".new" : ".old"), 1); text(p + ".text", heard[i].text);
-            }
         }
         std::string answers;
         for (const auto& o : choice.options) answers += o + '\n';
@@ -386,7 +356,6 @@ struct Module {
             host.publish_text(host.userdata, ("opt." + std::to_string(i) + ".text").c_str(), choice.options[i].c_str());
         }
         live("opt.count", int64_t(choice.options.size())); live("opt.at", choice.cursor);
-        if (now == Choose && Question()) titled = true;
         if (now == Choose || now == Talking) ShowTalk(now == Choose);
         for (const auto& [key, button] : {std::pair{"drv.a", Button::A}, {"drv.b", Button::B}, {"drv.x", Button::X}, {"drv.y", Button::Y}}) live(key, press == button);
         live("drv.pending", press != Button::None);

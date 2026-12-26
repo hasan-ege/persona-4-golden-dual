@@ -142,7 +142,6 @@ title+=[spr(1000,1000,200,56,'1010',B,'r'),tus(960,960,280,120,'y')]
 film=[bg('film'),pic(300,150,640,640,'static')]
 load=[*zemin('load',[885]),pic(300,-10,640,640,'static'),pic(0,618,300,300,'runner',x_bind='run.x',y_bind='run.y'),
  spr(440,930,360,100,'2099',Y,'c')]
-rl=dict(repeat=8,repeat_dy=62)
 say=dict(bind_text='say.{i}',repeat=3)
 # conversations and choices share one layout: the portrait where the game has it (520,32 of 960x544, twice the size here), the game's window below
 YUZ=pic(360,122,1024,1024,'face',need_bind='face.on',x_bind='face.x',tint_bind='face.level',tint_colors=[f'#{i*17:02X}FFFFFF' for i in range(16)])
@@ -158,12 +157,8 @@ choose=[*zemin(None,[],430),YUZ,GOZ,*SOZ,
  {**box(40,46,620,94,'#00000000',need_bind='opt.{i}.on',on_tap='choice',payload='{i}'),**ro}]
 talk=[*zemin(None,[],430),pic(370,170,480,480,'static',need_bind='talk.empty'),
  YUZ,GOZ,
- *[x for n in(1,2,3) for x in(card(-14,40,680,60+n*42,'#E8303036',need_bind=f'prev.{n}'),lab(36,46,46,4,'#FFFFB428',560,bind_text='prev.name',need_bind=f'prev.{n}'),
-   *[lab(36,90+j*42,42,4,B,610,bind_text=f'prev.t{j}',need_bind=f'prev.{n}') for j in range(n)])],
- card(40,40,1160,540,'#FF3A3A42',need_bind='talk.log'),
  *SOZ,
  pic(1136,987,62,62,'say.ring',need_bind='say.ringing'),
- *[{**lab(80,62,60,z,c,1060,bind_text='log.{i}.text',need_bind='log.{i}.'+n),**rl} for n,z,c in(('who',6,'#FFFFB428'),('old',6,'#FFC8BB9C'),('new',6,B))],
  tus(0,0,1240,1080,'a')]
 idle=[*zemin('idle',[1080],70),star(0,1080,200,220),star(1,1090,900,170),star(2,450,150,100),pic(300,200,640,640,'static')] # settings, saves, name entry: the menu stays on the top screen
 start=[*idle,tus(0,0,1240,1080,'a')]
