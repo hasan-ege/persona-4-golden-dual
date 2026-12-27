@@ -124,6 +124,22 @@ int main() {
     const Menu places = Reader::Town(ram, 0x1000);
     CHECK(places.mode == Mode::Town && places.ready && places.cursor == 2 && places.at == 0x1014 && (places.entries == std::vector<int>{4, 0, 9}));
     put(0, uint32_t(3)); CHECK(!Reader::Town(ram, 0x1000).ready); put(0x14, uint32_t(3)); CHECK(Reader::Town(ram, 0x1000).mode == Mode::None);
+    // The fusion cards: two, the second chosen, with the pictures their kinds stand for; not while they slide, and none of an unknown kind.
+    {
+        Bytes fan(0x220), kinds(16); kinds[2 * 3] = 9; Menu cards;
+        fan[0x1D0] = 3; fan[0x1D4] = 0; fan[0x1F0] = 2; fan[0x1F2] = 1;
+        const auto dealt = Reader::Fan(fan, true, kinds, 0x1000, cards);
+        CHECK(dealt.size() == 2 && dealt[0].card == 9 && dealt[1].card == 0 && cards.ready && cards.cursor == 1 && cards.count == 2 && cards.at == 0x11F2);
+        fan[0x21C] = 1; Reader::Fan(fan, true, kinds, 0x1000, cards); CHECK(!cards.ready);
+        fan[0x1D0] = 8; CHECK(Reader::Fan(fan, true, kinds, 0x1000, cards).empty() && Reader::Fan(fan, false, kinds, 0x1000, cards).empty());
+    }
+    // The System page: its rows in the game's order; one this screen has no name for leaves the list to the game.
+    {
+        Bytes page(0x50); Inside in; page[0x2C] = 1; page[0x4E] = 3; page[0x3C] = 0; page[0x3E] = 5; page[0x40] = 4;
+        Reader::System(page, 0x1000, 4, in);
+        CHECK(!in.deep && in.what == Inside::System && (in.entries == std::vector<int>{0, 5, 4}) && in.row == 1 && in.rows == 3 && in.at == 0x102C && !in.strange);
+        in = {}; page[0x3E] = 6; Reader::System(page, 0x1000, 4, in); CHECK(in.what == Inside::None && in.strange);
+    }
     // Quests: the finished ones last, those not given yet left out.
     ram.assign(0x40, 0);
     for (int i = 0; i < 3; ++i) { put(0x10 + i * 16, uint32_t(i * 3 + 1)); put(0x14 + i * 16, uint32_t(i * 3 + 2)); put(0x18 + i * 16, uint32_t(i * 3 + 3)); put(0x1C + i * 16, int16_t(i + 7)); }

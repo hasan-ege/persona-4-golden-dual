@@ -35,8 +35,8 @@ def zemin(on,taban,serit=None,kapak=None):
     W=[bg('menu')]
     # sagi solu yari saydam, ortasi dolu: orta parca kopyalanir
     S=[] if serit is None else [{'type':'image','rect':[serit+x,y,w,z-y],'src_bind':'lines','src_rect':[(x+.25)/257,0,(x+w+.5)/257,1],'tint':B,'x_bind':'sway'} for y,z in ACIK.get(on,[(0,790),(790,1080)]) for x,w in((0,20),(20,235),(255,2))]
-    # sutunlar blok blok: tabanin arkasina inen blok cizilmez, savasta alt sutunlar komutlarin arkasindayken hicbiri
-    E=[{'type':'image','rect':[i*104-2,t-259+37*k,100,33],'src':f'module:p4g:eq/{min(k,1)}','tint':B,'y_bind':f'eq.{i}','need_bind':f'eq.{i}.{k}',**({'hide_bind':'eq.behind','hide_eq':1} if on=='battle' and t==1080 else {})} for t in taban for i in range(12) for k in range(7)]
+    # sutunlar blok blok: tabanin arkasina inen blok cizilmez, savasta alt sutunlar komutlarin arkasindayken hicbiri; duraklatma menusunde duran seridin arkasindakiler de
+    E=[{'type':'image','rect':[i*104-2,t-259+37*k,100,33],'src':f'module:p4g:eq/{min(k,1)}','tint':B,'y_bind':f'eq.{i}','need_bind':f'eq.{i}.{k}',**({'hide_bind':'eq.behind','hide_eq':1} if on=='battle' and t==1080 else {'hide_bind':'camp.still','hide_eq':1} if on is serit is None and 0<i<6 else {})} for t in taban for i in range(12) for k in range(7)]
     W+=E+[box(0,kapak,1240,1080-kapak,'#FFFFF424')]+S if kapak else S+E # kapak: where the columns come out from behind
     return W+(fg(on) if on else [])
 def nav(on):
@@ -340,7 +340,7 @@ def kisi(vurgu,plaka,cizgi,bar):
     return W
 # Velvet Room: the game's own cogwheel, vine and lettering
 VM='#FF3C64FF'
-velvet=[bg('velvet'),*({**spr(x,y,s,s,'9038','#48285AFF','c'),'rotate_bind':f'turn.{i}'} for i,(x,y,s) in enumerate(((-170,-190,620),(840,690,620),(860,-260,460)))),
+velvet=[bg('velvet'),*({**spr(x,y,s,s,'9038','#48285AFF','c'),'rotate_bind':f'turn.{i}'} for i,(x,y,s) in enumerate(((-240,-260,620),(910,760,620),(900,-310,460)))),
  spr(-6,0,150,1080,'9037',VM,'c'),{**spr(312,120,740,152,'9039',VM,'c'),'need_bind':'study.idle'},lab(682,318,60,8,'#FFD2FF1E',text='Your Personas',align='center',need_bind='own.0.on'),lab(982,318,60,8,'#FFD2FF1E',text='Your Personas',align='center',need_bind='few.0.on'),
  *[w for i in range(6) for y,n in [(400+i*104,f'room.{i}')] for w in(card(150,y,580,90,'#E0141E8C',need_bind=n+'.on'),card(150,y,580,90,'#FFD2FF1E',need_bind=n+'.sel'),*[lab(174,y,90,7,c,540,bind_text=n,need_bind=n+k) for c,k in((B,'.open'),('#FF141E8C','.sel'),('#FF8C96D2','.shut'))],box(150,y-7,580,104,'#00000000',need_bind=n+'.on',on_tap=f'room.{i}'))],
  *[w for i in range(8) for n in [f'fan.{i}'] for w in(pic(0,0,244,308,n,need_bind=n+'.on',x_bind=n+'.x',y_bind=n+'.y'),pic(0,0,244,308,n+'.lit',need_bind=n+'.sel',x_bind=n+'.x',y_bind=n+'.y'),box(0,0,244,308,'#00000000',need_bind=n+'.on',x_bind=n+'.x',y_bind=n+'.y',on_tap=f'room.{i}'))],
@@ -391,6 +391,9 @@ for i in range(10):
     ic+=[*bant(160,y,1056,82,n),*iki(n,lambda c,k: [lab(184,y,82,7,Y if c==B else c,bind_text=n+'.no',**k),lab(284,y,82,7,c,740,bind_text=n+'.name',**k)]),
      box(1072,y+17,128,48,OR,need_bind=n+'.new'),lab(1136,y+17,48,6,K,text='NEW',align='center',need_bind=n+'.new'),
      box(1052,y+17,148,48,'#FF8C8C8C',need_bind=n+'.done'),lab(1126,y+17,48,6,K,text='DONE',align='center',need_bind=n+'.done'),box(160,y-4,1056,90,'#00000000',need_bind=n+'.on',on_tap=f'quest.{i}')]
+for i in range(6):
+    n=f'in.o.{i}'; y=160+i*148
+    ic+=[*bant(160,y,1056,132,n),*iki(n,lambda c,k: [lab(204,y,132,9,c,960,bind_text=n+'.name',**k)]),box(160,y-8,1056,148,'#00000000',need_bind=n+'.on',on_tap=f'option.{i}')]
 wait=[*load,
  lab(620,1030,40,4,B,bind_text='module_error_message',need_bind='module_error',align='center')]
 # the map of the town: the game's round edge with the places along it; the map and the photo stay above
@@ -403,7 +406,7 @@ for r in range(8):
      box(x-46,y,1240-x+46,123,'#FF2D2D2D',need_bind=n+'.sel'),pic(x+66,y+31,600,64,n+'.name',need_bind=n+'.sel'),box(0,y,1240,123,'#00000000',on_tap=n)]
 pages=[('wait',wait),('home',home),('forecast',fc),('persona',per),('battle',fight),('choice',choose),('map',harita),('title',title),('start',start),('film',film),('loading',load),('camp',kamp),('talk',talk),('idle',idle),('calendar',cal),('rush',hucum),('tunnel',tunel),('result',sonuc),('saves',kayitlar),('velvet',velvet),('cards',kartlar),('inside',ic),('town',sehir),('learn',ogren),('armory',silah),('pharmacy',eczane),('books',kitap),('market',manav),('trade',takas),('costume',kiyafet)]
 # 60 Hz: the runtime draws every sample only while a group slides, so an invisible 1 px group never arrives
-for _,W in pages: W.append(box(0,0,1,1,'#01000000',anim={'group':'hz','bind':'hz','from':'fade','ms':5000,'easing':'linear','box':[0,0,1,1]}))
+for n,W in pages: x={'home':700,'talk':550,'choice':550,'camp':300}.get(n,0); W.append(box(x,0,1,1,'#01000000',anim={'group':'hz','bind':'hz','from':'fade','ms':5000,'easing':'linear','box':[x,0,1,1]})) # inside the moving stripes: an area of its own takes one of the four
 # the closing circle stands on every page as an invisible dot: Eden Duo drops pictures not drawn for long, and it cannot wait for its
 for _,W in pages: W+=[{'type':'image','rect':[0,0,1,1],'src':f'module:p4g:{k}','tint':'#01FFFFFF'} for k in('iris','disc',*(f'say/{i}' for i in(*range(10),*range(11,18))),*(f'next/{i}' for i in range(9)),*(f'lines/{i}' for i in range(4)),*(f'sweep/i{i}' for i in range(3,18)),*(f'sweep/o{i}' for i in range(8)),*(f'stripe/{i}' for i in('base','wave','shade')))]
 # the game's fade, over everything: flat, a sliding curtain, a closing circle
@@ -442,7 +445,7 @@ M={'format':1,'title_id':'010062B01525C000','name':'Persona 4 Golden Dual','min_
  'actions':{**{f'page.{i}':{'kind':'module','action':'page','argument':i} for i in(1,2,3)},'persona':{'kind':'module','action':'persona','argument':'$payload'},
   'choice':{'kind':'module','action':'choice','argument':'$payload'},'slot':{'kind':'module','action':'slot','argument':'$payload'},'ware':{'kind':'module','action':'ware','argument':'$payload'},'fine':{'kind':'module','action':'fine'},
   **{f'amount.{i}':{'kind':'module','action':'amount','argument':v} for i,v in enumerate((-1,1))},**{f'turn.{i}':{'kind':'module','action':'turn','argument':v} for i,v in enumerate((-1,1))},'row':{'kind':'module','action':'row','argument':'$payload'},'back':{'kind':'module','action':'back'},
-  **{f'{a}.{i}':{'kind':'module','action':a,'argument':i} for a,c in(('command',8),('attack',8),('switch',12),('target',5),('ally',4),('title',5),('key',len(KEYS)),('camp',8),('town',8),('shop',6),('room',8),('member',8),('tab',5),('answer',2),('forget',9),('quest',10)) for i in range(c)},
+  **{f'{a}.{i}':{'kind':'module','action':a,'argument':i} for a,c in(('command',8),('attack',8),('switch',12),('target',5),('ally',4),('title',5),('key',len(KEYS)),('camp',8),('town',8),('shop',6),('room',8),('member',8),('tab',5),('answer',2),('forget',9),('quest',10),('option',6)) for i in range(c)},
   **{'press.'+b:{'kind':'button','button':v,'frames':5,'enabled_bind':'drv.'+b} for b,v in BTN.items()}},
  'enforce':[{'action':'press.'+b,'every_ms':1} for b in BTN],'enforce_gate':{'point':'drv.pending','max':1},
  'haptics':{'enabled':True,'respect_system':True,'tap':'click'},

@@ -123,12 +123,13 @@ struct Item { int id{}, count{}; std::string name; };
 struct Quest { int row{}, id{}; bool fresh{}, done{}; bool operator==(const Quest&) const = default; };
 /// What the cursor of one of the pause menu's pages points at.
 struct Inside {
-    enum What { None, Skill, Item, Gear, Sheet, Link, Quests } what{};
+    enum What { None, Skill, Item, Gear, Sheet, Link, Quests, System } what{};
     int id{}, count{};              // Skill and Item: which, and how many there are of it
     int member{}, category{-1};     // Gear: whose, and which kind, -1 while that is open; `id` the one to change to
     Persona who; int hp{}, sp{};    // Sheet: whose HP and SP it fights with
     int arcana{}, rank{}; bool up{}; // Link, `up`: it has just reached that rank
-    std::vector<Quest> quests; int row{}, rows{}; u64 at{}; // Quests: the game's cursor and how long its list is
+    std::vector<Quest> quests; int row{}, rows{}; u64 at{}; // Quests and System: the game's cursor and how long its list is
+    std::vector<int> entries; bool deep{}, strange{}; // System: what its rows are; `deep` while one is open; `strange` if they are not the known ones and stay the game's
     bool operator==(const Inside&) const = default;
 };
 /// How somebody stands with `exp` more points: the level they reach, what is left to the one after it and how far they are on the way, in thousandths.
@@ -681,8 +682,14 @@ public:
         if (At<u32>(w, 0) != 5) return {};
         const auto n = [&](u64 field) { return int(Get<u16>(at + field)); };
         Inside in;
+        const auto sheet = [&](int member) { // the Persona somebody of the party fights with
+            in.member = member;
+            if (member == 1) { if (const int row = Get<u16>(Main(Stock)); row < 12) in.who = ParsePersona(Memory(Main(Stock) + 4 + u64(row) * 0x30, 0x30), 0); }
+            else if (member > 1 && member < 9) in.who = ParsePersona(Memory(Main(Members) + u64(member - 1) * 0x84 + 0x54, 0x30), 0);
+        };
         switch (At<u16>(w, 0xA)) {
         case 0: // first whose skill, then which
+            if (step >= 2 && step < 6) { if (const int row = n(0x3994); row < 8) sheet(n(0x39A4 + u64(row) * 2)); break; }
             if (step >= 6) if (const int row = n(0x3996) + n(0x3998); row < 128) in.id = n(0x39B2 + u64(row) * 12);
             if (in.id > 0 && in.id < 472) in.what = Inside::Skill;
             break;
@@ -702,20 +709,21 @@ public:
             in.member = 1;
             break;
         case 4:
-            if (const int row = n(0x84FA); row < 8) in.member = n(0x84E4 + u64(row) * 2);
-            if (in.member == 1) { if (const int row = Get<u16>(Main(Stock)); row < 12) in.who = ParsePersona(Memory(Main(Stock) + 4 + u64(row) * 0x30, 0x30), 0); }
-            else if (in.member > 1 && in.member < 9) in.who = ParsePersona(Memory(Main(Members) + u64(in.member - 1) * 0x84 + 0x54, 0x30), 0);
+            if (const int row = n(0x84FA); row < 8) sheet(n(0x84E4 + u64(row) * 2));
             break;
         case 5:
             if (const int row = n(0x5020) + n(0x5022); row < 32) { in.arcana = n(0x5038 + u64(row) * 12); in.rank = n(0x503C + u64(row) * 12); }
             if (in.arcana && in.rank) in.what = Inside::Link;
             break;
         case 6:
-            if (const u64 table = Table(0x880948); step >= 4) {
+            if (const u64 table = Table(0x880948); step >= 2) { // 3: it slides in, 2: out
                 in.rows = std::min(int(Get<u32>(table + 4)), 128); in.at = at + 0x99C0; in.row = n(0x99C0) + n(0x99C2);
                 in.quests = Given(Memory(table, 0x10 + size_t(in.rows) * 16), Memory(Pointer(Main(0x4A89FF0)), 0x200));
                 in.what = Inside::Quests;
             }
+            break;
+        case 7:
+            if (step >= 2) System(Memory(at + 0x95F0, 0x50), at + 0x95F0, step, in);
             break;
         }
         if (in.who.id > 0 && in.who.id < 256 && in.who.level > 0) {
@@ -736,6 +744,14 @@ public:
         l.choosing = Get<u32>(task + 0xC) == 2 && l.cursor < 9;
         l.open = l.who.id > 0 && l.who.id < 256 && l.fresh > 0 && l.fresh < 624;
         return l;
+    }
+    /// The System page's block: the row the cursor is on, what the rows are and how many. In step 4 it waits for a choice, later one is open.
+    static void System(const Bytes& w, u64 at, u32 step, Inside& in) {
+        in.rows = At<u16>(w, 0x4E); in.row = At<u16>(w, 0x2C);
+        for (int i = 0; i < std::min(in.rows, 7); ++i) in.entries.push_back(At<u16>(w, 0x3C + size_t(i) * 2));
+        in.strange = in.rows < 1 || in.rows > 6 || in.row >= in.rows || std::ranges::any_of(in.entries, [](int e) { return e > 5; });
+        if (in.strange) return;
+        in.what = Inside::System; in.at = step == 4 ? at + 0x2C : 0; in.deep = step > 4;
     }
     /// `table`: how many, then from 0x10 on 16 bytes each: the flags for new, given and finished, and its number.
     static std::vector<Quest> Given(const Bytes& table, const Bytes& flags) {
@@ -856,6 +872,22 @@ public:
         if (s.who.id < 1 || s.who.id > 255) s.who = {};
         return s;
     }
+    /// The cards on the table from the fusion task's block `b`, with `pictures` for their kinds; `how` is the fan of ways to fuse.
+    static std::vector<Line> Fan(const Bytes& b, bool how, const Bytes& pictures, u64 fuse, Menu& menu) {
+        const size_t list = how ? 0x1D0 : 0xF8, step = how ? 4 : 24, at = how ? 0x1F0 : 0x188;
+        const int count = At<u16>(b, at);
+        if (count < 1 || count > 8) return {};
+        std::vector<Line> all;
+        for (int i = 0; i < count; ++i) {
+            const u16 kind = At<u16>(b, list + size_t(i) * step);
+            if (kind > (how ? 7 : 5)) return {};
+            all.push_back({"", true, int(At<u16>(pictures, kind * 2u))});
+            if (all.back().card > 11) return {};
+        }
+        menu = {Mode::Velvet, At<u16>(b, at + 2), count, fuse + at + 2};
+        menu.ready = !(At<u16>(b, how ? 0x21C : 0x1B8) & 3);
+        return all;
+    }
     /// The Velvet Room's lists of words: its own, the compendium's and the skill cards'. All keep 24 bytes for a line, the name last.
     std::vector<Line> ReadVelvet(Menu& menu) const {
         u64 root = 0, book = 0, cards = 0, names = 0, cursor = 0, fuse = 0;
@@ -870,19 +902,7 @@ public:
         if (!root) return {};
         if (const u32 shown = fuse ? Get<u32>(fuse + 0xE8) : 0; !book && !cards && (shown & 0x401)) { // a fan of cards: how to fuse, or before it what to do at all
             const bool how = shown & 1;
-            const u64 list = fuse + (how ? 0x1D0 : 0xF8), step = how ? 4 : 24, at = fuse + (how ? 0x1F0 : 0x188);
-            std::vector<Line> all;
-            count = Get<u16>(at);
-            if (count < 1 || count > 8) return {};
-            for (int i = 0; i < count; ++i) {
-                const u16 kind = Get<u16>(list + u64(i) * step);
-                if (kind > (how ? 7 : 5)) return {};
-                all.push_back({"", true, int(Get<u16>(Main(how ? 0x62A6E0 : 0x633614) + kind * 2))});
-                if (all.back().card > 11) return {};
-            }
-            menu = {Mode::Velvet, Get<u16>(at + 2), count, at + 2};
-            menu.ready = !(Get<u16>(fuse + (how ? 0x21C : 0x1B8)) & 3);
-            return all;
+            return Fan(Memory(fuse, 0x220), how, Memory(Main(how ? 0x62A6E0 : 0x633614), 16), fuse, menu);
         }
         if (book) { if ((Get<u32>(book + 0xF0) & 3) == 1) names = book + 0x110, count = Get<u16>(book + 0x192), cursor = book + 0x162; }
         else if (cards) { if (Get<u16>(cards + 0x80) == 5) names = cards + 0x98, count = Get<u16>(cards + 0x11A), cursor = cards + 0xEA; }

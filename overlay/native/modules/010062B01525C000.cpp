@@ -12,7 +12,7 @@ constexpr char Build[] = "66B2B6D53549A6364A43F69E282E3882F4D7028E00000000000000
 constexpr u64 Title = UINT64_C(0x010062B01525C000);
 enum Page { Wait, Home, Forecast, Personas, Fight, Choose, Map, Title_, Start, Film, Loading, Camp, Talking, Idle, Calendar, AllOut, Falling, Result, Saves, Velvet, Cards, Camping, Town, Learn, Trading }; // the manifest's page order, Trading and on: the shops by kind
 constexpr int ForecastDays = 14;
-enum Hidden : u32 { HideDate = 1, HidePlace = 2, HideMap = 4, HideCommands = 8, HideChoice = 16, HideTitle = 32, HideCamp = 64, HideTalk = 128, HideShop = 256, HideSaves = 512, HideTown = 1024, HideVelvet = 2048 }; // bits tested by the load plan's hooks
+enum Hidden : u32 { HideDate = 1, HidePlace = 2, HideMap = 4, HideCommands = 8, HideChoice = 16, HideTitle = 32, HideCamp = 64, HideTalk = 128, HideShop = 256, HideSaves = 512, HideTown = 1024, HideVelvet = 2048, HideSystem = 4096 }; // bits tested by the load plan's hooks
 
 // Sprites of the game's menu sheet (c_main01x2.spr).
 int WeatherIcon(int w) { static constexpr int icon[8]{260, 262, 261, 264, 261, 263, 263, 258}; return icon[w]; }
@@ -140,6 +140,7 @@ struct Module {
         if (action == "row" && Rows(menu.mode)) return walk(menu.mode, menu.count);
         if (action == "quest") { if (menu.mode != Mode::Quests || arg < 0 || size_t(arg) >= inside.quests.size()) return false; drive.Start(Mode::Quests, inside.quests[size_t(arg)].row, false); return true; }
         if (action == "forget") { if (menu.mode != Mode::Learn || arg < 0 || arg > 8) return false; drive.Start(Mode::Learn, int(arg), arg == menu.cursor); return true; } // the first tap tells what it does
+        if (action == "option") return menu.mode == Mode::System && arg >= 0 && walk(Mode::System, menu.count);
         if (action == "room") return arg >= 0 && size_t(arg) < lines.size() && lines[size_t(arg)].open && menu.ready && walk(Mode::Velvet, menu.count);
         if (action == "slot") return walk(Mode::Slots, menu.count);
         if (action == "back" && shown == Saves) { drive = {}; once = Button::B; return true; }
@@ -487,7 +488,7 @@ struct Module {
         const bool mirrored = menu.mode == Mode::Ring || menu.mode == Mode::Skills || menu.mode == Mode::Personas || Rows(menu.mode) || menu.mode == Mode::Target || menu.mode == Mode::Ally;
         Hide((view == Home ? HideDate | HidePlace : view == Map ? HideDate | HidePlace | HideMap : view == Fight && mirrored ? HideCommands : 0) |
              (shop.kind >= 0 ? HideShop : 0) | (menu.mode == Mode::Town ? HideTown : 0) | (study.open && study.words ? HideVelvet : 0) | (slotted >= 0 || stage.saves ? HideSaves : 0) | (stage.title >= 0 ? HideTitle : 0) | // from the start: both fade in and out up there
-             (Told() ? HideTalk : 0) | (!unread ? HideChoice : 0) | HideCamp); // the last two armed beforehand, or they would flash while they open
+             (Told() ? HideTalk : 0) | (!unread ? HideChoice : 0) | (inside.strange ? 0 : HideSystem) | HideCamp); // the last three armed beforehand, or they would flash while they open
         const auto live = [&](const std::string& key, int64_t v) { host.publish_i64(host.userdata, key.c_str(), v); };
         // From the cut-in until the blow lands and nobody is down any more.
         try { if (const int n = view == Fight ? reader.Rush() : 0) { rush = std::max(rush, n); charged = clock; } } catch (const std::exception&) {}
@@ -582,6 +583,7 @@ struct Module {
             else if (room.mode != Mode::None) menu = room;
             else if (menu = reader.ReadSlots(slotted); slotted < 0 && (menu = reader.ReadCamp()).mode == Mode::None) menu = reader.ReadTown();
             if (menu.mode == Mode::None && inside.what == Inside::Quests && view != Fight) menu = {Mode::Quests, inside.row, inside.rows, inside.at, inside.at + 2};
+            if (menu.mode == Mode::None && inside.what == Inside::System && inside.at && view != Fight) menu = {Mode::System, inside.row, inside.rows, inside.at};
             // The game's screen shows them two frames after its memory.
             stripes = std::exchange(nearly, std::exchange(coming, view == Fight || shop.kind >= 0 ? Reader::Stripes{} : reader.ReadStripes()));
             // A list that is not the one shown here stays the game's own.
@@ -985,6 +987,15 @@ struct Module {
                 for (size_t i = 0; i < names.size(); ++i) {
                     const auto p = "in.q." + std::to_string(i); const Quest& q = all[i]; const bool sel = q.row == inside.row;
                     I(p + ".on", 1); I(p + ".sel", sel); I(p + ".done", q.done); I(p + ".new", q.fresh && !q.done); T(p + ".name", names[i]); T(p + ".no", (q.row < 9 ? "0" : "") + std::to_string(q.row + 1));
+                }
+                break;
+            }
+            case Inside::System: {
+                static constexpr const char* names[]{"Settings", "Change Difficulty", "Suspend", "Load Data", "Return to Title", "Delete Data"};
+                T("in.name", "System"); T("in.side", "");
+                for (size_t i = 0; i < inside.entries.size(); ++i) if (!inside.deep || int(i) == inside.row) { // once one is open, only that one
+                    const auto p = "in.o." + std::to_string(i);
+                    I(p + ".on", 1); I(p + ".sel", int(i) == inside.row); T(p + ".name", names[inside.entries[i]]);
                 }
                 break;
             }
