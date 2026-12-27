@@ -543,7 +543,7 @@ struct Module {
             live(std::string("list.") + name, is);
         for (const auto& [key, button] : {std::pair{"drv.a", Button::A}, {"drv.b", Button::B}, {"drv.x", Button::X}, {"drv.y", Button::Y}, {"drv.l", Button::L}, {"drv.r", Button::R}}) live(key, press == button);
         live("drv.pending", press != Button::None);
-        for (const auto& [name, mode] : {std::pair{"cmd", Mode::Ring}, {"atk", Mode::Skills}, {"sw", Mode::Personas}, {"sv", Mode::Personas}, {"en", Mode::Target}, {"ally", Mode::Ally},  {"ttl", Mode::Title}})
+        for (const auto& [name, mode] : {std::pair{"cmd", Mode::Ring}, {"atk", Mode::Skills}, {menu.count > 8 ? "sw" : "sv", Mode::Personas}, {"en", Mode::Target}, {"ally", Mode::Ally},  {"ttl", Mode::Title}})
             if (menu.mode == mode && menu.cursor >= 0)
                 for (int i = menu.all ? 0 : menu.cursor, end = menu.all ? menu.count : i + 1; i < end; ++i) live(std::string(name) + "." + std::to_string(i) + ".sel", 1);
         for (int n = 1; n <= 5; ++n) for (int i = 0; i < n; ++i) { // the enemies' buttons share the width
