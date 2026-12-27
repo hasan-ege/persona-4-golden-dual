@@ -488,7 +488,7 @@ struct Module {
         }
         // Only what this screen shows right now is taken off the top one.
         const bool mirrored = menu.mode == Mode::Ring || menu.mode == Mode::Skills || menu.mode == Mode::Personas || Rows(menu.mode) || menu.mode == Mode::Target || menu.mode == Mode::Ally;
-        Hide((view == Home ? HideDate | HidePlace : view == Map ? HideDate | HidePlace | HideMap : view == Fight && (mirrored || (menu.mode == Mode::None && !misread)) ? HideCommands : 0) |
+        Hide((view == Home ? HideDate | HidePlace : view == Map ? HideDate | HidePlace | HideMap : view == Fight && failures < 6 && (mirrored || (menu.mode == Mode::None && !misread)) ? HideCommands : 0) |
              (shop.kind >= 0 ? HideShop : 0) | (menu.mode == Mode::Town ? HideTown : 0) | (study.open && study.words ? HideVelvet : 0) | (slotted >= 0 || stage.saves ? HideSaves : 0) | (stage.title >= 0 ? HideTitle : 0) | // from the start: both fade in and out up there
              (Told() ? HideTalk : 0) | (!unread ? HideChoice : 0) | (inside.strange ? 0 : HideSystem) | HideCamp); // the last three and the battle's menu armed beforehand, or they would flash while they open
         const auto live = [&](const std::string& key, int64_t v) { host.publish_i64(host.userdata, key.c_str(), v); };
@@ -836,7 +836,7 @@ struct Module {
                     I(p + ".on", 1); I(p + ".icon", 1); T(p + ".name", items[i].name); T(p + ".count", "x " + std::to_string(items[i].count));
                 }
                 I("item.count", int64_t(items.size())); I("item.at", menu.cursor);
-                if (size_t(menu.cursor) < items.size()) T("act.help", reader.Help("item_300", items[size_t(menu.cursor)].id - 768));
+                if (size_t(menu.cursor) < items.size()) T("act.help", reader.About(items[size_t(menu.cursor)].id));
             } else if (m == Mode::Skills && size_t(menu.cursor) < usable.size()) T("act.help", reader.Help("skill_000", usable[size_t(menu.cursor)].id));
             if (m == Mode::Items || m == Mode::Skills) I("mode.help", 1);
             if (m == Mode::Tactics || m == Mode::Orders) {

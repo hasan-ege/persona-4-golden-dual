@@ -1016,13 +1016,12 @@ public:
         if (!panel) return {};
         const size_t n = Get<u16>(panel + 0x4C8);
         if (n > 256) throw std::runtime_error("invalid item list");
-        const auto raw = Memory(panel + 0xDF4, n * 4 + 1), text = Memory(Main(0x9E32A0 + 768 * 24), 256 * 24);
+        const auto raw = Memory(panel + 0xDF4, n * 4 + 1);
         std::vector<Item> out;
         for (size_t i = 0; i < n; ++i) {
             Item item{At<u16>(raw, i * 4), At<u16>(raw, i * 4 + 2), {}};
-            if (item.id < 768 || item.id >= 1024) throw std::runtime_error("invalid item");
-            for (size_t k = size_t(item.id - 768) * 24, end = k + 24; k < end && text[k] >= 32 && text[k] < 127; ++k) item.name += char(text[k]);
-            if (item.name.empty()) item.name = "Item " + std::to_string(item.id);
+            if (!item.id || item.id >= 0xA00) throw std::runtime_error("invalid item"); // 0x300 and on, and those that this version of the game added: 0x800 and on
+            item.name = ItemName(item.id);
             out.push_back(std::move(item));
         }
         return out;
