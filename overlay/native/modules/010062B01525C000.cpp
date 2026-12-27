@@ -12,7 +12,7 @@ constexpr char Build[] = "66B2B6D53549A6364A43F69E282E3882F4D7028E00000000000000
 constexpr u64 Title = UINT64_C(0x010062B01525C000);
 enum Page { Wait, Home, Forecast, Personas, Fight, Choose, Map, Title_, Start, Film, Loading, Camp, Talking, Idle, Calendar, AllOut, Falling, Result, Saves, Velvet, Cards, Camping, Town, Learn, Trading }; // the manifest's page order, Trading and on: the shops by kind
 constexpr int ForecastDays = 14;
-enum Hidden : u32 { HideDate = 1, HidePlace = 2, HideMap = 4, HideCommands = 8, HideChoice = 16, HideTitle = 32, HideCamp = 64, HideTalk = 128, HideShop = 256, HideSaves = 512, HideTown = 1024 }; // bits tested by the load plan's hooks
+enum Hidden : u32 { HideDate = 1, HidePlace = 2, HideMap = 4, HideCommands = 8, HideChoice = 16, HideTitle = 32, HideCamp = 64, HideTalk = 128, HideShop = 256, HideSaves = 512, HideTown = 1024, HideVelvet = 2048 }; // bits tested by the load plan's hooks
 
 // Sprites of the game's menu sheet (c_main01x2.spr).
 int WeatherIcon(int w) { static constexpr int icon[8]{260, 262, 261, 264, 261, 263, 263, 258}; return icon[w]; }
@@ -80,6 +80,8 @@ struct Module {
     float raised = 1; // the columns at the foot of the page
     int inner{};      // the page of the pause menu that is open or picked
     Inside inside;    // and what its cursor points at
+    int line{}, gap{};         // where its cursor is; samples since it was last seen
+    std::vector<Line> lines;   // the menu of the Velvet Room that waits
     Learning learn;   // a skill to forget for a new one
     int quiet{600};            // samples since the last message window closed
     unsigned clock{};
@@ -136,7 +138,9 @@ struct Module {
         if (action == "target") return walk(Mode::Target, menu.count);
         if (action == "ally") return walk(Mode::Ally, menu.count);
         if (action == "row" && Rows(menu.mode)) return walk(menu.mode, menu.count);
+        if (action == "quest") { if (menu.mode != Mode::Quests || arg < 0 || size_t(arg) >= inside.quests.size()) return false; drive.Start(Mode::Quests, inside.quests[size_t(arg)].row, false); return true; }
         if (action == "forget") { if (menu.mode != Mode::Learn || arg < 0 || arg > 8) return false; drive.Start(Mode::Learn, int(arg), arg == menu.cursor); return true; } // the first tap tells what it does
+        if (action == "room") return arg >= 0 && size_t(arg) < lines.size() && lines[size_t(arg)].open && menu.ready && walk(Mode::Velvet, menu.count);
         if (action == "slot") return walk(Mode::Slots, menu.count);
         if (action == "back" && shown == Saves) { drive = {}; once = Button::B; return true; }
         if (action == "shop") return walk(Mode::ShopMenu, menu.count);
@@ -204,8 +208,8 @@ struct Module {
             live(column.c_str(), down);
             for (int k = 0; k < 7 && down + k * 37 < 259; ++k) live((column + "." + std::to_string(k)).c_str(), 1); // the blocks not behind what it stands on
         }
-        // The Velvet Room's ornaments, 6 degrees a second. The page is drawn anew every quarter of a degree, for each at another time.
-        for (int i = 0; now == Velvet && i < 3; ++i) host.publish_f64(host.userdata, ("turn." + std::to_string(i)).c_str(), (i ? -1 : 1) * std::fmod(clock * 0.1 + i / 12.0, 360.0));
+        // The Velvet Room's ornaments, 6 degrees a second: each moves every third frame, one of them in every frame.
+        for (int i = 0; now == Velvet && i < 3; ++i) host.publish_f64(host.userdata, ("turn." + std::to_string(i)).c_str(), (i ? -1 : 1) * std::fmod((clock + i) / 3 * 0.3, 360.0));
         live("eq.behind", now == Fight && menu.mode != Mode::None && menu.mode != Mode::Other); // the commands lie over the lower ones
         live("run.x", 1280 - int64_t(in * 11 % 1600)); // facing left, he runs to the left
         live("run.y", -std::lround(16 * std::abs(std::sin(float(in) * 0.26f))));
@@ -482,7 +486,7 @@ struct Module {
         // Only what this screen shows right now is taken off the top one.
         const bool mirrored = menu.mode == Mode::Ring || menu.mode == Mode::Skills || menu.mode == Mode::Personas || Rows(menu.mode) || menu.mode == Mode::Target || menu.mode == Mode::Ally;
         Hide((view == Home ? HideDate | HidePlace : view == Map ? HideDate | HidePlace | HideMap : view == Fight && mirrored ? HideCommands : 0) |
-             (shop.kind >= 0 ? HideShop : 0) | (menu.mode == Mode::Town ? HideTown : 0) | (slotted >= 0 || stage.saves ? HideSaves : 0) | (stage.title >= 0 ? HideTitle : 0) | // from the start: both fade in and out up there
+             (shop.kind >= 0 ? HideShop : 0) | (menu.mode == Mode::Town ? HideTown : 0) | (study.open && study.words ? HideVelvet : 0) | (slotted >= 0 || stage.saves ? HideSaves : 0) | (stage.title >= 0 ? HideTitle : 0) | // from the start: both fade in and out up there
              (Told() ? HideTalk : 0) | (!unread ? HideChoice : 0) | HideCamp); // the last two armed beforehand, or they would flash while they open
         const auto live = [&](const std::string& key, int64_t v) { host.publish_i64(host.userdata, key.c_str(), v); };
         // From the cut-in until the blow lands and nobody is down any more.
@@ -562,6 +566,9 @@ struct Module {
         try {
             study = reader.ReadStudy();
             if (const Inside now = reader.ReadInside(); now != inside) { inside = now; ticks = 0; }
+            Menu room;
+            if (auto now = study.open ? reader.ReadVelvet(room) : std::vector<Line>{}; !now.empty()) { lines = std::move(now); line = room.cursor; gap = 0; }
+            else if (!study.open || !study.words || study.who.id || ++gap > 8) lines.clear(); // one menu gives way to another within a few frames
             learn = reader.ReadLearning();
             choice = reader.ReadChoice();
             unread = false;
@@ -572,7 +579,9 @@ struct Module {
             else if (learn.choosing) menu = {Mode::Learn, learn.cursor, 9, learn.at};
             else if (view == Fight) menu = reader.ReadMenu(foes, friends);
             else if (shop.kind >= 0) menu = counter;
+            else if (room.mode != Mode::None) menu = room;
             else if (menu = reader.ReadSlots(slotted); slotted < 0 && (menu = reader.ReadCamp()).mode == Mode::None) menu = reader.ReadTown();
+            if (menu.mode == Mode::None && inside.what == Inside::Quests && view != Fight) menu = {Mode::Quests, inside.row, inside.rows, inside.at, inside.at + 2};
             // The game's screen shows them two frames after its memory.
             stripes = std::exchange(nearly, std::exchange(coming, view == Fight || shop.kind >= 0 ? Reader::Stripes{} : reader.ReadStripes()));
             // A list that is not the one shown here stays the game's own.
@@ -638,7 +647,9 @@ struct Module {
         const Ware& w = s.wares[size_t(s.cursor)];
         on("sh.info", 1);
         text("sh.name", w.id == AllMaterials ? "Sell all materials" : reader.ItemName(w.id));
-        text("sh.about", w.id == AllMaterials ? "" : reader.About(w.id));
+        const std::string about = w.id == AllMaterials ? "" : reader.About(w.id);
+        const std::string size = about.size() > 105 ? "sh.long" : "sh.about"; // two lines either way
+        on(size + ".on", !about.empty()); text(size, about);
         text("sh.owned", w.id == AllMaterials ? "" : "Own " + std::to_string(reader.Owned(w.id)));
         for (size_t k = 0; k < 2; ++k) if (const auto [id, amount] = w.needs[k]; id) {
             const int need = amount * std::max(1, s.amount), have = reader.Owned(id);
@@ -713,7 +724,15 @@ struct Module {
         I("study.idle", !study.who.id);
         if (study.who.id && study.known) about(study.who, "440x440", s, true);
         else if (study.open && !study.who.id) // while the menu is up: what there is to fuse with
-            for (size_t i = 0; i < s.stock.size(); ++i) { const auto p = "own." + std::to_string(i); I(p + ".on", 1); T(p + ".name", reader.PersonaName(s.stock[i].id)); T(p + ".lv", "Lv " + std::to_string(s.stock[i].level)); }
+        {
+            I("room.on", !lines.empty()); I("room.off", lines.empty());
+            for (size_t i = 0; i < lines.size(); ++i) {
+                const auto p = "room." + std::to_string(i);
+                const bool sel = int(i) == line;
+                T(p, lines[i].name); I(p + ".on", 1); I(p + ".sel", sel); I(p + ".open", lines[i].open && !sel); I(p + ".shut", !lines[i].open && !sel);
+            }
+            for (size_t i = 0; i < s.stock.size(); ++i) { const auto p = (lines.empty() ? "own." : "few.") + std::to_string(i); I(p + ".on", 1); T(p + ".name", reader.PersonaName(s.stock[i].id)); T(p + ".lv", "Lv " + std::to_string(s.stock[i].level)); }
+        }
         else if (study.who.id) { I("pk.on", 1); T("pk.name", "??"); T("pk.lv", "Lv " + std::to_string(study.who.level)); }
         if (learn.open) {
             T("in.name", reader.PersonaName(learn.who.id)); T("in.side", "Lv " + std::to_string(learn.who.level));
@@ -948,6 +967,17 @@ struct Module {
                     I(k + ".on", 1); T(k + ".name", reader.PersonaName(p.id)); T(k + ".lv", "Lv " + std::to_string(p.level)); T(k + ".pic", "module:p4g:persona/" + std::to_string(p.id) + "/370x370");
                 }
                 I(n ? "in.l.some" : "in.l.none", 1);
+                break;
+            }
+            case Inside::Quests: {
+                const auto& all = inside.quests; const auto open = size_t(std::ranges::count_if(all, [](const Quest& q) { return !q.done; }));
+                T("in.name", "Quests"); T("in.side", std::to_string(open) + " open, " + std::to_string(all.size() - open) + " done");
+                const auto names = reader.QuestNames(std::span(all).first(std::min<size_t>(all.size(), 10))); // shortcut: the first ten, no scrolling; more than ten open at once is rare
+                I("in.q.none", names.empty());
+                for (size_t i = 0; i < names.size(); ++i) {
+                    const auto p = "in.q." + std::to_string(i); const Quest& q = all[i]; const bool sel = q.row == inside.row;
+                    I(p + ".on", 1); I(p + ".sel", sel); I(p + ".done", q.done); I(p + ".new", q.fresh && !q.done); T(p + ".name", names[i]); T(p + ".no", (q.row < 9 ? "0" : "") + std::to_string(q.row + 1));
+                }
                 break;
             }
             case Inside::None: break;

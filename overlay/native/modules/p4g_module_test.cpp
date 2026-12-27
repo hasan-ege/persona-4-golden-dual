@@ -123,6 +123,10 @@ int main() {
     const Menu places = Reader::Town(ram, 0x1000);
     CHECK(places.mode == Mode::Town && places.ready && places.cursor == 2 && places.at == 0x1014 && (places.entries == std::vector<int>{4, 0, 9}));
     put(0, uint32_t(3)); CHECK(!Reader::Town(ram, 0x1000).ready); put(0x14, uint32_t(3)); CHECK(Reader::Town(ram, 0x1000).mode == Mode::None);
+    // Quests: the finished ones last, those not given yet left out.
+    ram.assign(0x40, 0);
+    for (int i = 0; i < 3; ++i) { put(0x10 + i * 16, uint32_t(i * 3 + 1)); put(0x14 + i * 16, uint32_t(i * 3 + 2)); put(0x18 + i * 16, uint32_t(i * 3 + 3)); put(0x1C + i * 16, int16_t(i + 7)); }
+    CHECK((Reader::Given(ram, {0b00001100, 0b00000001}) == std::vector<Quest>{{2, 9, false, false}, {0, 7, false, true}}));
     // A question in battle is up while its picture is: a friend's, or the navigator's for running away.
     ram.assign(0x20, 0); put(0, uint16_t(1)); CHECK(!Reader::Question(ram)); put(8, uint64_t(0x40)); CHECK(Reader::Question(ram) == 1);
     put(0, uint16_t(5)); CHECK(!Reader::Question(ram)); put(0x18, uint64_t(0x40)); CHECK(Reader::Question(ram) == 5);

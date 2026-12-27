@@ -119,13 +119,16 @@ inline std::string Stages(const Condition& c) {
 struct Turn { std::string name; bool ally{}; };
 struct Ally { int id{}; std::string name; int hp{}, most{}, sp{}, orders{}; u64 action{}; bool down{}; };
 struct Item { int id{}, count{}; std::string name; };
+/// A quest you have been given: its row in the game's list, which also has those you have not, and what its name goes by.
+struct Quest { int row{}, id{}; bool fresh{}, done{}; bool operator==(const Quest&) const = default; };
 /// What the cursor of one of the pause menu's pages points at.
 struct Inside {
-    enum What { None, Skill, Item, Gear, Sheet, Link } what{};
+    enum What { None, Skill, Item, Gear, Sheet, Link, Quests } what{};
     int id{}, count{};              // Skill and Item: which, and how many there are of it
     int member{}, category{-1};     // Gear: whose, and which kind, -1 while that is open; `id` the one to change to
     Persona who; int hp{}, sp{};    // Sheet: whose HP and SP it fights with
     int arcana{}, rank{};           // Link
+    std::vector<Quest> quests; int row{}, rows{}; u64 at{}; // Quests: the game's cursor and how long its list is
     bool operator==(const Inside&) const = default;
 };
 /// How somebody stands with `exp` more points: the level they reach, what is left to the one after it and how far they are on the way, in thousandths.
@@ -155,6 +158,8 @@ struct Battle {
 };
 /// What the game is waiting for in battle: the command ring, one of its lists or a target.
 struct Menu { Mode mode{Mode::None}; int cursor{-1}, count{}; uint64_t at{}, top{}; int seen{}; std::vector<int> targets; bool all{}; std::vector<int> entries; bool ready{true}; }; // where the cursor and the first visible row are kept
+/// A line of a menu in the Velvet Room; closed ones are greyed out.
+struct Line { std::string name; bool open{}; };
 /// The full Persona that has to forget one of its skills for a new one.
 struct Learning { bool open{}, choosing{}; Persona who; int fresh{}, cursor{-1}; uint64_t at{}; }; // cursor: 8 is the new one
 /// One line of a shop's list. left: how many can still be bought, or when selling how many there are; 0 is greyed out.
@@ -173,7 +178,7 @@ struct Shop {
 };
 /// The Persona a list points at: in the Velvet Room the outcome of a fusion, one to fuse, or a page of the compendium (none: it shows a menu or the sheet
 /// itself); after a battle the one on the card at the cursor.
-struct Study { bool open{}, known{}, card{}; Persona who; };
+struct Study { bool open{}, words{true}, known{}, card{}; Persona who; };
 /// A line of the game's text with what it inserts written out: 0x44 a word or number of the script's, 0x45 the item the script means, 0x84 a certain item
 /// (0x2C9DE0, 0x2C9F90, 0x2CAD80). `word` and `item` give the text for a number. Three marks its font has and this screen's has not become plain ones.
 template <class W, class I> std::vector<u8> Filled(std::span<const u8> raw, W&& word, I&& item) {
@@ -696,6 +701,13 @@ public:
             if (const int row = n(0x5020) + n(0x5022); row < 32) { in.arcana = n(0x5038 + u64(row) * 12); in.rank = n(0x503C + u64(row) * 12); }
             if (in.arcana && in.rank) in.what = Inside::Link;
             break;
+        case 6:
+            if (const u64 table = Table(0x880948); step >= 4) {
+                in.rows = std::min(int(Get<u32>(table + 4)), 128); in.at = at + 0x99C0; in.row = n(0x99C0) + n(0x99C2);
+                in.quests = Given(Memory(table, 0x10 + size_t(in.rows) * 16), Memory(Pointer(Main(0x4A89FF0)), 0x200));
+                in.what = Inside::Quests;
+            }
+            break;
         }
         if (in.who.id > 0 && in.who.id < 256 && in.who.level > 0) {
             const auto hero = Memory(Main(Members) + u64(in.member - 1) * 0x84, 12);
@@ -716,6 +728,36 @@ public:
         l.open = l.who.id > 0 && l.who.id < 256 && l.fresh > 0 && l.fresh < 624;
         return l;
     }
+    /// `table`: how many, then from 0x10 on 16 bytes each: the flags for new, given and finished, and its number.
+    static std::vector<Quest> Given(const Bytes& table, const Bytes& flags) {
+        std::vector<Quest> all;
+        const auto up = [&](size_t at) { const u32 flag = At<u32>(table, at); return flag / 8 < flags.size() && flags[flag / 8] >> flag % 8 & 1; };
+        for (size_t at = 0x10; at + 16 <= table.size(); at += 16)
+            if (const bool done = up(at + 8); done || up(at + 4)) all.push_back({int(at / 16) - 1, At<int16_t>(table, at + 12), up(at), done});
+        std::ranges::stable_partition(all, [](const Quest& q) { return !q.done; });
+        return all;
+    }
+    /// Their names, in the order given: a file of fixed-width texts in the pause menu's archive.
+    std::vector<std::string> QuestNames(std::span<const Quest> quests) const {
+        std::vector<std::string> names;
+        const u64 pack = Pointer(Main(0x9B8A28));
+        u64 at = pack + 4;
+        const u32 language = Get<u32>(Pointer(Main(0x880540)));
+        const size_t width = !language || (language >= 5 && language < 9) ? 128 : 64;
+        for (u32 i = 0, files = Get<u32>(pack); i < files && i < 64; ++i) {
+            const auto head = Memory(at, 0x24); const u32 size = At<u32>(head, 0x20);
+            if (!std::memcmp(head.data(), "cmpQuestItem.ctd", 17)) {
+                for (const Quest& q : quests) {
+                    std::string name;
+                    if (q.id > 0 && 0x10 + size_t(q.id) * width <= size) for (const u8 c : Memory(at + 0x24 + 0x10 + u64(q.id - 1) * width, width)) { if (!c) break; name += char(c); }
+                    names.push_back(name.empty() ? "Quest" : name);
+                }
+                break;
+            }
+            at += 0x24 + size;
+        }
+        return names;
+    }
     int Arcana(int persona) const { return persona < 1 || persona > 255 ? 0 : Get<u8>(Table(0x880730) + u64(persona) * 14 + 2); }
     /// Puts the cursor of the menu just read on entry `goal`; the list scrolls along.
     bool Move(const Menu& m, int goal) const {
@@ -724,6 +766,10 @@ public:
         if (m.mode == Mode::ShopList) { // it keeps the row in the window, twice
             const int top = int(Get<u32>(m.top)), to = std::clamp(top, std::max(0, goal - m.seen + 1), goal);
             return put(m.top, u32(to)) && put(m.at, u16(goal - to)) && put(m.at - 0x6C, u16(goal - to));
+        }
+        if (m.mode == Mode::Quests) { // the cursor is the row in the window of six
+            const int top = int(Get<u16>(m.top)), to = std::clamp(top, std::max(0, goal - 5), goal);
+            return put(m.top, u16(to)) && put(m.at, u16(goal - to));
         }
         if (m.mode == Mode::Learn) return put(m.at, u8(goal));
         if (!m.targets.empty()) return m.targets[size_t(goal)] >= 0 && put(m.at, u16(m.targets[size_t(goal)]));
@@ -772,6 +818,7 @@ public:
             else if (task == "fcl_cmbroot") s.open = true;
             else if (task == "fcl_combine") fuse = work;
             else if (task == "fcl_elv_girl") book = work;
+            else if (task == "fcl_user_cmm") s.words = false; // its lists are not shown here
             return true;
         });
         if (s.card) {
@@ -799,6 +846,32 @@ public:
         }
         if (s.who.id < 1 || s.who.id > 255) s.who = {};
         return s;
+    }
+    /// The Velvet Room's lists of words: its own, the compendium's and the skill cards'. All keep 24 bytes for a line, the name last.
+    std::vector<Line> ReadVelvet(Menu& menu) const {
+        u64 root = 0, book = 0, cards = 0, names = 0, cursor = 0;
+        EachTask([&](std::string_view task, u64 work) {
+            if (task == "fcl_cmbroot") root = work;
+            else if (task == "fcl_elv_girl") book = work;
+            else if (task == "fcl_skl_card") cards = work;
+            return true;
+        });
+        int count = 0;
+        if (!root) return {};
+        if (book) { if ((Get<u32>(book + 0xF0) & 3) == 1) names = book + 0x110, count = Get<u16>(book + 0x192), cursor = book + 0x162; }
+        else if (cards) { if (Get<u16>(cards + 0x80) == 5) names = cards + 0x98, count = Get<u16>(cards + 0x11A), cursor = cards + 0xEA; }
+        else if (Get<u32>(root + 0xF0) & 1) names = root + 0x1F0, count = Get<u16>(root + 0x288), cursor = root + 0x292;
+        if (!names || count < 1 || count > 6) return {};
+        std::vector<Line> all;
+        for (int i = 0; i < count; ++i) {
+            const u64 at = names + u64(i) * 24;
+            std::string name;
+            for (const u8 c : Memory(Get<u64>(at), 40)) { if (!c) break; name += char(c); }
+            all.push_back({name, i == 0 || Get<u32>(at - 0xC) != 0}); // before the first line stand other things
+        }
+        menu = {Mode::Velvet, Get<u16>(cursor), count, cursor};
+        menu.ready = book || cards || !(Get<u16>(root + 0x290) & 3); // it slides in or out
+        return all;
     }
     /// The shop that is open, and in `menu` what it waits for; kind -1 if there is none.
     Shop ReadShop(Menu& menu) const {
