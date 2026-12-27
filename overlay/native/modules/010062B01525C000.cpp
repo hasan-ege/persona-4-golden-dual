@@ -433,6 +433,7 @@ struct Module {
         if (!folding) leaving = face;
         else if (const int level = folding < 7 && leaving.level ? Leaving[folding] : 0; level > face.level) { face = leaving; face.level = level; }
         if (s.title >= 0) started = true;
+        if (!started && view == Wait && !s.field && !s.event && !s.saves && !s.naming && !talk.key) s.movie = true; // the short gaps before, between and after them
         fade = {};
         try { fade = reader.ReadFade(); } catch (const std::exception&) {} // before the game has set it up
         // A lost battle turns white by itself, before that fade: the game's steps, counted from the battle's last state on.
@@ -498,7 +499,9 @@ struct Module {
         const bool trading = shop.kind >= 0 && !Said() && !(scene == Talking && quiet < 10) && scene != Loading && scene != Falling && (asked.options.empty() || shop.step == Shop::Confirm);
         const int now = (slotted >= 0 || (stage.panel > 0 && stage.panel < 5)) && !Said() ? int(Saves) : trading ? int(Trading) + shop.kind : learn.open && asked.options.empty() && !Said() && scene != Talking && scene != Loading && scene != Falling ? int(Learn) : study.open && asked.options.empty() && !Said() && scene != Talking && scene != Loading && scene != Falling ? int(Velvet) : !asked.options.empty() ? int(Choose) : menu.mode == Mode::Town && !Said() && scene != Loading && scene != Falling ? int(Town) : inside.up && scene != Talking && scene != Loading && scene != Falling && view != Fight ? int(Camping) : scene >= 0 ? scene : study.card ? int(Cards) : stripes.First(shown == Camp) ? int(Camp) : rush > 1 && rush <= int(fighters.size()) ? int(AllOut) : inside.what && view != Fight ? int(Camping) : view;
         if (now != shown) plain = (stage.panel && stage.panel < 5) || shown == Falling || now == Camp || stripes.Between() || !stripes.Over().empty() || (fade.white && cover > 0); // a page fades in from black: not under a white screen
-        live("ui.page", now + (plain ? 32 : 0));
+        // The host turns the page when this number changes, and not for the first one it sees: Wait, the page it starts with, goes first.
+        if (clock < 4) plain = true;
+        live("ui.page", clock < 3 ? int(Wait) : now + (plain ? 32 : 0));
         Animate(now);
         Curtain(now);
         if (now == Saves) ShowSaves();

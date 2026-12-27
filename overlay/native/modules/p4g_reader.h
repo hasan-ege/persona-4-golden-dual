@@ -1108,7 +1108,7 @@ public:
     Scene ReadScene() const {
         Scene s;
         EachTask([&](std::string_view name, u64 work) {
-            if (name == "movie play") s.movie = true;
+            if (name == "movie play" || name == "logoDrawProc") s.movie = true; // the logos lie on black, like the film after them
             else if (name == "field root") s.field = true;
             else if (name == "Calendar" || name == "cldDayChange" || name == "cldTimeChange") s.calendar = true; // the day or the time changes
             else if (name == "mcProc") s.saves = true;
