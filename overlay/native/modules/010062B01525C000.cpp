@@ -546,7 +546,7 @@ struct Module {
             const auto text = [&](const std::string& key, const std::string& v) { host.publish_text(host.userdata, key.c_str(), v.c_str()); };
             for (int i = 0; i < 4; ++i) live("star." + std::to_string(i), 800 + std::lround(250 * std::sin(clock * 0.045 + i * 1.7)));
             text("runner", "module:p4g:run/" + std::to_string(clock / 4 % 12));
-            text("static", "module:p4g:tv/" + std::to_string(clock / 5 % 4));
+            text("static", "module:p4g:noise/" + std::to_string(clock / 5 % 4));
         }
         if (now == Choose || now == Talking) ShowTalk();
         std::string answers;

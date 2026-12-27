@@ -299,7 +299,14 @@ public:
         if (key.starts_with("map/")) return Map(key.substr(4), host, out);
         if (uint32_t n{}; key.starts_with("mark/") && p3p_art::Number(key.substr(5), 10, 99, n)) return Mark(host, n, out);
         if (uint32_t n{}; key.starts_with("run/") && p3p_art::Number(key.substr(4), 10, 11, n)) return Runner(host, n, out);
-        if (uint32_t n{}; key.starts_with("tv/") && p3p_art::Number(key.substr(3), 10, 3, n)) return Television(host, n, out);
+        if (key == "tv") return Television(host, 0, out);
+        if (uint32_t n{}; key.starts_with("noise/") && p3p_art::Number(key.substr(6), 10, 3, n)) { // its screen alone, all that changes: 410x300 at 60,195
+            Image tv;
+            if (!Television(host, n, tv) || tv.w != 640) return false;
+            out = {410, 300, std::vector<uint8_t>(size_t(410) * 300 * 4)};
+            for (size_t y = 0; y < 300; ++y) std::memcpy(&out.rgba[y * 410 * 4], &tv.rgba[((195 + y) * 640 + 60) * 4], 410 * 4);
+            return true;
+        }
         if (title_.empty() && key.starts_with("row/") && key.substr(key.rfind('/') + 1).starts_with("10"))
             ReadMember(host, "title/title.bin", "p4g_menu01spr.spr", title_);
         if (listings_.empty() && key.starts_with("row/") && key.substr(key.rfind('/') + 1).starts_with("20")) listings_ = Nested(host, Tv, "tv_listings01spr.spr");

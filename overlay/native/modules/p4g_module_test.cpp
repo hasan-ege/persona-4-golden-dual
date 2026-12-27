@@ -50,7 +50,7 @@ int main() {
     CHECK(FadeAt(0, 3, 30, 0).amount == 0 && FadeAt(2, 3, 30, 15).amount == 0.5f && FadeAt(3, 1, 30, 0).amount == 1 && FadeAt(5, 1, 5, 1).amount == 0.2f);
     CHECK(FadeAt(2, 2, 30, 25).amount == 1 && FadeAt(5, 2, 30, 10).amount == 0 && FadeAt(5, 2, 30, 20).amount == 0.5f && FadeAt(5, 1, 0, 0).amount == 1);
     CHECK(Outline(0, 0) == 1 && Outline(5, 0.7f) < 1.01f && std::abs(Outline(0, 0.4f) - 3) < 0.01f && std::abs(Outline(0, 0.6f) - 5) < 0.01f && std::abs(Outline(5, 1) - 4) < 0.01f);
-    CHECK(Whiteness(3, 0, 0) == 1 && Whiteness(7, 2, 13) == 0.5f && Whiteness(9, 2, 45) == 0 && Whiteness(29, 3, 0) == 0);
+    CHECK(Whiteness(3, 0, 0) == 1 && Whiteness(7, 2, 13) == 0.5f && Whiteness(8, 2, 45) == 0 && Whiteness(9, 2, 5) == 0 && Whiteness(29, 3, 0) == 0);
     {
         CHECK(Whole(2, 1) && Whole(3, 2) && !Whole(2, 0) && !Whole(4, 1)); // the last: a look at one enemy
         const auto t = [](u64 k) { return Turn{"", false, k}; };

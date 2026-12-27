@@ -5434,6 +5434,17 @@
       640,
       640
      ],
+     "src": "module:p4g:tv",
+     "tint": "#FFFFFFFF"
+    },
+    {
+     "type": "image",
+     "rect": [
+      360,
+      185,
+      410,
+      300
+     ],
      "src_bind": "static",
      "tint": "#FFFFFFFF"
     },
@@ -56355,8 +56366,7 @@
       220
      ],
      "src": "module:p4g:row/220x220/c/1004",
-     "tint": "#FFFFFFFF",
-     "scale_bind": "star.0"
+     "tint": "#FFFFFFFF"
     },
     {
      "type": "image",
@@ -56379,8 +56389,7 @@
       100
      ],
      "src": "module:p4g:row/100x100/c/1004",
-     "tint": "#FFFFFFFF",
-     "scale_bind": "star.2"
+     "tint": "#FFFFFFFF"
     },
     {
      "type": "image",
@@ -56389,6 +56398,17 @@
       200,
       640,
       640
+     ],
+     "src": "module:p4g:tv",
+     "tint": "#FFFFFFFF"
+    },
+    {
+     "type": "image",
+     "rect": [
+      360,
+      395,
+      410,
+      300
      ],
      "src_bind": "static",
      "tint": "#FFFFFFFF"
@@ -58655,6 +58675,17 @@
       150,
       640,
       640
+     ],
+     "src": "module:p4g:tv",
+     "tint": "#FFFFFFFF"
+    },
+    {
+     "type": "image",
+     "rect": [
+      360,
+      345,
+      410,
+      300
      ],
      "src_bind": "static",
      "tint": "#FFFFFFFF"
@@ -61741,6 +61772,17 @@
       -10,
       640,
       640
+     ],
+     "src": "module:p4g:tv",
+     "tint": "#FFFFFFFF"
+    },
+    {
+     "type": "image",
+     "rect": [
+      360,
+      185,
+      410,
+      300
      ],
      "src_bind": "static",
      "tint": "#FFFFFFFF"
@@ -71645,8 +71687,7 @@
       220
      ],
      "src": "module:p4g:row/220x220/c/1004",
-     "tint": "#FFFFFFFF",
-     "scale_bind": "star.0"
+     "tint": "#FFFFFFFF"
     },
     {
      "type": "image",
@@ -71669,8 +71710,7 @@
       100
      ],
      "src": "module:p4g:row/100x100/c/1004",
-     "tint": "#FFFFFFFF",
-     "scale_bind": "star.2"
+     "tint": "#FFFFFFFF"
     },
     {
      "type": "image",
@@ -71679,6 +71719,17 @@
       200,
       640,
       640
+     ],
+     "src": "module:p4g:tv",
+     "tint": "#FFFFFFFF"
+    },
+    {
+     "type": "image",
+     "rect": [
+      360,
+      395,
+      410,
+      300
      ],
      "src_bind": "static",
      "tint": "#FFFFFFFF"
@@ -136265,6 +136316,7 @@
   "module:p4g:eq/1",
   "module:p4g:fg/idle",
   "module:p4g:row/220x220/c/1004",
+  "module:p4g:tv",
   "module:p4g:fg/home",
   "module:p4g:row/190x190/c/259",
   "module:p4g:row/110x60/l/305",

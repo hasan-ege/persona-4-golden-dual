@@ -357,8 +357,9 @@ inline std::vector<float> LeftToRight(std::pair<float, float> eye, const std::ve
 /// The size of outline i of six around the title's logo while `turn` takes the screen from yellow (0) to blue (1): the game's own, which stops at 5.
 /// On this screen, further down, they run on past it.
 inline float Outline(int i, float turn) { return 1 + 4 * std::max(0.0f, (turn - 0.1f * float(i) - 0.2f) / 0.4f); }
-/// The white the opening film ends in, while the title comes out of it: whole until the title's 7th state, then gone in two stages, the first of 15 steps.
-inline float Whiteness(int title, int stage, float step) { return title < 7 ? 1 : stage > 2 ? 0 : std::clamp(1 - (float(std::max(stage, 1) - 1) * 15 + step) / 56, 0.0f, 1.0f); }
+/// The white the opening film ends in, while the title comes out of it: whole until the title's 7th state, then gone in two stages, the first of 15 steps. The count stops
+/// where a button cuts it short, so nothing of it is left from the 9th state on.
+inline float Whiteness(int title, int stage, float step) { return title < 7 ? 1 : title > 8 || stage > 2 ? 0 : std::clamp(1 - (float(std::max(stage, 1) - 1) * 15 + step) / 56, 0.0f, 1.0f); }
 /// The game's way into a battle: the picture blurs outward from its middle, then the battle opens in a bulging window that grows out of there.
 struct Dash {
     int state{}; float at{}; int blur{}; // 2 blurring, 1 opening, 3 done; `at` 0 to 30, half a step a frame; the blur's strength 0 to 32

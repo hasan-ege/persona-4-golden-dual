@@ -6,6 +6,7 @@ OR,GR,RED,DIM='#FFFF9628','#FF5ADC78','#FFFF5A3C','#FF8C8C8C'
 FILL='module:p4g:fill'
 def spr(x,y,w,h,ids,c=None,a='l',**k): return {'type':'image','rect':[x,y,w,h],'src':f'module:p4g:row/{w}x{h}/{a}/{ids}','tint':c or B,**k}
 def pic(x,y,w,h,b,c=None,**k): return {'type':'image','rect':[x,y,w,h],'src_bind':b,'tint':c or B,**k}
+def tv(x,y): return [{'type':'image','rect':[x,y,640,640],'src':'module:p4g:tv','tint':B},pic(x+60,y+195,410,300,'static')] # only its screen is painted all the time
 def lab(x,y,h,s,c=B,w=0,**k):
     k={'text':'',**k}
     if w: k={'fit_text':True,'wrap_width':w,'text_min_scale':3,'max_lines':1,**k}
@@ -201,8 +202,8 @@ for i,(x,y,a) in enumerate(((30,230,'r'),(30,520,'r'),(350,790,'c'),(690,230,'l'
     title+=[spr(x,y,520 if i!=2 else 540,130,str(n),SKY,a,hide_bind=f'ttl.{i}.sel',hide_eq=1),spr(x,y,520 if i!=2 else 540,130,str(n),B,a,need_bind=f'ttl.{i}.sel')]+[
             box(x-10,y-60,560,250,'#00000000',on_tap=f'title.{i}')]
 title+=[spr(1000,1000,200,56,'1010',B,'r'),tus(960,960,280,120,'y')]
-film=[bg('film'),pic(300,150,640,640,'static')]
-load=[*zemin('load',[885]),pic(300,-10,640,640,'static'),pic(0,618,300,300,'runner',x_bind='run.x',y_bind='run.y'),
+film=[bg('film'),*tv(300,150)]
+load=[*zemin('load',[885]),*tv(300,-10),pic(0,618,300,300,'runner',x_bind='run.x',y_bind='run.y'),
  spr(440,930,360,100,'2099',Y,'c')]
 say=dict(bind_text='say.{i}',repeat=3)
 # conversations and choices share one layout: the portrait where the game has it (520,32 of 960x544, twice the size here), the game's window below
@@ -227,7 +228,7 @@ for i in range(8):
     y=46+i*124; n=f'camp.{i}'
     kamp+=[pic(120,y+18,700,96,n+'.small',need_bind=n+'.on'),pic(96,y+2,900,138,n+'.large',need_bind=n+'.sel'),box(60,y,1120,120,'#00000000',on_tap=n)]
 kamp+=[{'type':'image','rect':[0,0,1,1],'src_bind':f'camp.{i}.{n}','tint':'#01FFFFFF','need_bind':'camp.moving'} for i in range(8) for n in('small','large')] # loaded before the entries take their places
-idle=[*zemin('idle',[1080],70),star(0,1080,200,220),star(1,1090,900,170),star(2,450,150,100),pic(300,200,640,640,'static')] # settings, saves, name entry: the menu stays on the top screen
+idle=[*zemin('idle',[1080],70),spr(970,90,220,220,'1004',B,'c'),star(1,1090,900,170),spr(400,100,100,100,'1004',B,'c'),*tv(300,200)] # settings, saves, name entry: the menu stays on the top screen
 start=[*idle,tus(0,0,1240,1080,'a')]
 # between the title's two pages the ground above turns from yellow to blue, and the six outlines of the logo grow down into this screen (the logo's middle is 1066 px above it)
 def donus(sayfa,ters):
