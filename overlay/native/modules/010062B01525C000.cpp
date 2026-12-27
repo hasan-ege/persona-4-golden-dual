@@ -898,11 +898,6 @@ struct Module {
             if (m != Mode::Skills) return out; // nothing to choose from while the others act
             const int most = reader.MaxHp(b.actor, b.hp);
             skills("atk.", usable, most);
-            size_t below = usable.size(); // the passives too, dimmed, after the ones that can be picked
-            for (const auto& k : b.skills) if (k.id >= 472 && below < 8) {
-                const auto p = "atk." + std::to_string(below++);
-                I(p + ".on", 1); I(p + ".bad", 1); T(p + ".name", k.name); T(p + ".icon", row("56x56/c", std::to_string(SkillIcon(k.element)))); T(p + ".cost", "Passive");
-            }
             for (size_t i = 0; i < usable.size(); ++i) {
                 const auto p = "atk." + std::to_string(i); const int advice = Advice(usable[i], b.enemies);
                 I(p + ".best", advice > 0); I(p + ".bad", advice < 0);
