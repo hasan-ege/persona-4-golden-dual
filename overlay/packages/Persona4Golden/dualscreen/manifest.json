@@ -976,6 +976,7 @@
   "foe.9.on",
   "foe.9.x",
   "foe.9.y",
+  "foe.on",
   "grew.0.gain",
   "grew.0.lv",
   "grew.0.name",
@@ -21595,8 +21596,7 @@
      "color": "#FF1A1A1A",
      "text_center_h": 44,
      "text": "Turn order",
-     "hide_bind": "pk.on",
-     "hide_eq": 1
+     "need_bind": "foe.on"
     },
     {
      "type": "image",
@@ -22322,9 +22322,9 @@
     {
      "type": "image",
      "rect": [
-      416,
+      402,
       243,
-      60,
+      46,
       38
      ],
      "src": "module:p4g:fill",
@@ -22334,12 +22334,12 @@
     {
      "type": "label",
      "rect": [
-      446,
+      425,
       239,
       0,
       38
      ],
-     "text_scale": 5,
+     "text_scale": 4,
      "color": "#FF1A1A1A",
      "text_center_h": 38,
      "text": "Wk",
@@ -22408,9 +22408,9 @@
     {
      "type": "image",
      "rect": [
-      416,
+      402,
       320,
-      60,
+      46,
       38
      ],
      "src": "module:p4g:fill",
@@ -22420,12 +22420,12 @@
     {
      "type": "label",
      "rect": [
-      446,
+      425,
       316,
       0,
       38
      ],
-     "text_scale": 5,
+     "text_scale": 4,
      "color": "#FF1A1A1A",
      "text_center_h": 38,
      "text": "Wk",
@@ -22494,9 +22494,9 @@
     {
      "type": "image",
      "rect": [
-      416,
+      402,
       397,
-      60,
+      46,
       38
      ],
      "src": "module:p4g:fill",
@@ -22506,12 +22506,12 @@
     {
      "type": "label",
      "rect": [
-      446,
+      425,
       393,
       0,
       38
      ],
-     "text_scale": 5,
+     "text_scale": 4,
      "color": "#FF1A1A1A",
      "text_center_h": 38,
      "text": "Wk",
@@ -22580,9 +22580,9 @@
     {
      "type": "image",
      "rect": [
-      416,
+      402,
       474,
-      60,
+      46,
       38
      ],
      "src": "module:p4g:fill",
@@ -22592,12 +22592,12 @@
     {
      "type": "label",
      "rect": [
-      446,
+      425,
       470,
       0,
       38
      ],
-     "text_scale": 5,
+     "text_scale": 4,
      "color": "#FF1A1A1A",
      "text_center_h": 38,
      "text": "Wk",
@@ -22666,9 +22666,9 @@
     {
      "type": "image",
      "rect": [
-      1016,
+      1002,
       243,
-      60,
+      46,
       38
      ],
      "src": "module:p4g:fill",
@@ -22678,12 +22678,12 @@
     {
      "type": "label",
      "rect": [
-      1046,
+      1025,
       239,
       0,
       38
      ],
-     "text_scale": 5,
+     "text_scale": 4,
      "color": "#FF1A1A1A",
      "text_center_h": 38,
      "text": "Wk",
@@ -22752,9 +22752,9 @@
     {
      "type": "image",
      "rect": [
-      1016,
+      1002,
       320,
-      60,
+      46,
       38
      ],
      "src": "module:p4g:fill",
@@ -22764,12 +22764,12 @@
     {
      "type": "label",
      "rect": [
-      1046,
+      1025,
       316,
       0,
       38
      ],
-     "text_scale": 5,
+     "text_scale": 4,
      "color": "#FF1A1A1A",
      "text_center_h": 38,
      "text": "Wk",
@@ -22838,9 +22838,9 @@
     {
      "type": "image",
      "rect": [
-      1016,
+      1002,
       397,
-      60,
+      46,
       38
      ],
      "src": "module:p4g:fill",
@@ -22850,12 +22850,12 @@
     {
      "type": "label",
      "rect": [
-      1046,
+      1025,
       393,
       0,
       38
      ],
-     "text_scale": 5,
+     "text_scale": 4,
      "color": "#FF1A1A1A",
      "text_center_h": 38,
      "text": "Wk",
@@ -22924,9 +22924,9 @@
     {
      "type": "image",
      "rect": [
-      1016,
+      1002,
       474,
-      60,
+      46,
       38
      ],
      "src": "module:p4g:fill",
@@ -22936,12 +22936,12 @@
     {
      "type": "label",
      "rect": [
-      1046,
+      1025,
       470,
       0,
       38
      ],
-     "text_scale": 5,
+     "text_scale": 4,
      "color": "#FF1A1A1A",
      "text_center_h": 38,
      "text": "Wk",
@@ -23478,8 +23478,7 @@
      "color": "#FFFFD800",
      "text_center_h": 44,
      "text": "Enemies",
-     "hide_bind": "pk.on",
-     "hide_eq": 1
+     "need_bind": "foe.on"
     },
     {
      "type": "image",
@@ -23491,8 +23490,7 @@
      ],
      "src": "module:p4g:row/48x48/c/67",
      "tint": "#FFFFD800",
-     "hide_bind": "pk.on",
-     "hide_eq": 1
+     "need_bind": "foe.on"
     },
     {
      "type": "image",
@@ -23504,8 +23502,7 @@
      ],
      "src": "module:p4g:row/48x48/c/68",
      "tint": "#FFFFD800",
-     "hide_bind": "pk.on",
-     "hide_eq": 1
+     "need_bind": "foe.on"
     },
     {
      "type": "image",
@@ -23517,8 +23514,7 @@
      ],
      "src": "module:p4g:row/48x48/c/69",
      "tint": "#FFFFD800",
-     "hide_bind": "pk.on",
-     "hide_eq": 1
+     "need_bind": "foe.on"
     },
     {
      "type": "image",
@@ -23530,8 +23526,7 @@
      ],
      "src": "module:p4g:row/48x48/c/70",
      "tint": "#FFFFD800",
-     "hide_bind": "pk.on",
-     "hide_eq": 1
+     "need_bind": "foe.on"
     },
     {
      "type": "image",
@@ -23543,8 +23538,7 @@
      ],
      "src": "module:p4g:row/48x48/c/71",
      "tint": "#FFFFD800",
-     "hide_bind": "pk.on",
-     "hide_eq": 1
+     "need_bind": "foe.on"
     },
     {
      "type": "image",
@@ -23556,8 +23550,7 @@
      ],
      "src": "module:p4g:row/48x48/c/73",
      "tint": "#FFFFD800",
-     "hide_bind": "pk.on",
-     "hide_eq": 1
+     "need_bind": "foe.on"
     },
     {
      "type": "image",
@@ -23569,8 +23562,7 @@
      ],
      "src": "module:p4g:row/48x48/c/74",
      "tint": "#FFFFD800",
-     "hide_bind": "pk.on",
-     "hide_eq": 1
+     "need_bind": "foe.on"
     },
     {
      "type": "image",
@@ -34142,9 +34134,9 @@
     {
      "type": "image",
      "rect": [
-      416,
+      402,
       702,
-      60,
+      46,
       38
      ],
      "src": "module:p4g:fill",
@@ -34167,12 +34159,12 @@
     {
      "type": "label",
      "rect": [
-      446,
+      425,
       698,
       0,
       38
      ],
-     "text_scale": 5,
+     "text_scale": 4,
      "color": "#FF1A1A1A",
      "text_center_h": 38,
      "text": "Wk",
@@ -34573,9 +34565,9 @@
     {
      "type": "image",
      "rect": [
-      416,
+      402,
       800,
-      60,
+      46,
       38
      ],
      "src": "module:p4g:fill",
@@ -34598,12 +34590,12 @@
     {
      "type": "label",
      "rect": [
-      446,
+      425,
       796,
       0,
       38
      ],
-     "text_scale": 5,
+     "text_scale": 4,
      "color": "#FF1A1A1A",
      "text_center_h": 38,
      "text": "Wk",
@@ -35004,9 +34996,9 @@
     {
      "type": "image",
      "rect": [
-      416,
+      402,
       898,
-      60,
+      46,
       38
      ],
      "src": "module:p4g:fill",
@@ -35029,12 +35021,12 @@
     {
      "type": "label",
      "rect": [
-      446,
+      425,
       894,
       0,
       38
      ],
-     "text_scale": 5,
+     "text_scale": 4,
      "color": "#FF1A1A1A",
      "text_center_h": 38,
      "text": "Wk",
@@ -35435,9 +35427,9 @@
     {
      "type": "image",
      "rect": [
-      416,
+      402,
       996,
-      60,
+      46,
       38
      ],
      "src": "module:p4g:fill",
@@ -35460,12 +35452,12 @@
     {
      "type": "label",
      "rect": [
-      446,
+      425,
       992,
       0,
       38
      ],
-     "text_scale": 5,
+     "text_scale": 4,
      "color": "#FF1A1A1A",
      "text_center_h": 38,
      "text": "Wk",
@@ -35866,9 +35858,9 @@
     {
      "type": "image",
      "rect": [
-      1016,
+      1002,
       702,
-      60,
+      46,
       38
      ],
      "src": "module:p4g:fill",
@@ -35891,12 +35883,12 @@
     {
      "type": "label",
      "rect": [
-      1046,
+      1025,
       698,
       0,
       38
      ],
-     "text_scale": 5,
+     "text_scale": 4,
      "color": "#FF1A1A1A",
      "text_center_h": 38,
      "text": "Wk",
@@ -36297,9 +36289,9 @@
     {
      "type": "image",
      "rect": [
-      1016,
+      1002,
       800,
-      60,
+      46,
       38
      ],
      "src": "module:p4g:fill",
@@ -36322,12 +36314,12 @@
     {
      "type": "label",
      "rect": [
-      1046,
+      1025,
       796,
       0,
       38
      ],
-     "text_scale": 5,
+     "text_scale": 4,
      "color": "#FF1A1A1A",
      "text_center_h": 38,
      "text": "Wk",
@@ -36728,9 +36720,9 @@
     {
      "type": "image",
      "rect": [
-      1016,
+      1002,
       898,
-      60,
+      46,
       38
      ],
      "src": "module:p4g:fill",
@@ -36753,12 +36745,12 @@
     {
      "type": "label",
      "rect": [
-      1046,
+      1025,
       894,
       0,
       38
      ],
-     "text_scale": 5,
+     "text_scale": 4,
      "color": "#FF1A1A1A",
      "text_center_h": 38,
      "text": "Wk",
@@ -37159,9 +37151,9 @@
     {
      "type": "image",
      "rect": [
-      1016,
+      1002,
       996,
-      60,
+      46,
       38
      ],
      "src": "module:p4g:fill",
@@ -37184,12 +37176,12 @@
     {
      "type": "label",
      "rect": [
-      1046,
+      1025,
       992,
       0,
       38
      ],
-     "text_scale": 5,
+     "text_scale": 4,
      "color": "#FF1A1A1A",
      "text_center_h": 38,
      "text": "Wk",

@@ -95,7 +95,7 @@ for i in range(8):
     per+=[icons(x,y,n+'.icon',Y,need_bind=n+'.on'),lab(x+66,y-6,36,5,B,304,bind_text=n+'.name',need_bind=n+'.on'),lab(x+66,y+26,34,5,OR,bind_text=n+'.cost',need_bind=n+'.on')]
 per+=nav(2)
 YAKIN=[{'type':'image','rect':[0,0,1,1],'src_bind':f'rush.{i}','tint':'#01FFFFFF','need_bind':f'rush.{i}.near'} for i in range(4)] # onceden yuklensin
-fight=[*YAKIN,*zemin('battle',[215,1080]),*fg('orders',need_bind='mode.list'),lab(40,12,44,6,K,text='Turn order',hide_bind='pk.on',hide_eq=1)]
+fight=[*YAKIN,*zemin('battle',[215,1080]),*fg('orders',need_bind='mode.list'),lab(40,12,44,6,K,text='Turn order',need_bind='foe.on')]
 sira=[]
 for i in range(6):
     x=30+i*199; w=187; n=f'turn.{i}'
@@ -110,11 +110,11 @@ for k,t in enumerate(STAT): fight+=[lab(690+k*106,138,46,5,Y,text=t,need_bind='p
 for i in range(8):
     x=40+(i//4)*600; y=228+(i%4)*77; n=f'sk.{i}'; g=dict(need_bind=n+'.on')
     fight+=[box(x,y,570,70,SY,**g),icons(x+10,y+6,n+'.icon',Y,**g),lab(x+80,y-5,68,6,B,290,bind_text=n+'.name',**g),lab(x+556,y-4,68,5,B,bind_text=n+'.cost',align='right',**g),
-            box(x+376,y+15,60,38,OR,need_bind=n+'.best'),lab(x+406,y+11,38,5,K,text='Wk',align='center',need_bind=n+'.best')]
+            box(x+362,y+15,46,38,OR,need_bind=n+'.best'),lab(x+385,y+11,38,4,K,text='Wk',align='center',need_bind=n+'.best')]
 for k in range(7):
     x=355+k*130; g=dict(align='center',bind_text=f'pk.a.{k}')
     fight+=[spr(x-76,76,48,48,str(AFF[k]),Y,'c',need_bind='pk.on'),box(x-26,79,72,42,OR,need_bind=f'pk.wk.{k}'),lab(x+10,74,46,5,K,need_bind=f'pk.wk.{k}',**g),lab(x+10,74,46,5,GR,need_bind=f'pk.good.{k}',**g),lab(x+10,74,46,5,B,need_bind='pk.on',hide_bind=f'pk.any.{k}',hide_eq=1,**g)]
-fight+=[lab(58,232,44,5,Y,text='Enemies',hide_bind='pk.on',hide_eq=1)]+[spr(COL[k]-24,230,48,48,str(s),Y,'c',hide_bind='pk.on',hide_eq=1) for k,s in enumerate(AFF)]
+fight+=[lab(58,232,44,5,Y,text='Enemies',need_bind='foe.on')]+[spr(COL[k]-24,230,48,48,str(s),Y,'c',need_bind='foe.on') for k,s in enumerate(AFF)]
 dus=[]
 for i in range(5):
     y=288; r=dict(y_bind=f'en.{i}.y') # the rows spread with the number of enemies; protections under the name
@@ -151,7 +151,7 @@ for i in range(8):
     x=40+(i//4)*600; y=678+(i%4)*98; n=f'atk.{i}'
     yet[i//4]+=[*bant(x,y,570,88,n),
      *iki(n,lambda c,g:[icons(x+14,y+15,n+'.icon',Y if c==B else K,**g),lab(x+84,y-6,86,6,c,285,bind_text=n+'.name',**g),lab(x+556,y-5,86,5,c,bind_text=n+'.cost',align='right',**g)]),
-     box(x+376,y+24,60,38,OR,need_bind=n+'.best'),lab(x+406,y+20,38,5,K,text='Wk',align='center',need_bind=n+'.best'),
+     box(x+362,y+24,46,38,OR,need_bind=n+'.best'),lab(x+385,y+20,38,4,K,text='Wk',align='center',need_bind=n+'.best'),
      box(x,y,570,86,'#A01A1A1A',need_bind=n+'.poor'),box(x,y,570,86,'#581A1A1A',need_bind=n+'.bad'),box(x-15,y-6,600,98,'#00000000',need_bind=n+'.on',on_tap=f'attack.{i}')]
 def belir(W,b,ms=150): return [{**w,'anim':{'group':b,'bind':b,'from':'fade','ms':ms,'easing':'linear','box':[24,654,1192,426]}} for w in W]
 for b,L in(('list.ring',kom),('list.stock',dgs),('list.skills',yet)): fight+=belir(L[0]+L[1],b)

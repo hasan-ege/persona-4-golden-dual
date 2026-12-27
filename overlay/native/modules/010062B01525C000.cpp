@@ -792,7 +792,9 @@ struct Module {
             // The panels are fetched as soon as someone is down: the attack itself leaves no time for that.
             if (fighters.size() > 1 && std::ranges::any_of(b.enemies, [](const Enemy& e) { return e.state.down; }))
                 for (size_t i = 0; i < fighters.size(); ++i) { I("rush." + std::to_string(i) + ".near", 1); T("rush." + std::to_string(i), Panel(i, fighters.size(), fighters[i], summer)); }
-            for (size_t i = 0; menu.mode != Mode::Personas && i < std::min<size_t>(b.order.size(), 6); ++i) {
+            const bool foe = menu.mode != Mode::Personas && !b.enemies.empty(); // nobody's turn once the last one has fallen
+            I("foe.on", foe);
+            for (size_t i = 0; foe && i < std::min<size_t>(b.order.size(), 6); ++i) {
                 const auto p = "turn." + std::to_string(i);
                 I(p + ".on", 1); T(p + ".name", b.order[i].name); I(p + ".ally", b.order[i].ally); I(p + ".enemy", !b.order[i].ally);
             }
