@@ -50,6 +50,7 @@ struct Module {
     Spoils spoils;             // what the last battle brought, kept while the game adds it up
     int view{Wait};             // the page the last Build() filled
     std::vector<Ally> friends;
+    bool misread{}; // the menus could not be read: they stay the game's
     std::vector<Enemy> foes;    // battle rows as last built: a tap means the row the player saw
     int usable{}, stock{}, at{-1};
     uint32_t purse{};          // the money, as last read
@@ -131,7 +132,7 @@ struct Module {
             return false;
         }
         if (action == "choice") return walk(Mode::Choice, menu.count);
-        if (action == "command") return arg < 8 && !(menu.shut >> arg & 1) && walk(Mode::Ring, menu.count); // not what the game refuses
+        if (action == "command") return arg >= 0 && arg < 8 && !(menu.shut >> arg & 1) && walk(Mode::Ring, menu.count); // not what the game refuses
         if (action == "camp") return menu.ready && walk(Mode::Camp, menu.count);
         if (action == "attack") return walk(Mode::Skills, menu.count);
         if (action == "switch") return walk(Mode::Personas, menu.count);
@@ -486,9 +487,9 @@ struct Module {
         }
         // Only what this screen shows right now is taken off the top one.
         const bool mirrored = menu.mode == Mode::Ring || menu.mode == Mode::Skills || menu.mode == Mode::Personas || Rows(menu.mode) || menu.mode == Mode::Target || menu.mode == Mode::Ally;
-        Hide((view == Home ? HideDate | HidePlace : view == Map ? HideDate | HidePlace | HideMap : view == Fight && mirrored ? HideCommands : 0) |
+        Hide((view == Home ? HideDate | HidePlace : view == Map ? HideDate | HidePlace | HideMap : view == Fight && (mirrored || (menu.mode == Mode::None && !misread)) ? HideCommands : 0) |
              (shop.kind >= 0 ? HideShop : 0) | (menu.mode == Mode::Town ? HideTown : 0) | (study.open && study.words ? HideVelvet : 0) | (slotted >= 0 || stage.saves ? HideSaves : 0) | (stage.title >= 0 ? HideTitle : 0) | // from the start: both fade in and out up there
-             (Told() ? HideTalk : 0) | (!unread ? HideChoice : 0) | (inside.strange ? 0 : HideSystem) | HideCamp); // the last three armed beforehand, or they would flash while they open
+             (Told() ? HideTalk : 0) | (!unread ? HideChoice : 0) | (inside.strange ? 0 : HideSystem) | HideCamp); // the last three and the battle's menu armed beforehand, or they would flash while they open
         const auto live = [&](const std::string& key, int64_t v) { host.publish_i64(host.userdata, key.c_str(), v); };
         // From the cut-in until the blow lands and nobody is down any more.
         try { if (const int n = view == Fight ? reader.Rush() : 0) { rush = std::max(rush, n); charged = clock; } } catch (const std::exception&) {}
@@ -589,7 +590,8 @@ struct Module {
             // A list that is not the one shown here stays the game's own.
             if ((menu.mode == Mode::Skills && menu.count != usable) || (menu.mode == Mode::Personas && menu.count != stock) ||
                 (menu.mode == Mode::Tactics && menu.count != int(friends.size())) || (menu.mode == Mode::Orders && menu.count != 5)) menu = {Mode::Other};
-        } catch (const std::exception&) {}
+            misread = false;
+        } catch (const std::exception&) { misread = true; }
         if (!choice.options.empty()) { asked = choice; answered = 0; }
         else if (!asked.options.empty() && ++answered > 8) asked = {};
     }
