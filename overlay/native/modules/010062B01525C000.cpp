@@ -471,7 +471,7 @@ struct Module {
         ReadMenus();
         ReadStage();
         if (menu.mode != before) ticks = 0;
-        const Button press = once != Button::None ? once : drive.Step(menu.mode, menu.cursor, [&](int goal) { return reader.Move(menu, goal); });
+        const Button press = once != Button::None ? once : drive.Step(menu.mode, menu.cursor, [&](int goal) { return reader.Move(menu, goal); }, menu.at);
         once = Button::None;
         try { Serve(); } catch (const std::exception&) {}
         if (menu.mode == before && menu.cursor != at) ticks = 0; // the line about the entry follows at once
@@ -726,12 +726,20 @@ struct Module {
         else if (study.open && !study.who.id) // while the menu is up: what there is to fuse with
         {
             I("room.on", !lines.empty()); I("room.off", lines.empty());
-            for (size_t i = 0; i < lines.size(); ++i) {
+            const int cards = lines.empty() || lines[0].card < 0 ? 0 : int(lines.size()), top = cards > 4 ? (cards + 1) / 2 : cards;
+            for (int i = 0; i < cards; ++i) { // one bent row, two from five cards on
+                const auto p = "fan." + std::to_string(i);
+                const int row = i >= top, of = row ? cards - top : top, off = 2 * (i - row * top) - of + 1; // half cards from the middle
+                I(p + ".on", 1); I(p + ".sel", i == line);
+                I(p + ".x", 682 - 122 + off * 134); I(p + ".y", (cards > 4 ? 290 + row * 370 : 430) + off * off * 4 - (i == line ? 14 : 0));
+                T(p, "module:p4g:fan/0/" + std::to_string(lines[size_t(i)].card)); T(p + ".lit", "module:p4g:fan/1/" + std::to_string(lines[size_t(i)].card));
+            }
+            for (size_t i = 0; i < lines.size() && !cards; ++i) {
                 const auto p = "room." + std::to_string(i);
                 const bool sel = int(i) == line;
                 T(p, lines[i].name); I(p + ".on", 1); I(p + ".sel", sel); I(p + ".open", lines[i].open && !sel); I(p + ".shut", !lines[i].open && !sel);
             }
-            for (size_t i = 0; i < s.stock.size(); ++i) { const auto p = (lines.empty() ? "own." : "few.") + std::to_string(i); I(p + ".on", 1); T(p + ".name", reader.PersonaName(s.stock[i].id)); T(p + ".lv", "Lv " + std::to_string(s.stock[i].level)); }
+            for (size_t i = 0; i < s.stock.size() && !cards; ++i) { const auto p = (lines.empty() ? "own." : "few.") + std::to_string(i); I(p + ".on", 1); T(p + ".name", reader.PersonaName(s.stock[i].id)); T(p + ".lv", "Lv " + std::to_string(s.stock[i].level)); }
         }
         else if (study.who.id) { I("pk.on", 1); T("pk.name", "??"); T("pk.lv", "Lv " + std::to_string(study.who.level)); }
         if (learn.open) {

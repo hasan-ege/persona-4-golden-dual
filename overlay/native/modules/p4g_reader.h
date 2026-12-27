@@ -159,7 +159,7 @@ struct Battle {
 /// What the game is waiting for in battle: the command ring, one of its lists or a target.
 struct Menu { Mode mode{Mode::None}; int cursor{-1}, count{}; uint64_t at{}, top{}; int seen{}; std::vector<int> targets; bool all{}; std::vector<int> entries; bool ready{true}; }; // where the cursor and the first visible row are kept
 /// A line of a menu in the Velvet Room; closed ones are greyed out.
-struct Line { std::string name; bool open{}; };
+struct Line { std::string name; bool open{}; int card{-1}; }; // card: the picture of a fan of cards, which has no text
 /// The full Persona that has to forget one of its skills for a new one.
 struct Learning { bool open{}, choosing{}; Persona who; int fresh{}, cursor{-1}; uint64_t at{}; }; // cursor: 8 is the new one
 /// One line of a shop's list. left: how many can still be bought, or when selling how many there are; 0 is greyed out.
@@ -858,15 +858,32 @@ public:
     }
     /// The Velvet Room's lists of words: its own, the compendium's and the skill cards'. All keep 24 bytes for a line, the name last.
     std::vector<Line> ReadVelvet(Menu& menu) const {
-        u64 root = 0, book = 0, cards = 0, names = 0, cursor = 0;
+        u64 root = 0, book = 0, cards = 0, names = 0, cursor = 0, fuse = 0;
         EachTask([&](std::string_view task, u64 work) {
             if (task == "fcl_cmbroot") root = work;
             else if (task == "fcl_elv_girl") book = work;
             else if (task == "fcl_skl_card") cards = work;
+            else if (task == "fcl_combine") fuse = work;
             return true;
         });
         int count = 0;
         if (!root) return {};
+        if (const u32 shown = fuse ? Get<u32>(fuse + 0xE8) : 0; !book && !cards && (shown & 0x401)) { // a fan of cards: how to fuse, or before it what to do at all
+            const bool how = shown & 1;
+            const u64 list = fuse + (how ? 0x1D0 : 0xF8), step = how ? 4 : 24, at = fuse + (how ? 0x1F0 : 0x188);
+            std::vector<Line> all;
+            count = Get<u16>(at);
+            if (count < 1 || count > 8) return {};
+            for (int i = 0; i < count; ++i) {
+                const u16 kind = Get<u16>(list + u64(i) * step);
+                if (kind > (how ? 7 : 5)) return {};
+                all.push_back({"", true, int(Get<u16>(Main(how ? 0x62A6E0 : 0x633614) + kind * 2))});
+                if (all.back().card > 11) return {};
+            }
+            menu = {Mode::Velvet, Get<u16>(at + 2), count, at + 2};
+            menu.ready = !(Get<u16>(fuse + (how ? 0x21C : 0x1B8)) & 3);
+            return all;
+        }
         if (book) { if ((Get<u32>(book + 0xF0) & 3) == 1) names = book + 0x110, count = Get<u16>(book + 0x192), cursor = book + 0x162; }
         else if (cards) { if (Get<u16>(cards + 0x80) == 5) names = cards + 0x98, count = Get<u16>(cards + 0x11A), cursor = cards + 0xEA; }
         else if (Get<u32>(root + 0xF0) & 1) names = root + 0x1F0, count = Get<u16>(root + 0x288), cursor = root + 0x292;

@@ -45,6 +45,7 @@ int main() {
     CHECK(run(3, 1, 3, 9, n) && n == 0);    // the game puts it back: nothing is pressed
     CHECK(run(3, 0, -1, 2, n) && n == 0);   // the menu changed meanwhile
     CHECK(run(3, 3, -1, 60, n) && n == 2);  // the press was swallowed: once more, and no further
+    { Drive d; d.Start(Mode::Velvet, 0); n = 0; for (int i = 0; i < 60; ++i) n += d.Step(Mode::Velvet, 0, [](int) { return true; }, i < 9 ? 1 : 2) == Button::A; CHECK(n == 1); } // another menu of the same kind followed
     // The game's fades: closing, closed, opening, none; the wipe leaves ten frames out.
     CHECK(FadeAt(0, 3, 30, 0).amount == 0 && FadeAt(2, 3, 30, 15).amount == 0.5f && FadeAt(3, 1, 30, 0).amount == 1 && FadeAt(5, 1, 5, 1).amount == 0.2f);
     CHECK(FadeAt(2, 2, 30, 25).amount == 1 && FadeAt(5, 2, 30, 10).amount == 0 && FadeAt(5, 2, 30, 20).amount == 0.5f && FadeAt(5, 1, 0, 0).amount == 1);

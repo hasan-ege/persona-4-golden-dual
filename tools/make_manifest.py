@@ -48,7 +48,7 @@ def nav(on):
     return W
 def icons(x,y,i,c=B,**k): return {'type':'image','rect':[x,y,56,56],'src_bind':i,'tint':c,**k}
 def iki(n,f): return [*f(B,dict(need_bind=n+'.on',hide_bind=n+'.sel',hide_eq=1)),*f(K,dict(need_bind=n+'.sel'))] # the chosen row: black on yellow
-def press(x,y,w,h,t,on,act): return [card(x,y,w,h,DK,need_bind=on),lab(x+w//2,y,h,6,Y,text=t,align='center',need_bind=on),box(x-20,y-16,w+40,h+28,'#00000000',need_bind=on,on_tap=act)]
+def press(x,y,w,h,t,on,act): return [card(x,y,w,h,DK,need_bind=on),lab(x+w//2,y-5,h,6,Y,text=t,align='center',need_bind=on),box(x-20,y-16,w+40,h+28,'#00000000',need_bind=on,on_tap=act)]
 home=[*zemin('home',[965],590,1065),pic(60,105,580,110,'date'),pic(670,152,150,64,'wday',Y),pic(70,268,420,120,'slot'),
  spr(985,60,190,190,'259',a='c'),pic(1005,80,150,150,'weather'),lab(1080,268,56,7,K,bind_text='weather.name',align='center'),
  spr(50,535,110,60,'305',Y),pic(175,526,150,76,'lv'),
@@ -128,10 +128,10 @@ for i in range(5):
                 lab(COL[k],y,50,5,B,bind_text=a,need_bind=f'en.{i}.on',hide_bind=wk,hide_eq=1,align='center',**r)]
     dus+=[box(40,y,1160,50,'#00000000',need_bind='mode.target',on_tap='target.'+str(i),**r)]
 fight+=[*fg('orders',need_bind='mode.target'),*dus]
-fight+=[lab(40,576,56,7,K,560,bind_text='act.title',need_bind='mode.on',hide_bind='mode.help',hide_eq=1),lab(40,576,56,6,K,920,bind_text='act.help',need_bind='mode.help'),lab(40,576,56,7,K,560,bind_text='act.aim',need_bind='mode.target'),
+fight+=[lab(40,568,72,7,K,560,bind_text='act.title',need_bind='mode.on',hide_bind='mode.help',hide_eq=1),lab(40,568,72,6,K,920,bind_text='act.help',need_bind='mode.help'),lab(40,568,72,7,K,560,bind_text='act.aim',need_bind='mode.target'),
  *press(980,582,230,62,'Back','mode.back','back')]
 # what the fight asks: All-Out Attack, follow-up, run; in place of pressing A or B
-fight+=[lab(40,576,56,7,K,1000,bind_text='ask',need_bind='ask.on')]
+fight+=[lab(40,568,72,7,K,1000,bind_text='ask',need_bind='ask.on')]
 for i,t in enumerate(('YES','NO')): fight+=[box(40+i*600,678,570,190,'#C0FFFFB4',need_bind='ask.on'),lab(325+i*600,678,190,11,K,text=t,align='center',need_bind='ask.on'),box(25+i*600,660,600,226,'#00000000',need_bind='ask.on',on_tap=f'answer.{i}')]
 # the game's own order, from Attack on and down each column, so that Down moves down here too
 kom=[[],[]]; dgs=[[],[]]; yet=[[],[]]
@@ -174,7 +174,7 @@ for a in range(1,6): # the enemies once more below, side by side as they stand: 
     for i in range(a):
         x=35+i*(w+20); n=f'aim.{a}.{i}'
         fight+=[*bant(x,690,w,220,n),
-                *iki(n,lambda c,g:[{**lab(x+w//2,682,220,7,c,bind_text=f'en.{i}.name',align='center',**g),'wrap_width':w-20,'max_lines':3}]),
+                *iki(n,lambda c,g:[{**lab(x+w//2,682,220,5 if a>4 else 7,c,bind_text=f'en.{i}.name',align='center',**g),'wrap_width':w-10,'max_lines':3}]),
                 box(x-10,680,w+20,240,'#00000000',need_bind=n+'.on',on_tap=f'target.{i}')]
 fight[bas:]=belir(fight[bas:],'list.aim')
 MX,MY=60,158
@@ -256,7 +256,7 @@ def magaza(ad,susler,tabela,yazi,secim,vurgu,plaka,pano,kenar):
     for y,h,g in ((222,470,'sh.split'),(704,258,'sh.split'),(222,740,'sh.whole')): W+=[box(24,y,1192,h,pano,need_bind=g),{'type':'rect','rect':[24,y,1192,h],'color':kenar,'frame':6,'need_bind':g}]
     W+=[{**w,'need_bind':'sh.front'} for w in tabela]
     W+=[card(-14,26,700,84,plaka),lab(40,26,84,7,yazi,630,bind_text='sh.title'),card(800,26,460,84,'#FF2A2A2E'),spr(822,34,58,68,'1'),pic(880,38,330,60,'money')]
-    def dugme(x,y,w,h,t,on,act,**k): return [card(x,y,w,h,plaka,need_bind=on),lab(x+w//2,y,h,7,yazi,w-20,align='center',need_bind=on,**t),box(x-6,y-14,w+12,h+28,'#00000000',need_bind=on,on_tap=act,**k)]
+    def dugme(x,y,w,h,t,on,act,**k): return [card(x,y,w,h,plaka,need_bind=on),lab(x+w//2,y-5,h,7,yazi,w-20,align='center',need_bind=on,**t),box(x-6,y-14,w+12,h+28,'#00000000',need_bind=on,on_tap=act,**k)]
     # what to sell, or whose equipment
     for i,t in enumerate(('Materials','Weapons','Armor','Accessories','Items')):
         x=24+i*240
@@ -281,11 +281,11 @@ def magaza(ad,susler,tabela,yazi,secim,vurgu,plaka,pano,kenar):
     W+=[*dugme(270,390,180,110,{'text':'-1'},'sh.adjust','amount.0'),*dugme(790,390,180,110,{'text':'+1'},'sh.more','amount.1'),card(790,390,180,110,'#FF4A4A4E',need_bind='sh.full'),lab(880,390,110,7,'#FF8C8C90',160,text='+1',align='center',need_bind='sh.full')]
     # the ware at the cursor: the game's line about it; for equipment its values and who can wear it
     W+=[lab(50,716,54,7,secim,860,bind_text='sh.name',need_bind='sh.info'),lab(1190,716,54,6,vurgu,bind_text='sh.owned',align='right',need_bind='sh.info'),
-        *[{**lab(50,y,48,z,B,bind_text=n,need_bind=n+'.on'),'wrap_width':1140,'max_lines':2,'line_gap':6} for n,z,y in(('sh.about',6,780),('sh.long',5,778))],
+        *[{**lab(50,y,48,z,B,bind_text=n,need_bind=n+'.on'),'wrap_width':1140,'max_lines':2,'line_gap':10} for n,z,y in(('sh.about',6,784),('sh.long',5,778))],
         lab(50,856,50,6,B,560,bind_text='sh.v.0',need_bind='sh.v.on',color_markup=True),lab(640,856,50,6,B,550,bind_text='sh.v.1',need_bind='sh.v.on',color_markup=True),
         lab(50,906,44,5,vurgu,560,bind_text='sh.worn',need_bind='sh.worn.on'),lab(1190,906,44,5,vurgu,560,bind_text='sh.fits',need_bind='sh.fits.on',align='right')]
     W+=[*dugme(24,980,300,78,{'text':'Back'},'sh.back','back'),*dugme(916,980,300,78,{'text':'OK'},'sh.fine','fine')]
-    for i in range(3): W+=dugme(24+i*404,980,384,78,{'bind_text':f'opt.{i}.text'},f'sh.ask.{i}','choice',payload=str(i))+[card(24+i*404,980,384,78,B,need_bind=f'sh.pick.{i}'),lab(216+i*404,980,78,7,K,364,bind_text=f'opt.{i}.text',align='center',need_bind=f'sh.pick.{i}')]
+    for i in range(3): W+=dugme(24+i*404,980,384,78,{'bind_text':f'opt.{i}.text'},f'sh.ask.{i}','choice',payload=str(i))+[card(24+i*404,980,384,78,B,need_bind=f'sh.pick.{i}'),lab(216+i*404,975,78,7,K,364,bind_text=f'opt.{i}.text',align='center',need_bind=f'sh.pick.{i}')]
     return W
 # a battle's result: the top screen has the gains, this one how the party stands and what is left to the next level
 sonuc=[*zemin('page',[150],930),lab(60,30,80,9,K,text='Next level')]
@@ -310,7 +310,7 @@ eczane=magaza('pharmacy',[{**spr(860,60,380,460,'4003',a='c'),**SAL},{**spr(-60,
 kitap=magaza('books',[{**spr(1080,112,110,108,'5003','#FF684420','c'),**SAL},{**spr(1080,112,110,108,'5002',B,'c'),**SAL}],[spr(820,260,360,360,'5001','#FFFFF03C','c'),spr(890,660,220,280,'5003','#FF9A6A28','c'),spr(890,660,220,280,'5002',B,'c')],K,'#FFFFC800','#FFFFE08C','#FFFFC800','#F04A2E14','#FF684420')
 manav=magaza('market',[{**spr(1020,-40,300,300,'6001','#FF7FB000','c'),**SAL},{**spr(-70,860,260,260,'6004',a='c'),**SAL},{**spr(700,930,230,230,'6003',a='c'),**SAL}],[spr(830,250,340,110,'6008','#FFEBFF00','c'),spr(800,620,260,300,'6003',a='c'),spr(960,640,260,300,'6004',a='c'),spr(1010,420,170,190,'6005',a='c')],K,'#FFFFC800','#FFFFC800','#FFFFC800','#F05A3200','#FF8C6E00')
 takas=magaza('trade',[{**spr(700,20,420,560,'7008','#FF6428FF','c'),**SAL},{**spr(-60,640,420,560,'7009','#FF6428FF','c'),**SAL}],[spr(850,260,280,280,'7002',a='c'),spr(790,480,220,220,'7003',a='c'),spr(980,560,220,220,'7004',a='c'),spr(800,740,320,200,'7006','#FFB478FF','c')],K,'#FFE6FF00','#FFDCB4FF','#FFE6FF00','#F0500AA0','#FFC814DC')
-kiyafet=magaza('costume',[{**spr(1000,60,260,520,'8004',a='c'),**SAL},{**spr(-60,700,700,300,'8005',a='c'),**SAL}],[spr(790,300,400,130,'8001',a='c'),spr(860,480,260,440,'8004',a='c')],B,'#FFFF96DC','#FFFFB4E6','#FF7D1464','#F0500F46','#FFC83CA0')
+kiyafet=magaza('costume',[{**spr(1000,60,260,520,'8004',a='c'),**SAL},{**spr(-60,700,700,300,'8005',a='c'),**SAL}],[spr(790,300,400,130,'8001',a='c'),spr(30,690,1180,252,'8005')],B,'#FFFF96DC','#FFFFB4E6','#FF7D1464','#F0500F46','#FFC83CA0')
 # the list of saved games: a yellow backdrop as in the game, the chosen one on a black band
 r=dict(repeat=16,repeat_dy=150,scroll='slot'); g=dict(color_markup=True)
 kayitlar=[bg('menu'),{**box(0,114,1240,142,'#F0141414',need_bind='slot.{i}.sel'),**r},{**card(26,122,126,126,'#FFFFE632',need_bind='slot.{i}.sel'),**r},{**card(36,132,106,106,'#A0FFF08C',need_bind='slot.{i}.off'),**r},
@@ -343,6 +343,7 @@ VM='#FF3C64FF'
 velvet=[bg('velvet'),*({**spr(x,y,s,s,'9038','#48285AFF','c'),'rotate_bind':f'turn.{i}'} for i,(x,y,s) in enumerate(((-170,-190,620),(840,690,620),(860,-260,460)))),
  spr(-6,0,150,1080,'9037',VM,'c'),{**spr(312,120,740,152,'9039',VM,'c'),'need_bind':'study.idle'},lab(682,318,60,8,'#FFD2FF1E',text='Your Personas',align='center',need_bind='own.0.on'),lab(982,318,60,8,'#FFD2FF1E',text='Your Personas',align='center',need_bind='few.0.on'),
  *[w for i in range(6) for y,n in [(400+i*104,f'room.{i}')] for w in(card(150,y,580,90,'#E0141E8C',need_bind=n+'.on'),card(150,y,580,90,'#FFD2FF1E',need_bind=n+'.sel'),*[lab(174,y,90,7,c,540,bind_text=n,need_bind=n+k) for c,k in((B,'.open'),('#FF141E8C','.sel'),('#FF8C96D2','.shut'))],box(150,y-7,580,104,'#00000000',need_bind=n+'.on',on_tap=f'room.{i}'))],
+ *[w for i in range(8) for n in [f'fan.{i}'] for w in(pic(0,0,244,308,n,need_bind=n+'.on',x_bind=n+'.x',y_bind=n+'.y'),pic(0,0,244,308,n+'.lit',need_bind=n+'.sel',x_bind=n+'.x',y_bind=n+'.y'),box(0,0,244,308,'#00000000',need_bind=n+'.on',x_bind=n+'.x',y_bind=n+'.y',on_tap=f'room.{i}'))],
  *[w for i in range(12) for y,n in [(400+i*52,f'few.{i}')] for w in(box(748,y,468,46,'#B0141E8C',need_bind=n+'.on'),lab(764,y,46,6,B,310,bind_text=n+'.name',need_bind=n+'.on'),lab(1200,y,46,6,'#FFD2FF1E',bind_text=n+'.lv',align='right',need_bind=n+'.on'))],
  *[w for i in range(12) for x,y,n in [(150+i//6*538,400+i%6*104,f'own.{i}')] for w in(card(x,y,528,90,'#E0141E8C',need_bind=n+'.on'),lab(x+24,y,90,8,B,335,bind_text=n+'.name',need_bind=n+'.on'),lab(x+508,y,90,6,'#FFD2FF1E',bind_text=n+'.lv',align='right',need_bind=n+'.on'))],*kisi('#FFD2FF1E','#E0141E8C',VM,'#FFB4DCFF')]
 kartlar=[bg('menu'),box(126,146,1114,440,'#E6141414'),box(0,0,126,1080,'#30FFFFFF'),*kisi(Y,'#FF141414',OR,Y)]
@@ -441,7 +442,7 @@ M={'format':1,'title_id':'010062B01525C000','name':'Persona 4 Golden Dual','min_
  'actions':{**{f'page.{i}':{'kind':'module','action':'page','argument':i} for i in(1,2,3)},'persona':{'kind':'module','action':'persona','argument':'$payload'},
   'choice':{'kind':'module','action':'choice','argument':'$payload'},'slot':{'kind':'module','action':'slot','argument':'$payload'},'ware':{'kind':'module','action':'ware','argument':'$payload'},'fine':{'kind':'module','action':'fine'},
   **{f'amount.{i}':{'kind':'module','action':'amount','argument':v} for i,v in enumerate((-1,1))},**{f'turn.{i}':{'kind':'module','action':'turn','argument':v} for i,v in enumerate((-1,1))},'row':{'kind':'module','action':'row','argument':'$payload'},'back':{'kind':'module','action':'back'},
-  **{f'{a}.{i}':{'kind':'module','action':a,'argument':i} for a,c in(('command',8),('attack',8),('switch',12),('target',5),('ally',4),('title',5),('key',len(KEYS)),('camp',8),('town',8),('shop',6),('room',6),('member',8),('tab',5),('answer',2),('forget',9),('quest',10)) for i in range(c)},
+  **{f'{a}.{i}':{'kind':'module','action':a,'argument':i} for a,c in(('command',8),('attack',8),('switch',12),('target',5),('ally',4),('title',5),('key',len(KEYS)),('camp',8),('town',8),('shop',6),('room',8),('member',8),('tab',5),('answer',2),('forget',9),('quest',10)) for i in range(c)},
   **{'press.'+b:{'kind':'button','button':v,'frames':5,'enabled_bind':'drv.'+b} for b,v in BTN.items()}},
  'enforce':[{'action':'press.'+b,'every_ms':1} for b in BTN],'enforce_gate':{'point':'drv.pending','max':1},
  'haptics':{'enabled':True,'respect_system':True,'tap':'click'},

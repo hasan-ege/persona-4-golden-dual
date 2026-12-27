@@ -25,7 +25,7 @@ GIZLE=[(0xd3070,0,None),(0xd3570,0,None),(0xd3760,0,None),(0x1e7484,1,0x1e7714),
  (0x26ef10,5,None),(0x104bcc,6,0x104cd8), # title menu entries (logo and stars stay), pause menu entries
  *((a,8,'sus') for a in (0x18beb0,0x1b2900,0x14df40,0x17c540,0x17cc50,0x1926d0,0x1a3e40,0x175830)), # shops: medicine, weapons, books; the money panel; produce, trades, clothes
  (0x27a5a0,9,'ac'),(0x27b964,9,'kapa'), # the list of saved games; its yellow backdrop stays
- (0x1dbee8,10,0x1dbec8),(0x1dc11c,10,0x1dc0fc),(0x17f470,11,None)] # the places on the map of the town; the lines of the Velvet Room's menus
+ (0x1dbee8,10,0x1dbec8),(0x1dc11c,10,0x1dc0fc),(0x17f470,11,None),(0x160850,11,'ac'),(0x160d3c,11,'kapa'),(0x161058,11,'ac'),(0x161548,11,'kapa')] # the places on the map of the town; the lines of the Velvet Room's menus
 KARE=0x2ddec0; CIZ=(0x527ea4,0x527ef4) # nvn DrawArrays / DrawElementsBaseVertex wrappers
 w=lambda a: struct.unpack_from('<I',IMG,a)[0]
 def ilk(a,geri):

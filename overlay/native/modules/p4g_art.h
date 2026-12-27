@@ -320,6 +320,7 @@ public:
             return slash != key.npos && p3p_art::Number(key.substr(4, slash - 4), 10, 42, move) && p3p_art::Number(key.substr(slash + 1), 10, 60, half) && moves_.Way(move, half, out);
         }
         if (uint32_t n{}; key.starts_with("arrow/") && p3p_art::Number(key.substr(6), 10, 599, n)) return moves_.Arrow(n / 100, n / 10 % 10, n % 10, out);
+        if (uint32_t n{}; (key.starts_with("fan/0/") || key.starts_with("fan/1/")) && p3p_art::Number(key.substr(6), 10, 11, n)) return Fan(n, key[4] == '1', out);
         if (key.starts_with("stripe/")) return Stripe(key.substr(7), out);
         if (key.starts_with("persona/")) return Persona(host, key.substr(8), out);
         if (key.starts_with("rush/")) return Rush(host, key.substr(5), out);
@@ -935,9 +936,9 @@ private:
                 to[3] = uint8_t(std::lround(sum[3]));
             }
     }
-    /// A shop's sheet of sprites, 3000 and on: weapons, medicine, books, produce, trades, clothes, the Velvet Room; 9500 and on the map of the town.
+    /// A shop's sheet of sprites, 3000 and on: weapons, medicine, books, produce, trades, clothes, the Velvet Room; 9500 and on the map of the town. The last is the Velvet Room's cards.
     std::vector<uint8_t>& Counter(size_t shop) {
-        static constexpr const char* files[][2]{{"facility/weapon.arc", "shop_daidarax2.spr"}, {"facility/item.arc", "46shopx2.spr"}, {"facility/book.arc", "book_store.spr"}, {"facility/market.arc", "vegetable.spr"}, {"facility/trade.arc", "snack_469.spr"}, {"facility/costume.arc", "croco_fur.spr"}, {"facility/cmbroot.arc", "velvet_01x2.spr"}, {"field/lmap_spr/l_map_01.arc", "l_mapx2.spr"}};
+        static constexpr const char* files[][2]{{"facility/weapon.arc", "shop_daidarax2.spr"}, {"facility/item.arc", "46shopx2.spr"}, {"facility/book.arc", "book_store.spr"}, {"facility/market.arc", "vegetable.spr"}, {"facility/trade.arc", "snack_469.spr"}, {"facility/costume.arc", "croco_fur.spr"}, {"facility/cmbroot.arc", "velvet_01x2.spr"}, {"field/lmap_spr/l_map_01.arc", "l_mapx2.spr"}, {"facility/cmbroot.arc", "velvet_arrowx2.spr"}};
         auto& sheet = counters_[shop];
         if (sheet.empty() && host_ && !ReadMember(*host_, files[shop][0], files[shop][1], sheet)) { // the map's words come with the language
             const auto arc = Loose(*host_, files[shop][0]);
@@ -945,6 +946,23 @@ private:
             if (p5r_assets::ParsePak(arc, members)) { const auto found = p5r_assets::PakFind(members, files[shop][1]); sheet.assign(found.begin(), found.end()); }
         }
         return sheet;
+    }
+    /// A card of the Velvet Room's fan: its back, the sign and the name, where the game puts them.
+    bool Fan(uint32_t n, bool lit, Image& out) {
+        const auto& sheet = Counter(8);
+        if (!p3p_art::SpriteImage(sheet, lit ? 74 : 73, out, 2)) return false;
+        const uint8_t ink[3]{uint8_t(lit ? 210 : 60), uint8_t(lit ? 255 : 100), uint8_t(lit ? 30 : 255)};
+        for (const auto [id, left, top] : {std::array<uint32_t, 3>{22 + n, 20, 12}, {55 + n, 16, 232}}) {
+            Image part;
+            if (!p3p_art::SpriteImage(sheet, id, part, 2)) continue;
+            for (uint32_t y = 0; y < part.h && top + y < out.h; ++y)
+                for (uint32_t x = 0; x < part.w && left + x < out.w; ++x) {
+                    const uint32_t a = part.rgba[(size_t(y) * part.w + x) * 4 + 3];
+                    uint8_t* to = &out.rgba[(size_t(top + y) * out.w + left + x) * 4];
+                    for (int i = 0; i < 3; ++i) to[i] = uint8_t((to[i] * (255 - a) + ink[i] * a) / 255);
+                }
+        }
+        return true;
     }
     const Image* Sprite(uint32_t n) {
         auto [it, fresh] = sprites_.try_emplace(n);
@@ -1107,7 +1125,7 @@ private:
     std::map<std::string, Image, std::less<>> rooms_;
     std::vector<uint8_t> sheet_, marks_, title_, listings_;
     Moves moves_;
-    std::array<std::vector<uint8_t>, 8> counters_;
+    std::array<std::vector<uint8_t>, 9> counters_;
     const EdenDsmodHostApi* host_{}; // of the picture being made
     std::map<std::string, Image> textures_;
     std::map<uint32_t, Image> sprites_;

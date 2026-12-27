@@ -15,11 +15,12 @@ public:
     /// Without `confirm` the cursor only goes there.
     void Start(Mode mode, int goal, bool confirm = true) { *this = {}; mode_ = mode; goal_ = goal; confirm_ = confirm; }
     bool Active() const { return mode_ != Mode::None; }
-    /// `move(goal)` writes the game's cursor.
+    /// `move(goal)` writes the game's cursor. `menu` tells menus of one mode apart: the next one must not get the second press.
     template <class Move>
-    Button Step(Mode mode, int cursor, Move&& move) {
+    Button Step(Mode mode, int cursor, Move&& move, uint64_t menu = 0) {
         if (!Active()) return Button::None;
-        if (mode != mode_) { *this = {}; return Button::None; }
+        if (!begun_) { begun_ = true; menu_ = menu; }
+        if (mode != mode_ || menu != menu_) { *this = {}; return Button::None; }
         if (wait_ > 0) { --wait_; return Button::None; }
         if (cursor == goal_) {
             if (!confirm_) { *this = {}; return Button::None; }
@@ -34,6 +35,7 @@ public:
 private:
     Mode mode_{Mode::None};
     int goal_{}, wait_{};
-    bool moved_{}, pressed_{}, confirm_{true};
+    uint64_t menu_{};
+    bool begun_{}, moved_{}, pressed_{}, confirm_{true};
 };
 } // namespace p4g
