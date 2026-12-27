@@ -138,7 +138,7 @@ kom=[[],[]]; dgs=[[],[]]; yet=[[],[]]
 for j,(c,t) in enumerate(((3,'Attack'),(4,'Skill'),(5,'Persona'),(6,'Item'),(7,'Escape'),(0,'Analysis'),(1,'Tactics'),(2,'Guard'))):
     x=40+(j//4)*600; y=678+(j%4)*98; n=f'cmd.{c}'
     kom[j//4]+=[box(x,y,570,86,'#C0FFFFB4',need_bind=n+'.on'),box(x-14,y-4,598,94,SY,need_bind=n+'.sel'),*[lab(x+285,y-6,86,z,c,text=t.upper(),align='center',**g) for z,c,g in((8,K,dict(need_bind=n+'.on',hide_bind=n+'.sel',hide_eq=1)),(9,'#FFFFFF1A',dict(need_bind=n+'.sel')))],
-            *([box(x,y,570,86,'#B0FFE61E',need_bind='cmd.alone')] if c==1 else []),box(x-15,y-6,600,98,'#00000000',need_bind=n+'.on',on_tap=f'command.{c}')]
+            box(x,y,570,86,'#B0FFE61E',need_bind=n+'.shut',hide_bind=n+'.sel',hide_eq=1),box(x-14,y-4,598,94,'#A0101010',need_bind=n+'.shut',hide_bind=n+'.sel',hide_eq=0),box(x-15,y-6,600,98,'#00000000',need_bind=n+'.on',on_tap=f'command.{c}')]
 for i in range(12):
     x=40+(i//6)*600; y=672+(i%6)*67; n=f'sw.{i}'
     dgs[i//6]+=[*bant(x,y,570,60,n),box(x,y,8,60,OR,need_bind=n+'.used'),

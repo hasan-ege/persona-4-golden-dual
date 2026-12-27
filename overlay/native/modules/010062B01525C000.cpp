@@ -131,7 +131,7 @@ struct Module {
             return false;
         }
         if (action == "choice") return walk(Mode::Choice, menu.count);
-        if (action == "command") return (arg != 1 || friends.size() > 1) && walk(Mode::Ring, menu.count); // 1: Tactics, for the others
+        if (action == "command") return arg < 8 && !(menu.shut >> arg & 1) && walk(Mode::Ring, menu.count); // not what the game refuses
         if (action == "camp") return menu.ready && walk(Mode::Camp, menu.count);
         if (action == "attack") return walk(Mode::Skills, menu.count);
         if (action == "switch") return walk(Mode::Personas, menu.count);
@@ -846,8 +846,7 @@ struct Module {
                 }
                 I("item.count", int64_t(rows.size())); I("item.at", menu.cursor);
             }
-            for (int i = 0; m == Mode::Ring && i < 8; ++i) I("cmd." + std::to_string(i) + ".on", 1);
-            I("cmd.alone", m == Mode::Ring && friends.size() < 2);
+            for (int i = 0; m == Mode::Ring && i < 8; ++i) { I("cmd." + std::to_string(i) + ".on", 1); I("cmd." + std::to_string(i) + ".shut", menu.shut >> i & 1); }
             for (size_t i = 0; m == Mode::Personas && i < s.stock.size(); ++i) {
                 const auto p = (s.stock.size() > 8 ? "sw." : "sv.") + std::to_string(i); // up to eight have room for larger rows
                 I(p + ".on", 1); I(p + ".used", int(i) == s.selected);

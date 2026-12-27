@@ -133,6 +133,15 @@ int main() {
         fan[0x21C] = 1; Reader::Fan(fan, true, kinds, 0x1000, cards); CHECK(!cards.ready);
         fan[0x1D0] = 8; CHECK(Reader::Fan(fan, true, kinds, 0x1000, cards).empty() && Reader::Fan(fan, false, kinds, 0x1000, cards).empty());
     }
+    // The commands the game refuses: none on a common turn; in the battle that takes only a skill, all the others.
+    {
+        Offer t{1, 2, 3, 4, true, true, false, true, false};
+        CHECK(Shut(t) == 0);
+        t.mayChange = false; CHECK(Shut(t) == 1 << 5);
+        t.party = 1; t.items = 0; CHECK(Shut(t) == (1 << 5 | 1 << 1 | 1 << 6));
+        t.sealed = true; t.mayEscape = false; CHECK(Shut(t) == (1 << 5 | 1 << 1 | 1 << 6 | 1 << 4 | 1 << 7));
+        t = {0x215, 2, 3, 4, true, true, false, true, false}; CHECK(Shut(t) == 0xEF);
+    }
     // The System page: its rows in the game's order; one this screen has no name for leaves the list to the game.
     {
         Bytes page(0x50); Inside in; page[0x2C] = 1; page[0x4E] = 3; page[0x3C] = 0; page[0x3E] = 5; page[0x40] = 4;

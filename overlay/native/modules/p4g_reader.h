@@ -158,7 +158,18 @@ struct Battle {
     std::vector<Skill> skills;
 };
 /// What the game is waiting for in battle: the command ring, one of its lists or a target.
-struct Menu { Mode mode{Mode::None}; int cursor{-1}, count{}; uint64_t at{}, top{}; int seen{}; std::vector<int> targets; bool all{}; std::vector<int> entries; bool ready{true}; }; // where the cursor and the first visible row are kept
+struct Menu { Mode mode{Mode::None}; int cursor{-1}, count{}; uint64_t at{}, top{}; int seen{}; std::vector<int> targets; bool all{}; std::vector<int> entries; bool ready{true}; uint32_t shut{}; }; // where the cursor and the first visible row are kept
+/// What the game asks before it takes a command (0x48620), about who acts and the battle.
+struct Offer { int encounter{}, party{}, skills{}, items{}; bool leader{}, mayChange{}, sealed{}, mayEscape{}, tutorial{}; };
+/// The commands it refuses then, a bit for each row of its ring: Analysis, Tactics, Guard, Attack, Skill, Persona, Item, Escape.
+inline uint32_t Shut(const Offer& t) {
+    const bool alone = t.encounter == 0x215; // one battle takes nothing but a skill
+    const bool open[8]{!alone && !t.tutorial, !alone && t.leader && t.party > 1 && !t.tutorial, !alone, !alone, t.skills && !t.sealed,
+                       !alone && t.mayChange && !t.sealed && !t.tutorial, !alone && !t.tutorial && t.items, !alone && t.mayEscape};
+    uint32_t shut = 0;
+    for (int i = 0; i < 8; ++i) shut |= uint32_t(!open[i]) << i;
+    return shut;
+}
 /// A line of a menu in the Velvet Room; closed ones are greyed out.
 struct Line { std::string name; bool open{}; int card{-1}; }; // card: the picture of a fan of cards, which has no text
 /// The full Persona that has to forget one of its skills for a new one.
@@ -606,6 +617,14 @@ public:
             const u64 at = At<u64>(p, 0x130) - panel; // the list that has the cursor
             m.mode = at == 0x140 ? Mode::Ring : at == 0x300 ? Mode::Skills : at == 0x4C0 ? Mode::Items : at == 0x680 ? Mode::Tactics : at == 0x840 ? Mode::Orders : at == 0xA00 ? Mode::Personas : Mode::Other;
             if (m.mode != Mode::Other) { m.cursor = At<u16>(p, size_t(at) + 4); m.count = At<u16>(p, size_t(at) + 8); m.at = panel + at + 4; m.top = panel + at + 2; m.seen = At<u16>(p, size_t(at) + 6); }
+            if (m.mode == Mode::Ring) {
+                const u64 actor = Pointer(panel + 0xD80), unit = Pointer(actor + 0x38);
+                Offer t{Get<u16>(Pointer(work + 0x1230) + 0x10), 0, Get<u16>(panel + 0xDF2), Get<u16>(panel + 0x15F4), Get<u16>(unit + 0xA4) == 1,
+                       (Get<u8>(actor + 0x1D) & 4) != 0, (Get<u32>(Pointer(unit + 0xCF0) + 0xC) & 8) != 0, false, Flag(0x1438)};
+                for (const auto& a : allies) t.party += (Get<u32>(a.action + 0x20) & 9) == 9;
+                t.mayEscape = (Get<u32>(Table(0x880538) + u64(t.encounter) * 24) & 0x21) == 1 && !(Get<u16>(work + 0xF1C) & 1);
+                m.shut = Shut(t);
+            }
         }
         return m;
     }

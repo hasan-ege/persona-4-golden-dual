@@ -385,21 +385,28 @@
   "camp.sweep",
   "cmd.0.on",
   "cmd.0.sel",
+  "cmd.0.shut",
   "cmd.1.on",
   "cmd.1.sel",
+  "cmd.1.shut",
   "cmd.2.on",
   "cmd.2.sel",
+  "cmd.2.shut",
   "cmd.3.on",
   "cmd.3.sel",
+  "cmd.3.shut",
   "cmd.4.on",
   "cmd.4.sel",
+  "cmd.4.shut",
   "cmd.5.on",
   "cmd.5.sel",
+  "cmd.5.shut",
   "cmd.6.on",
   "cmd.6.sel",
+  "cmd.6.shut",
   "cmd.7.on",
   "cmd.7.sel",
-  "cmd.alone",
+  "cmd.7.shut",
   "date",
   "day.0.am",
   "day.0.am.name",
@@ -26422,6 +26429,60 @@
      }
     },
     {
+     "type": "image",
+     "rect": [
+      40,
+      678,
+      570,
+      86
+     ],
+     "src": "module:p4g:fill",
+     "tint": "#B0FFE61E",
+     "need_bind": "cmd.3.shut",
+     "hide_bind": "cmd.3.sel",
+     "hide_eq": 1,
+     "anim": {
+      "group": "list.ring",
+      "bind": "list.ring",
+      "from": "fade",
+      "ms": 150,
+      "easing": "linear",
+      "box": [
+       24,
+       654,
+       1192,
+       426
+      ]
+     }
+    },
+    {
+     "type": "image",
+     "rect": [
+      26,
+      674,
+      598,
+      94
+     ],
+     "src": "module:p4g:fill",
+     "tint": "#A0101010",
+     "need_bind": "cmd.3.shut",
+     "hide_bind": "cmd.3.sel",
+     "hide_eq": 0,
+     "anim": {
+      "group": "list.ring",
+      "bind": "list.ring",
+      "from": "fade",
+      "ms": 150,
+      "easing": "linear",
+      "box": [
+       24,
+       654,
+       1192,
+       426
+      ]
+     }
+    },
+    {
      "type": "rect",
      "rect": [
       25,
@@ -26540,6 +26601,60 @@
      "text": "SKILL",
      "align": "center",
      "need_bind": "cmd.4.sel",
+     "anim": {
+      "group": "list.ring",
+      "bind": "list.ring",
+      "from": "fade",
+      "ms": 150,
+      "easing": "linear",
+      "box": [
+       24,
+       654,
+       1192,
+       426
+      ]
+     }
+    },
+    {
+     "type": "image",
+     "rect": [
+      40,
+      776,
+      570,
+      86
+     ],
+     "src": "module:p4g:fill",
+     "tint": "#B0FFE61E",
+     "need_bind": "cmd.4.shut",
+     "hide_bind": "cmd.4.sel",
+     "hide_eq": 1,
+     "anim": {
+      "group": "list.ring",
+      "bind": "list.ring",
+      "from": "fade",
+      "ms": 150,
+      "easing": "linear",
+      "box": [
+       24,
+       654,
+       1192,
+       426
+      ]
+     }
+    },
+    {
+     "type": "image",
+     "rect": [
+      26,
+      772,
+      598,
+      94
+     ],
+     "src": "module:p4g:fill",
+     "tint": "#A0101010",
+     "need_bind": "cmd.4.shut",
+     "hide_bind": "cmd.4.sel",
+     "hide_eq": 0,
      "anim": {
       "group": "list.ring",
       "bind": "list.ring",
@@ -26688,6 +26803,60 @@
      }
     },
     {
+     "type": "image",
+     "rect": [
+      40,
+      874,
+      570,
+      86
+     ],
+     "src": "module:p4g:fill",
+     "tint": "#B0FFE61E",
+     "need_bind": "cmd.5.shut",
+     "hide_bind": "cmd.5.sel",
+     "hide_eq": 1,
+     "anim": {
+      "group": "list.ring",
+      "bind": "list.ring",
+      "from": "fade",
+      "ms": 150,
+      "easing": "linear",
+      "box": [
+       24,
+       654,
+       1192,
+       426
+      ]
+     }
+    },
+    {
+     "type": "image",
+     "rect": [
+      26,
+      870,
+      598,
+      94
+     ],
+     "src": "module:p4g:fill",
+     "tint": "#A0101010",
+     "need_bind": "cmd.5.shut",
+     "hide_bind": "cmd.5.sel",
+     "hide_eq": 0,
+     "anim": {
+      "group": "list.ring",
+      "bind": "list.ring",
+      "from": "fade",
+      "ms": 150,
+      "easing": "linear",
+      "box": [
+       24,
+       654,
+       1192,
+       426
+      ]
+     }
+    },
+    {
      "type": "rect",
      "rect": [
       25,
@@ -26806,6 +26975,60 @@
      "text": "ITEM",
      "align": "center",
      "need_bind": "cmd.6.sel",
+     "anim": {
+      "group": "list.ring",
+      "bind": "list.ring",
+      "from": "fade",
+      "ms": 150,
+      "easing": "linear",
+      "box": [
+       24,
+       654,
+       1192,
+       426
+      ]
+     }
+    },
+    {
+     "type": "image",
+     "rect": [
+      40,
+      972,
+      570,
+      86
+     ],
+     "src": "module:p4g:fill",
+     "tint": "#B0FFE61E",
+     "need_bind": "cmd.6.shut",
+     "hide_bind": "cmd.6.sel",
+     "hide_eq": 1,
+     "anim": {
+      "group": "list.ring",
+      "bind": "list.ring",
+      "from": "fade",
+      "ms": 150,
+      "easing": "linear",
+      "box": [
+       24,
+       654,
+       1192,
+       426
+      ]
+     }
+    },
+    {
+     "type": "image",
+     "rect": [
+      26,
+      968,
+      598,
+      94
+     ],
+     "src": "module:p4g:fill",
+     "tint": "#A0101010",
+     "need_bind": "cmd.6.shut",
+     "hide_bind": "cmd.6.sel",
+     "hide_eq": 0,
      "anim": {
       "group": "list.ring",
       "bind": "list.ring",
@@ -26954,6 +27177,60 @@
      }
     },
     {
+     "type": "image",
+     "rect": [
+      640,
+      678,
+      570,
+      86
+     ],
+     "src": "module:p4g:fill",
+     "tint": "#B0FFE61E",
+     "need_bind": "cmd.7.shut",
+     "hide_bind": "cmd.7.sel",
+     "hide_eq": 1,
+     "anim": {
+      "group": "list.ring",
+      "bind": "list.ring",
+      "from": "fade",
+      "ms": 150,
+      "easing": "linear",
+      "box": [
+       24,
+       654,
+       1192,
+       426
+      ]
+     }
+    },
+    {
+     "type": "image",
+     "rect": [
+      626,
+      674,
+      598,
+      94
+     ],
+     "src": "module:p4g:fill",
+     "tint": "#A0101010",
+     "need_bind": "cmd.7.shut",
+     "hide_bind": "cmd.7.sel",
+     "hide_eq": 0,
+     "anim": {
+      "group": "list.ring",
+      "bind": "list.ring",
+      "from": "fade",
+      "ms": 150,
+      "easing": "linear",
+      "box": [
+       24,
+       654,
+       1192,
+       426
+      ]
+     }
+    },
+    {
      "type": "rect",
      "rect": [
       625,
@@ -27072,6 +27349,60 @@
      "text": "ANALYSIS",
      "align": "center",
      "need_bind": "cmd.0.sel",
+     "anim": {
+      "group": "list.ring",
+      "bind": "list.ring",
+      "from": "fade",
+      "ms": 150,
+      "easing": "linear",
+      "box": [
+       24,
+       654,
+       1192,
+       426
+      ]
+     }
+    },
+    {
+     "type": "image",
+     "rect": [
+      640,
+      776,
+      570,
+      86
+     ],
+     "src": "module:p4g:fill",
+     "tint": "#B0FFE61E",
+     "need_bind": "cmd.0.shut",
+     "hide_bind": "cmd.0.sel",
+     "hide_eq": 1,
+     "anim": {
+      "group": "list.ring",
+      "bind": "list.ring",
+      "from": "fade",
+      "ms": 150,
+      "easing": "linear",
+      "box": [
+       24,
+       654,
+       1192,
+       426
+      ]
+     }
+    },
+    {
+     "type": "image",
+     "rect": [
+      626,
+      772,
+      598,
+      94
+     ],
+     "src": "module:p4g:fill",
+     "tint": "#A0101010",
+     "need_bind": "cmd.0.shut",
+     "hide_bind": "cmd.0.sel",
+     "hide_eq": 0,
      "anim": {
       "group": "list.ring",
       "bind": "list.ring",
@@ -27229,7 +27560,36 @@
      ],
      "src": "module:p4g:fill",
      "tint": "#B0FFE61E",
-     "need_bind": "cmd.alone",
+     "need_bind": "cmd.1.shut",
+     "hide_bind": "cmd.1.sel",
+     "hide_eq": 1,
+     "anim": {
+      "group": "list.ring",
+      "bind": "list.ring",
+      "from": "fade",
+      "ms": 150,
+      "easing": "linear",
+      "box": [
+       24,
+       654,
+       1192,
+       426
+      ]
+     }
+    },
+    {
+     "type": "image",
+     "rect": [
+      626,
+      870,
+      598,
+      94
+     ],
+     "src": "module:p4g:fill",
+     "tint": "#A0101010",
+     "need_bind": "cmd.1.shut",
+     "hide_bind": "cmd.1.sel",
+     "hide_eq": 0,
      "anim": {
       "group": "list.ring",
       "bind": "list.ring",
@@ -27363,6 +27723,60 @@
      "text": "GUARD",
      "align": "center",
      "need_bind": "cmd.2.sel",
+     "anim": {
+      "group": "list.ring",
+      "bind": "list.ring",
+      "from": "fade",
+      "ms": 150,
+      "easing": "linear",
+      "box": [
+       24,
+       654,
+       1192,
+       426
+      ]
+     }
+    },
+    {
+     "type": "image",
+     "rect": [
+      640,
+      972,
+      570,
+      86
+     ],
+     "src": "module:p4g:fill",
+     "tint": "#B0FFE61E",
+     "need_bind": "cmd.2.shut",
+     "hide_bind": "cmd.2.sel",
+     "hide_eq": 1,
+     "anim": {
+      "group": "list.ring",
+      "bind": "list.ring",
+      "from": "fade",
+      "ms": 150,
+      "easing": "linear",
+      "box": [
+       24,
+       654,
+       1192,
+       426
+      ]
+     }
+    },
+    {
+     "type": "image",
+     "rect": [
+      626,
+      968,
+      598,
+      94
+     ],
+     "src": "module:p4g:fill",
+     "tint": "#A0101010",
+     "need_bind": "cmd.2.shut",
+     "hide_bind": "cmd.2.sel",
+     "hide_eq": 0,
      "anim": {
       "group": "list.ring",
       "bind": "list.ring",
