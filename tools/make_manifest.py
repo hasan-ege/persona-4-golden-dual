@@ -229,6 +229,16 @@ for i in range(8):
 kamp+=[{'type':'image','rect':[0,0,1,1],'src_bind':f'camp.{i}.{n}','tint':'#01FFFFFF','need_bind':'camp.moving'} for i in range(8) for n in('small','large')] # loaded before the entries take their places
 idle=[*zemin('idle',[1080],70),star(0,1080,200,220),star(1,1090,900,170),star(2,450,150,100),pic(300,200,640,640,'static')] # settings, saves, name entry: the menu stays on the top screen
 start=[*idle,tus(0,0,1240,1080,'a')]
+# between the title's two pages the ground above turns from yellow to blue, and the six outlines of the logo grow down into this screen (the logo's middle is 920 px above it)
+def donus(sayfa,ters):
+    c=[f'#{255*min(10,20-i if ters else i)//10:02X}{255-175*i//20:02X}{238-238*i//20:02X}{42+213*i//20:02X}' for i in range(21)]
+    sayfa+=[box(0,0,1240,1080,'#00000000',need_bind='turn.on',tint_bind='turn.at',tint_colors=c)]
+    for i in range(5,-1,-1):
+        halka=dict(type='image',src=f'module:p4g:ring/{i}')
+        sayfa+=[{**halka,'rect':[0,0,1,1],'tint':'#01FFFFFF'},{**halka,'rect':[-329,-745,1820,580],'pivot':[910,-175],'tint':'#00FFFFFF','need_bind':f'ring.{i}.on','scale_bind':f'ring.{i}.size','tint_bind':f'ring.{i}.hue',
+            'tint_colors':[f'#{a}{r}' for r in('007FFF','4AFF00','FF9607','50FFF2','FF0000','FFFFFF') for a in('40','80','C0','FF')]}]
+donus(title,True); donus(start,False)
+start.append(box(0,0,1240,1080,'#00000000',need_bind='flash',tint_bind='flash',tint_colors=[f'#{i*255//32:02X}FFFFFF' for i in range(33)]))
 cal=[bg('calendar'),pic(45,40,270,80,'cal.slot'),pic(80,170,200,54,'cal.wday',K),pic(60,240,240,110,'cal.day',K),pic(80,390,200,200,'cal.sky'),
  pic(40,640,280,330,'cal.month'),pic(60,985,240,50,'cal.year',K),box(350,130,124,155,'#FFFFE600',x_bind='cal.x',y_bind='cal.y')]
 for c in range(7):
@@ -318,9 +328,9 @@ kayitlar=[bg('menu'),{**box(0,114,1240,142,'#F0141414',need_bind='slot.{i}.sel')
  {**lab(190,184,60,7,B,640,bind_text='slot.{i}.place',**g),**r},{**lab(1204,184,60,6,B,360,bind_text='slot.{i}.who',align='right',**g),**r},
  {**box(0,110,1240,150,'#00000000',on_tap='slot',payload='{i}'),**r},card(-14,18,760,78,'#FF2A2A2E'),lab(40,18,78,8,Y,680,text='Saved data'),card(940,18,280,78,'#FF2A2A2E'),lab(1080,18,78,7,B,align='center',text='Back'),box(920,0,320,108,'#00000000',on_tap='back')]
 kayitlar[1:]=[{**w,'anim':{'group':'save.list','bind':'save.list','from':'fade','ms':130,'easing':'linear','box':[0,0,1240,1080]}} for w in kayitlar[1:]]
-# the game's way in: a yellow disc grows on black from the left, then the plain yellow turns into the page's ground
-kayitlar+=[box(0,0,1240,1080,'#FF000000',need_bind='save.open'),{'type':'image','rect':[-310,69,1200,1200],'pivot':[600,600],'src':'module:p4g:disc','tint':'#FFFFF921','need_bind':'save.open','scale_bind':'save.disc'},
- *[{'type':'rect','rect':[0,0,1240,1080],'color':'#00000000','bg':f'#{i*255//32:02X}FFF921','need_bind':f'save.glow.{i}'} for i in range(1,33)]]
+# the game's way in: on black a yellow disc grows out of its place on the top screen, 632 px above this one, then the plain yellow turns into the page's ground
+kayitlar+=[box(0,0,1240,1080,'#FF000000',need_bind='save.open'),{'type':'image','rect':[-556,-1232,1200,1200],'pivot':[600,600],'src':'module:p4g:disc','tint':'#FFFFED11','need_bind':'save.open','scale_bind':'save.disc'},
+ *[{'type':'rect','rect':[0,0,1240,1080],'color':'#00000000','bg':f'#{i*255//32:02X}FFED11','need_bind':f'save.glow.{i}'} for i in range(1,33)]]
 # the page of the Persona chosen in the list, or on the card, on the top screen
 def kisi(vurgu,plaka,cizgi,bar):
     g=dict(need_bind='pk.on')
@@ -408,14 +418,21 @@ pages=[('wait',wait),('home',home),('forecast',fc),('persona',per),('battle',fig
 # 60 Hz: the runtime draws every sample only while a group slides, so an invisible 1 px group never arrives
 for n,W in pages: x={'home':700,'talk':550,'choice':550,'camp':300}.get(n,0); W.append(box(x,0,1,1,'#01000000',anim={'group':'hz','bind':'hz','from':'fade','ms':5000,'easing':'linear','box':[x,0,1,1]})) # inside the moving stripes: an area of its own takes one of the four
 # the closing circle stands on every page as an invisible dot: Eden Duo drops pictures not drawn for long, and it cannot wait for its
-for _,W in pages: W+=[{'type':'image','rect':[0,0,1,1],'src':f'module:p4g:{k}','tint':'#01FFFFFF'} for k in('iris','disc',*(f'say/{i}' for i in(*range(10),*range(11,18))),*(f'next/{i}' for i in range(9)),*(f'lines/{i}' for i in range(4)),*(f'sweep/i{i}' for i in range(3,18)),*(f'sweep/o{i}' for i in range(8)),*(f'stripe/{i}' for i in('base','wave','shade')))]
+for _,W in pages: W+=[{'type':'image','rect':[0,0,1,1],'src':f'module:p4g:{k}','tint':'#01FFFFFF'} for k in('iris','dash','disc','cut',*(f'say/{i}' for i in(*range(10),*range(11,18))),*(f'next/{i}' for i in range(9)),*(f'lines/{i}' for i in range(4)),*(f'sweep/i{i}' for i in range(3,18)),*(f'sweep/o{i}' for i in range(8)),*(f'stripe/{i}' for i in('base','wave','shade')))]
 # the game's fade, over everything: flat, a sliding curtain, a closing circle
 KB=dict(tint_bind='fade.white',tint_colors=['#FF000000','#FFFFFFFF'])
 # while pages of the pause menu come and go: the backdrop above, the stripes and the arrow ahead of them (the game's own movements)
 YOL=[{'type':'image','rect':[0,0,1240,1080],'src_bind':'way','tint':B,'need_bind':'way.on'},
  *[{'type':'image','rect':[0,0,1017,1080],'src_bind':f'arrow.{i}','tint':B,'need_bind':f'arrow.{i}.on','x_bind':'arrow.x'} for i in range(1,5)]]
 YAKIN=[{'type':'image','rect':[0,0,1,1],'src_bind':k,'tint':'#01FFFFFF','need_bind':'way.near'} for k in(*[f'way.{i}' for i in range(20)],*[f'arrow.{i}' for i in range(1,5)])]
-KAR=[*[{'type':'rect','rect':[0,0,1240,1080],'color':'#00000000','bg':f'#{i*255//32:02X}000000','need_bind':f'fade.step.{i}'} for i in range(1,32)],
+# the way into a battle: lines rushing out of the middle of the top screen; the lower edge of the game's growing window comes down here and leaves the battle's page behind it
+SARI2='#FFFFCD00'
+KAR=[{'type':'image','rect':[-80,-20,1400,1220],'pivot':[700,-764],'src':'module:p4g:dash','tint':'#00FFFFFF','need_bind':'dash.on','scale_bind':'dash.size','tint_bind':'dash.veil','tint_colors':[f'#{i*255//8:02X}FFFFFF' for i in range(9)]},
+ # the results: the top screen's two circles run on down here, then the colour leaves the page; on the way out the diagonal black edge
+ *[{'type':'image','rect':[x-600,y-600,1200,1200],'pivot':[600,600],'src':'module:p4g:disc','tint':SARI2,'need_bind':'spill.on','scale_bind':'spill.size'} for x,y in((76,-1219),(1118,-789))],
+ box(0,0,1240,1080,'#00000000',need_bind='spill.glow',tint_bind='spill.glow',tint_colors=[f'#{i*255//32:02X}'+SARI2[3:] for i in range(33)]),
+ {'type':'image','rect':[0,0,2320,1080],'src':'module:p4g:cut','tint':'#FF000000','need_bind':'cut.on','x_bind':'cut.x'},
+ *[{'type':'rect','rect':[0,0,1240,1080],'color':'#00000000','bg':f'#{i*255//32:02X}000000','need_bind':f'fade.step.{i}'} for i in range(1,32)],
  box(0,0,1240,1080,'#00000000',need_bind='fade.flat',tint_bind='fade.level',tint_colors=[f'#{i*255//32:02X}{c}' for c in('000000','FFFFFF') for i in range(33)]),
  box(0,0,1240,1080,'#FF000000',need_bind='fade.wipe',x_bind='fade.at',**KB),
  # the circle is centred on the top screen, 784 px above this one: the picture is its lower part, boxes fill the rest
@@ -451,4 +468,9 @@ M={'format':1,'title_id':'010062B01525C000','name':'Persona 4 Golden Dual','min_
  'haptics':{'enabled':True,'respect_system':True,'tap':'click'},
  'pages':[{'id':n,'title':n.upper(),'widgets':W,**({'scrolls':[{'id':SCROLL[n][0],'rect':SCROLL[n][1],'count_bind':SCROLL[n][2],**({'follow_bind':SCROLL[n][4]} if len(SCROLL[n])>4 else {}),'row_h':SCROLL[n][3],'bar':Y if n!='saves' else '#00000000','bar_track':'#33FFFFFF' if n!='saves' else '#00000000','bar_w':8}]} if n in SCROLL else {})} for n,W in pages],
  'page_binds':[{'point':'ui.page','equals':i+plain,'when_equal':{'page':n,**({'transition':'fade','duration_ms':300 if n in('title','start') else 130} if not plain and n not in('battle','choice','rush','tunnel') else {})}} for plain in(0,32) for i,(n,_) in enumerate(pages)]}
+# so that the first way into a page never waits for its pictures; the shops and the tunnel load theirs when they come up
+def resimler(o):
+    if isinstance(o,dict): return [o.get('src')]*str(o.get('src','')).startswith('module:')+[r for v in o.values() for r in resimler(v)]
+    return [r for v in o for r in resimler(v)] if isinstance(o,list) else []
+M['preload']=list(dict.fromkeys(r for n in('title','start','film','saves','home','persona','battle','choice','map','calendar') for r in resimler(M['pages'][n] if isinstance(M['pages'],dict) else next(p for p in M['pages'] if n in(p.get('id'),p.get('name'))))))
 json.dump(M,open(G+'manifest.json','w'),indent=1); open(G+'p4g_font.txt','w').write('P4GFONT\n')

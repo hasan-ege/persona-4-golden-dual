@@ -307,9 +307,50 @@ inline std::vector<float> LeftToRight(std::pair<float, float> eye, const std::ve
     for (const auto& s : spots) out.push_back((eye.second - z) * s.first + (x - eye.first) * s.second);
     return out;
 }
+/// The size of outline i of six around the title's logo while `turn` takes the screen from yellow (0) to blue (1): the game's own, which stops at 5.
+/// On this screen, further down, they run on past it.
+inline float Outline(int i, float turn) { return 1 + 4 * std::max(0.0f, (turn - 0.1f * float(i) - 0.2f) / 0.4f); }
+/// The white the opening film ends in, while the title comes out of it: whole until the title's 7th state, then gone in two stages, the first of 15 steps.
+inline float Whiteness(int title, int stage, float step) { return title < 7 ? 1 : stage > 2 ? 0 : std::clamp(1 - (float(std::max(stage, 1) - 1) * 15 + step) / 56, 0.0f, 1.0f); }
+/// The game's way into a battle: the picture blurs outward from its middle, then the battle opens in a bulging window that grows out of there.
+struct Dash {
+    int state{}; float at{}; int blur{}; // 2 blurring, 1 opening, 3 done; `at` 0 to 30, half a step a frame; the blur's strength 0 to 32
+    float open{};                         // the window's steps, which go on down here after the 30th
+    bool veiled{};                        // the blur has been at its strongest: this screen is all lines and may change its page
+    static constexpr float Past = 45;     // the window has left this screen
+    void Next(const Dash& now) {
+        const float was = open; const bool full = veiled && state == 2;
+        *this = now;
+        if (state == 2) veiled = full || blur >= 32;
+        else if (state == 1) { open = at; veiled = true; }
+        else if (was > 0 && was < Past) { open = std::max(was, 30.0f) + 0.5f; veiled = true; }
+    }
+    bool On() const { return state == 2 || (veiled && open < Past); }
+    /// How thick the lines lie, 0 to 8.
+    int Veil() const { return veiled ? 8 : std::clamp(blur / 4, 0, 8); }
+    /// Where the window's lower edge is, in thousandths of its way to the upper edge of this screen: 560 of the game's 544 lines from the
+    /// middle at the 30th step. Before that the picture of the lines rests a little higher, with the edge out of sight.
+    int Size() const { return std::max(950, int(std::lround(open / 30 * 560 * 2.264f / 784 * 1000))); }
+};
+/// The battle's results: two yellow circles run over the top screen (`in`, half a step a frame), a black edge at 45 degrees cuts them off (`out`).
+struct Spill {
+    float in{}, out{}, edge{}; // `edge`: x + y of the black edge in the game's 960 by 544, which runs on down here
+    static constexpr float Covered = 11, Begins = 825, Ends = 1850; // where the edge comes into this screen and leaves it
+    void Next(float inward, float outward) {
+        in = inward; out = outward;
+        edge = out > 0 ? 141.4f * (out + 0.5f) : edge > 0 && edge < Ends ? edge + 70.7f : 0;
+    }
+    /// The circles' radius: they come with the third step. Up there they stop with the screen full, here they go on.
+    float Radius() const { return in < 3 ? 0 : 148 + 113 * (in - 3); }
+    bool Flooding() const { return in >= 3 && in < Covered; }
+    /// What is left of the yellow over the page that came under it, 0 to 32.
+    int Glow() const { return in < Covered ? 0 : std::clamp(int(32 - (in - Covered - 2) * 6), 0, 32); }
+};
 struct Scene {
     static constexpr int PressAny = 9, TitleMenu = 29;
     int title{-1}, cursor{}; uint64_t at{};
+    float flash{};               // how white the title still is after the opening film
+    float turn{}; int hue{};     // the title's way from yellow to blue, and which colour its first outline has
     bool field{}, calendar{}, movie{}, saves{}, naming{}, event{}, loading{}, black{};
     Tunnel tunnel;
     int panel{};                 // the list of saved games: 0 not up, 1 to 4 opening, 5 to 9 up, 10 closing
@@ -317,8 +358,9 @@ struct Scene {
     std::array<float, 4> bands{}; // its rolling bands, in the game's 544 lines
 };
 /// The list of saved games opens with a yellow disc on black: its radius on this screen `n` samples after the start.
-/// Measured on the top screen, 1.65 n^2 at 640 px across; it covers this screen from the 19th on.
-inline int DiscAt(int n) { return n <= 0 ? 0 : int(std::lround(3.2 * n * n)); }
+/// Measured on the top screen, 1.65 n^2 at 640 px across. Its middle stays up there, 632 px above this screen: it comes in with the 11th
+/// and has covered everything, 2089 px away, by the 20th.
+inline int DiscAt(int n) { return n <= 0 ? 0 : int(std::lround(5.6 * n * n)); }
 /// How dark that list is `n` samples after it starts to close; measured too.
 inline float ShutAt(int n) { const float left = std::clamp(1 - float(n) / 30, 0.0f, 1.0f); return 1 - left * std::sin(left * 1.5707963f); }
 /// How far the game has blacked out the top screen, and in which of its three shapes.
@@ -1126,11 +1168,17 @@ public:
                 const auto w = Memory(work, 0x18), frames = Memory(At<u64>(w, 0x10), 0x18);
                 if (At<u32>(w, 0) < 3) s.tunnel = {At<int>(w, 0), At<float>(w, 4), At<float>(frames, 8), At<float>(frames, 0x10)};
             }
-            else if (name == "titleDrawProc") { s.title = Get<int32_t>(work); s.cursor = Get<int16_t>(work + 0x14); s.at = work + 0x14; }
+            else if (name == "titleDrawProc") { s.title = Get<int32_t>(work); s.cursor = Get<int16_t>(work + 0x14); s.at = work + 0x14; s.turn = std::clamp(Get<float>(work + 0x1A44), 0.0f, 1.0f); s.hue = Get<u16>(work + 0x196C) % 6; s.flash = Whiteness(s.title, Get<int>(work + 0x1970), Get<float>(work + 0x1974)); }
             return true;
         });
         s.loading = Get<u16>(Main(0x4A1B9D8)) & 1;
         return s;
+    }
+    /// The state alone will not do: leaving a battle sets it once more, with nobody drawing.
+    Dash ReadDash() const { if (!Task("battle_encount_fade")) return {}; const auto w = Memory(Main(0x885168), 8); return {int(w[0]), At<float>(w, 4), Get<int32_t>(Main(0x8855FC))}; }
+    std::pair<float, float> ReadSpill() const {
+        const u64 panel = Task("battle_result_simple"), cut = Task("btl_r_exitfade");
+        return {panel && Get<int>(panel + 4) >= 3 ? Get<float>(panel + 0x5C0) : 0, cut ? Get<float>(cut) : 0};
     }
     Mesh TunnelFrame(uint32_t n) const {
         const auto entry = Memory(Main(0x758858) + n * 0x30, 0x30);

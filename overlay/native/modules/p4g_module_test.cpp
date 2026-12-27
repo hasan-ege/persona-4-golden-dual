@@ -49,6 +49,22 @@ int main() {
     // The game's fades: closing, closed, opening, none; the wipe leaves ten frames out.
     CHECK(FadeAt(0, 3, 30, 0).amount == 0 && FadeAt(2, 3, 30, 15).amount == 0.5f && FadeAt(3, 1, 30, 0).amount == 1 && FadeAt(5, 1, 5, 1).amount == 0.2f);
     CHECK(FadeAt(2, 2, 30, 25).amount == 1 && FadeAt(5, 2, 30, 10).amount == 0 && FadeAt(5, 2, 30, 20).amount == 0.5f && FadeAt(5, 1, 0, 0).amount == 1);
+    CHECK(Outline(0, 0) == 1 && Outline(5, 0.7f) < 1.01f && std::abs(Outline(0, 0.4f) - 3) < 0.01f && std::abs(Outline(0, 0.6f) - 5) < 0.01f && std::abs(Outline(5, 1) - 4) < 0.01f);
+    CHECK(Whiteness(3, 0, 0) == 1 && Whiteness(7, 2, 13) == 0.5f && Whiteness(9, 2, 45) == 0 && Whiteness(29, 3, 0) == 0);
+    {
+        Spill s; s.Next(2.5f, 0); CHECK(s.Radius() == 0 && !s.Flooding() && !s.Glow());
+        s.Next(4, 0); CHECK(s.Radius() == 261 && s.Flooding()); s.Next(11, 0); CHECK(!s.Flooding() && s.Glow() == 32); s.Next(40, 0); CHECK(!s.Glow());
+        s.Next(40, 9.98f); int n = 0; while (s.edge > 0 && n < 99) { s.Next(0, 0); ++n; } // up there it is gone, down here it runs on
+        CHECK(n == 7);
+    }
+    {
+        Dash d; d.Next({2, 0, 12}); CHECK(d.On() && d.Veil() == 3 && d.Size() == 950);
+        d.Next({2, 0, 32}); d.Next({1, 0, 9}); CHECK(d.On() && d.Veil() == 8 && d.Size() == 950); // still all lines while the blur eases
+        d.Next({1, 30, 0}); CHECK(d.Size() == 1617);
+        int n = 0; while (d.On() && n < 99) { d.Next({0, 30, 0}); ++n; }
+        CHECK(n == 30 && !Dash{}.On()); d.Next({0, 30, 0}); CHECK(!d.On());
+        d.Next({2, 0, 4}); CHECK(d.On() && d.Veil() == 1 && d.Size() == 950); // the next battle
+    }
     std::array<float, 96> letter; letter.fill(3); letter['W' - ' '] = 6;
     CHECK(TextSize("short", letter, 1000, 8, 4) == 8 && TextSize(std::string(50, 'a') + "\nb", letter, 1000, 8, 4) == 6);
     CHECK(TextSize("b\n" + std::string(25, 'W'), letter, 1000, 8, 4) == 6 && TextSize(std::string(500, 'a'), letter, 1000, 8, 4) == 4);
@@ -65,7 +81,7 @@ int main() {
         const auto hero = LeftToRight({225, 550}, foes), friend_ = LeftToRight({-300, -800}, foes);
         CHECK(hero[1] < hero[2] && hero[2] < hero[0] && friend_[0] < friend_[1]);
     }
-    CHECK(DiscAt(-1) == 0 && DiscAt(0) == 0 && DiscAt(10) == 320 && DiscAt(18) < 1163 && DiscAt(20) > 1170 && ShutAt(0) < 0.001f && std::abs(ShutAt(15) - 0.646f) < 0.01f && ShutAt(30) == 1); // 1163: from its middle to the far corner
+    CHECK(DiscAt(-1) == 0 && DiscAt(0) == 0 && DiscAt(10) == 560 && DiscAt(11) > 632 && DiscAt(19) < 2089 && DiscAt(20) > 2100 && ShutAt(0) < 0.001f && std::abs(ShutAt(15) - 0.646f) < 0.01f && ShutAt(30) == 1); // 632 and 2089: from its middle to the upper edge and to the far corner
     CHECK(WhiteOut(0) == 0 && WhiteOut(57) == 0 && WhiteOut(147) == 0.5f && WhiteOut(171) == 1 && WhiteOut(900) == 1);
     // What the game wrote for a Miss Gene that was knocked down after Matarukaja and Marakukaja, for a raised shield, and for lowered stages.
     Bytes status(0x26); status[0xE] = 0x10; status[0x14] = 0x0B; status[0x1C] = 0x11; status[0x1D] = 0x10;

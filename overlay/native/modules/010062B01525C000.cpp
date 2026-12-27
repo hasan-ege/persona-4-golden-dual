@@ -69,9 +69,13 @@ struct Module {
     Fade fade; bool bright{};
     bool plain{};              // the page came without a transition
     std::array<Fade, 2> ahead{}; // the last two readings of the game's fade
+    bool held{};               // the page of an answer stays while the screen goes dark
     float cover{};             // how much of this screen is blacked out along with the top one
     bool soft{};               // the calendar is on, or this screen still darkens behind it
     int aged{};                // samples the list of saved games has been in its present state
+    Dash dash;                 // the way into a battle
+    Spill spill;               // and the results after it
+    float past{1};             // how far the title's outlines have run on after the top screen's have gone
     bool left{};               // the title menu has gone behind the game's black
     int entry{};               // the entry it was left by
     int linger{};              // samples left of the loading page, so that it never just flashes
@@ -220,6 +224,7 @@ struct Module {
     void Curtain(int now) {
         const auto live = [&](const char* key, int64_t v) { host.publish_i64(host.userdata, key, v); };
         const Fade& f = fade;
+        if (spill.edge > 0) cover = spill.edge >= Spill::Ends ? 1.0f : 0.0f; // the results' own way into the black
         // The calendar comes and goes in the middle of the game's darkness: a plain fade of its own, once its many pictures are there.
         if (stage.calendar) soft = true; else if (f.amount <= 0 || cover >= 1) soft = false;
         const float pace = soft ? 0.06f : 0.12f;
@@ -227,7 +232,7 @@ struct Module {
         const bool list = stage.panel > 0 && stage.panel < 10;
         if (stage.panel == 10) { soft = false; cover = ShutAt(aged); }
         else if (list && stage.panel < 5) cover = 0;
-        const bool lit = (stage.calendar && now == Calendar && clock - entered > 24) || stage.movie || list || stage.naming || talk.key || now == Choose || (now == Loading && waited && !f.white);
+        const bool lit = (stage.calendar && now == Calendar && clock - entered > 24) || stage.movie || list || stage.naming || talk.key || (now == Choose && !held) || (now == Loading && waited && !f.white);
         if (stage.panel != 10) cover += std::clamp((lit ? 0.0f : f.amount) - cover, -pace, pace);
         const double shut = std::sin(cover * 1.5707963);
         const bool flat = (soft || stage.panel || f.shape == Fade::Flat) && cover > 0, wipe = !flat && !soft && f.shape == Fade::Wipe && cover > 0, iris = !flat && !soft && f.shape == Fade::Iris && cover > 0;
@@ -243,13 +248,26 @@ struct Module {
         const int64_t radius = std::lround((1 - shut) * ((1 - shut) * 400 + 600) * 2.264);
         live("fade.iris", iris); live("fade.size", radius * 1000 / 1200); live("fade.edge", radius);
     }
+    bool Turning() const { return stage.title >= 0 && stage.turn > 0 && stage.turn < 1; }
+    /// Between the title's two pages: its ground turns from yellow to blue and the outlines of its logo grow out of the top screen into this one.
+    void ShowTurn() {
+        const auto live = [&](const std::string& key, int64_t v) { host.publish_i64(host.userdata, key.c_str(), v); };
+        live("turn.on", Turning()); live("turn.at", std::lround(stage.turn * 20));
+        const float turn = stage.turn + (past < 1 ? past : 0);
+        const int faint = stage.title == Scene::PressAny ? std::clamp(int(std::lround((1 - stage.turn) * 20)), 0, 4) : 4; // on the way back they would come out of nowhere
+        for (int i = 0; i < 6; ++i) {
+            const auto p = "ring." + std::to_string(i); const float size = Outline(i, turn);
+            live(p + ".on", (Turning() || (stage.turn >= 1 && past < 1)) && faint && size > 2.7f); // smaller ones do not reach this screen
+            live(p + ".size", std::lround(size * 2.264f / 5 * 1000)); live(p + ".hue", (stage.hue + i) % 6 * 4 + std::max(0, faint - 1));
+        }
+    }
     /// The game's way into its list of saved games: black, a yellow disc that grows, then the list.
     void ShowSaves() {
         const auto live = [&](const char* key, int64_t v) { host.publish_i64(host.userdata, key, v); };
         const bool opening = stage.panel && stage.panel < 5;
         const int radius = stage.panel == 2 ? DiscAt(aged - 1) : opening && stage.panel > 2 ? DiscAt(20) : 0;
-        live("save.open", opening && radius < 1170); live("save.disc", radius * 1000 / 600);
-        if (const int glow = opening && radius >= 1170 ? std::clamp(32 - (aged - 20) * 3, 0, 32) : 0) live(("save.glow." + std::to_string(glow)).c_str(), 1);
+        live("save.open", opening && radius < 2100); live("save.disc", radius * 1000 / 600);
+        if (const int glow = opening && radius >= 2100 ? std::clamp(32 - (aged - 20) * 3, 0, 32) : 0) live(("save.glow." + std::to_string(glow)).c_str(), 1);
         live("save.list", !opening);
     }
     /// The page that a page of the pause menu brings with it or takes away, and what comes next made ready.
@@ -433,6 +451,7 @@ struct Module {
         if (!folding) leaving = face;
         else if (const int level = folding < 7 && leaving.level ? Leaving[folding] : 0; level > face.level) { face = leaving; face.level = level; }
         if (s.title >= 0) started = true;
+        past = s.title < 0 ? 1 : s.turn < 1 ? 0 : std::min(1.0f, past + 0.05f);
         if (!started && view == Wait && !s.field && !s.event && !s.saves && !s.naming && !talk.key) s.movie = true; // the short gaps before, between and after them
         fade = {};
         try { fade = reader.ReadFade(); } catch (const std::exception&) {} // before the game has set it up
@@ -457,6 +476,7 @@ struct Module {
             left = !up && (left || s.black);
             // The menu darkens with the top screen, and stays under a mere message up there; behind the black nothing shows, so a loading page is for long waits only.
             scene = up || (scene == Title_ && s.title > Scene::PressAny && s.title < 24 && !left) ? Title_ : s.title <= Scene::PressAny ? Start : linger ? Loading : Idle;
+            if (scene == Title_ || scene == Start) scene = s.turn >= 0.5f ? Title_ : Start; // both under the bare ground halfway
             if (s.title == Scene::TitleMenu) { menu = {Mode::Title, s.cursor, 5, s.at}; entry = s.cursor; }
         }
         else if (s.calendar || (scene == Calendar && linger)) scene = Calendar;
@@ -479,7 +499,14 @@ struct Module {
         try { Serve(); } catch (const std::exception&) {}
         if (menu.mode == before && menu.cursor != at) ticks = 0; // the line about the entry follows at once
         at = menu.cursor;
-        if (ticks++ % (view == Map ? 3 : 6) == 0) {
+        const bool before_full = !dash.veiled;
+        try { dash.Next(reader.ReadDash()); } catch (const std::exception&) {}
+        if (dash.veiled && before_full) ticks = 0;
+        const bool flooding = spill.Flooding();
+        try { const auto [in, out] = reader.ReadSpill(); spill.Next(in, out); } catch (const std::exception&) {}
+        if (flooding && !spill.Flooding()) ticks = 0;
+        // While the lines of the way into a battle thicken, or the results' circles grow, what lies under them stays as it is.
+        if ((dash.state != 2 || dash.veiled) && !spill.Flooding() && ticks++ % (view == Map ? 3 : 6) == 0) {
             try { last = Build(); failures = 0; }
             catch (const std::exception&) {
                 // A read torn by a scene change keeps the old values for half a second.
@@ -497,18 +524,26 @@ struct Module {
         if (view != Fight || menu.mode != Mode::None || clock - charged > 900 || std::ranges::none_of(foes, [](const Enemy& e) { return e.state.down; })) rush = 0;
         // The owner's words come first; the shop's own question about a purchase stays on the top screen, its answers belong to the goods.
         const bool trading = shop.kind >= 0 && !Said() && !(scene == Talking && quiet < 10) && scene != Loading && scene != Falling && (asked.options.empty() || shop.step == Shop::Confirm);
-        const int now = (slotted >= 0 || (stage.panel > 0 && stage.panel < 5)) && !Said() ? int(Saves) : trading ? int(Trading) + shop.kind : learn.open && asked.options.empty() && !Said() && scene != Talking && scene != Loading && scene != Falling ? int(Learn) : study.open && asked.options.empty() && !Said() && scene != Talking && scene != Loading && scene != Falling ? int(Velvet) : !asked.options.empty() ? int(Choose) : menu.mode == Mode::Town && !Said() && scene != Loading && scene != Falling ? int(Town) : inside.up && scene != Talking && scene != Loading && scene != Falling && view != Fight ? int(Camping) : scene >= 0 ? scene : study.card ? int(Cards) : stripes.First(shown == Camp) ? int(Camp) : rush > 1 && rush <= int(fighters.size()) ? int(AllOut) : inside.what && view != Fight ? int(Camping) : view;
-        if (now != shown) plain = (stage.panel && stage.panel < 5) || shown == Falling || now == Camp || stripes.Between() || !stripes.Over().empty() || (fade.white && cover > 0); // a page fades in from black: not under a white screen
+        int now = (slotted >= 0 || (stage.panel > 0 && stage.panel < 5)) && !Said() ? int(Saves) : trading ? int(Trading) + shop.kind : learn.open && asked.options.empty() && !Said() && scene != Talking && scene != Loading && scene != Falling ? int(Learn) : study.open && asked.options.empty() && !Said() && scene != Talking && scene != Loading && scene != Falling ? int(Velvet) : !asked.options.empty() ? int(Choose) : menu.mode == Mode::Town && !Said() && scene != Loading && scene != Falling ? int(Town) : inside.up && scene != Talking && scene != Loading && scene != Falling && view != Fight ? int(Camping) : scene >= 0 ? scene : study.card ? int(Cards) : stripes.First(shown == Camp) ? int(Camp) : rush > 1 && rush <= int(fighters.size()) ? int(AllOut) : inside.what && view != Fight ? int(Camping) : view;
+        // An answer that leads somewhere else: the page stays until the darkness that is on its way has closed.
+        held = shown == Choose && now == Home && fade.amount > 0 && !fade.opening && cover < 1;
+        if (held) now = Choose;
+        if (now != shown) plain = (stage.panel && stage.panel < 5) || shown == Falling || now == Camp || stripes.Between() || Turning() || dash.On() || spill.Glow() > 0 || stage.flash > 0 || !stripes.Over().empty() || (fade.white && cover > 0); // a page fades in from black: not under a white screen
         // The host turns the page when this number changes, and not for the first one it sees: Wait, the page it starts with, goes first.
         if (clock < 4) plain = true;
         live("ui.page", clock < 3 ? int(Wait) : now + (plain ? 32 : 0));
         Animate(now);
         Curtain(now);
         if (now == Saves) ShowSaves();
+        live("dash.on", dash.On()); live("dash.veil", dash.Veil()); live("dash.size", dash.Size());
+        live("flash", std::lround(stage.flash * 32));
+        live("spill.on", spill.Flooding()); live("spill.size", std::lround(spill.Radius() * 2.264f / 600 * 1000)); live("spill.glow", spill.Glow());
+        live("cut.on", spill.edge > Spill::Begins); live("cut.x", std::lround((spill.edge - Spill::Begins) * 2.264f) - 2320);
         Static();
         if (now == Calendar) ShowCalendar();
         if (now == AllOut) ShowRush();
         if (now == Falling) ShowTunnel();
+        if (now == Title_ || now == Start) ShowTurn();
         if (scene >= 0 || view == Wait) {
             const auto text = [&](const std::string& key, const std::string& v) { host.publish_text(host.userdata, key.c_str(), v.c_str()); };
             for (int i = 0; i < 4; ++i) live("star." + std::to_string(i), 800 + std::lround(250 * std::sin(clock * 0.045 + i * 1.7)));

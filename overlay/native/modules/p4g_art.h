@@ -26,6 +26,7 @@
 //   module:p4g:iris                      to tint: the lower edge of a round hole, radius 1200, centre 732 px above the picture
 //   module:p4g:row/<w>x<h>/<l|c|r|e>/<n.n.n>  sheet sprites side by side in a w x h picture; from 1000
 //                                        on they are the title screen's (data_e.cpk -> title/title.bin)
+#include <bit>
 #include <array>
 #include <ranges>
 #include "p3p_art.h"
@@ -308,6 +309,9 @@ public:
         if (uint32_t n{}; key.starts_with("next/") && p3p_art::Number(key.substr(5), 10, 8, n)) { Next(n, out); return true; }
         if (uint32_t n{}; key.starts_with("say/") && p3p_art::Number(key.substr(4), 10, 17, n)) { Window(n, out); return true; }
         if (key == "iris") { Iris(out); return true; }
+        if (key == "dash") { Dash(out); return true; }
+        if (key == "cut") { Cut(out); return true; }
+        if (uint32_t n{}; key.starts_with("ring/") && p3p_art::Number(key.substr(5), 10, 5, n)) return Ring(host, n, out);
         if (key == "disc") { Disc(out); return true; }
         if (key == "town/arc") { Arc(out); return true; }
         if (uint32_t n{}; key.starts_with("lines/") && p3p_art::Number(key.substr(6), 10, 3, n)) { Lines(float(n) / 4, out); return true; }
@@ -466,6 +470,29 @@ public:
                 std::copy_n(rgb, 3, to); to[3] = 255;
             }
     }
+    /// The lower part of one of the six outlines around the title's logo, white: 5 px to a line of the game's 544, the logo's middle 910 px from the
+    /// left and 175 px above the picture. Shapes of coloured corners and triangles, title.plg.
+    static bool Ring(const EdenDsmodHostApi& host, uint32_t n, Image& out) {
+        std::vector<uint8_t> plg;
+        if (!ReadMember(host, "title/title.bin", "title.plg", plg) || plg.size() < 0x1C) return false;
+        const auto u = [&](size_t at) -> uint32_t { return at + 2 <= plg.size() ? plg[at] | plg[at + 1] << 8 : 0; };
+        const auto u4 = [&](size_t at) { return u(at) | u(at + 2) << 16; };
+        if (n >= u(0x14)) return false;
+        size_t points = u4(0xC), corners = u4(0x10);
+        const size_t shape = u4(8) + n * 0x30;
+        for (size_t at = u4(8); at < shape; at += 0x30) { points += size_t(u(at + 8)) * 16; corners += size_t(u(at + 10)) * 2; }
+        constexpr uint32_t W = 1820, H = 580; constexpr float Px = 10; // drawn at twice the size for smooth edges
+        Image big{W * 2, H * 2, std::vector<uint8_t>(size_t(W) * H * 16)};
+        const auto at = [&](uint32_t i) -> Corner { return {W + Px * std::bit_cast<float>(u4(points + i * 16 + 4)), Px * std::bit_cast<float>(u4(points + i * 16 + 8)) - 350}; };
+        for (uint32_t i = 0; i + 2 < u(shape + 10); i += 3) Triangle(big, at(u(corners + i * 2)), at(u(corners + i * 2 + 2)), at(u(corners + i * 2 + 4)), {255, 255, 255});
+        out = {W, H, std::vector<uint8_t>(size_t(W) * H * 4, 255)};
+        for (size_t y = 0; y < H; ++y)
+            for (size_t x = 0; x < W; ++x) {
+                const uint8_t* a = &big.rgba[(y * 2 * W * 2 + x * 2) * 4 + 3];
+                out.rgba[(y * W + x) * 4 + 3] = uint8_t((a[0] + a[4] + a[W * 8] + a[W * 8 + 4]) / 4);
+            }
+        return true;
+    }
     static Image TunnelFrame(const std::vector<int16_t>& points, const std::vector<uint16_t>& corners) {
         static constexpr struct { float angle; uint8_t rgb[3]; } Layers[]{{4, {0x48, 0xBF, 0x76}}, {2, {0xBF, 0x83, 0x48}}, {-2, {0x48, 0x48, 0xBF}}, {0, {41, 41, 41}}}; // the game's order
         Image out = Sheet();
@@ -508,6 +535,29 @@ private:
         for (int y = 0; y < 2 * R; ++y)
             for (int x = 0; x < 2 * R; ++x)
                 out.rgba[(size_t(y) * 2 * R + x) * 4 + 3] = uint8_t(std::lround(255 * std::clamp(R - std::hypot(x + 0.5 - R, y + 0.5 - R), 0.0, 1.0)));
+    }
+    /// Lines rushing out of the middle of the top screen, 784 px above this one, below the bulging lower edge of the game's window.
+    /// shortcut: grey, whatever the dungeon's colours are; read the top picture back if they should match.
+    static void Dash(Image& out) {
+        constexpr int W = 1400, H = 1220, Above = 764;
+        out.w = W; out.h = H; out.rgba.resize(size_t(W) * H * 4);
+        for (int y = 0; y < H; ++y)
+            for (int x = 0; x < W; ++x) {
+                const float dx = float(x) + 0.5f - W / 2, dy = float(y) + 0.5f + Above, angle = std::atan2(dx, dy), far = std::hypot(dx, dy) / 400;
+                float light = 0;
+                for (int i = 1; i <= 7; ++i) light += std::sin(angle * float(i * i * 5 + 4) + float(i * i) * 2.4f + far * std::sin(float(i) * 1.7f)) / float(i + 1);
+                const auto grey = uint8_t(std::lround(std::clamp(46 + 34 * light, 8.0f, 130.0f)));
+                const float edge = 784 - 56 * (dx / 1089) * (dx / 1089); // the game's outline, 14 of 273 by 197 units
+                auto* to = &out.rgba[(size_t(y) * W + size_t(x)) * 4];
+                to[0] = to[1] = to[2] = grey; to[3] = uint8_t(std::lround(255 * std::clamp((dy - edge) / 3, 0.0f, 1.0f)));
+            }
+    }
+    /// The upper left of a diagonal, at half size: the results' black edge.
+    static void Cut(Image& out) {
+        constexpr int W = 1160, H = 540;
+        out.w = W; out.h = H; out.rgba.assign(size_t(W) * H * 4, 255);
+        for (int y = 0; y < H; ++y)
+            for (int x = 0; x < W; ++x) out.rgba[(size_t(y) * W + size_t(x)) * 4 + 3] = uint8_t(std::clamp(W - x - y, 0, 2) * 127.5f);
     }
     static void Iris(Image& out) {
         constexpr int W = 1900, H = 468, Above = 732;
