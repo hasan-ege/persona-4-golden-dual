@@ -10,7 +10,7 @@ namespace {
 using namespace p4g;
 constexpr char Build[] = "66B2B6D53549A6364A43F69E282E3882F4D7028E000000000000000000000000";
 constexpr u64 Title = UINT64_C(0x010062B01525C000);
-enum Page { Wait, Home, Forecast, Personas, Fight, Choose, Map, Title_, Start, Film, Loading, Camp, Talking, Idle, Calendar, AllOut, Falling, Result, Saves, Velvet, Cards, Camping, Town, Learn, Trading }; // the manifest's page order, Trading and on: the shops by kind
+enum Page { Wait, Home, Forecast, Personas, Fight, Choose, Map, Title_, Start, Film, Loading, Camp, Talking, Idle, Calendar, Falling, Result, Saves, Velvet, Cards, Camping, Town, Learn, Trading }; // the manifest's page order, Trading and on: the shops by kind
 constexpr int ForecastDays = 14;
 enum Hidden : u32 { HideDate = 1, HidePlace = 2, HideMap = 4, HideCommands = 8, HideChoice = 16, HideTitle = 32, HideCamp = 64, HideTalk = 128, HideShop = 256, HideSaves = 512, HideTown = 1024, HideVelvet = 2048, HideSystem = 4096 }; // bits tested by the load plan's hooks
 
@@ -107,9 +107,7 @@ struct Module {
     int answered{};            // samples since that choice closed
     int fallen{};              // samples since the battle was lost
     bool lost_battle{};
-    int rush{};                // how many fight in the All-Out Attack that is on
-    unsigned charged{};        // when its cut-in was last seen
-    std::vector<int> fighters; // who would
+    Charge rush;               // the cut-in of an All-Out Attack
     std::map<u64, float> places; // where the enemies stand, by unit: they run about while they attack
     explicit Module(const EdenDsmodHostApi& h) : host(h), font_host(h), reader(h) {}
 
@@ -202,7 +200,7 @@ struct Module {
         const auto quarters = std::lround(160 * std::sin(clock * 0.022));
         live("sway", (quarters + 400) / 4 - 100);
         host.publish_text(host.userdata, "lines", ("module:p4g:lines/" + std::to_string((quarters + 400) % 4)).c_str());
-        live("wave", -std::lround(std::fmod(clock * 0.0205 / 6.2831853, 1.0) * 360 * p4g_art::Zoom)); // the wave in the pause menu's stripe
+        live("wave", -std::lround(std::fmod(clock * 0.0205 / 6.2831853 + 293 / (360 * p4g_art::Zoom), 1.0) * 360 * p4g_art::Zoom)); // the wave in the pause menu's stripe
         // They are down while one page of the pause menu makes way for the next.
         raised += std::clamp((stripes.Over().empty() && !(stripes.move == 2 && stripes.chosen) && stripes.Exit() < 0 ? 1.0f : 0.0f) - raised, -0.12f, 0.04f);
         // Two waves over twelve columns, like an equaliser; each slides up from behind what it stands on.
@@ -245,8 +243,8 @@ struct Module {
         if (flat && steps && level > 0) live(("fade.step." + std::to_string(level)).c_str(), 1);
         live("fade.wipe", wipe); live("fade.at", std::lround(1240 * (f.opening ? 1 - shut : shut - 1)));
         // The game's circle around the middle of the top screen, carried on down here: this screen goes dark from its
-        // lower edge up before the circle closes there. A line of the game's 544 is 2.264 px here at the Thor's screen sizes.
-        const int64_t radius = std::lround((1 - shut) * ((1 - shut) * 400 + 600) * 2.264);
+        // lower edge up before the circle closes there. A line of the game's 544 is 2.33 px here.
+        const int64_t radius = std::lround((1 - shut) * ((1 - shut) * 400 + 600) * 2.33);
         live("fade.iris", iris); live("fade.size", radius * 1000 / 1200); live("fade.edge", radius);
     }
     bool Turning() const { return stage.title >= 0 && stage.turn > 0 && stage.turn < 1; }
@@ -259,7 +257,7 @@ struct Module {
         for (int i = 0; i < 6; ++i) {
             const auto p = "ring." + std::to_string(i); const float size = Outline(i, turn);
             live(p + ".on", (Turning() || (stage.turn >= 1 && past < 1)) && faint && size > 2.7f); // smaller ones do not reach this screen
-            live(p + ".size", std::lround(size * 2.264f / 5 * 1000)); live(p + ".hue", (stage.hue + i) % 6 * 4 + std::max(0, faint - 1));
+            live(p + ".size", std::lround(size * 2.33f / 5 * 1000)); live(p + ".hue", (stage.hue + i) % 6 * 4 + std::max(0, faint - 1));
         }
     }
     /// The game's way into its list of saved games: black, a yellow disc that grows, then the list.
@@ -271,6 +269,7 @@ struct Module {
         if (const int glow = opening && radius >= 2100 ? std::clamp(32 - (aged - 20) * 3, 0, 32) : 0) live(("save.glow." + std::to_string(glow)).c_str(), 1);
         live("save.list", !opening);
     }
+    int ready{}, rested{}; // the move made ready, and for how long it has been the next one
     /// The page that a page of the pause menu brings with it or takes away, and what comes next made ready.
     void Turn(int now) {
         const auto live = [&](const std::string& key, int64_t v) { host.publish_i64(host.userdata, key.c_str(), v); };
@@ -285,7 +284,9 @@ struct Module {
         live("way.near", open);
         if (!open) return;
         const int next = first || stripes.move == 2 || stripes.Entry() >= 0 && !over.empty() ? Reader::Stripes::In[inner] : Reader::Stripes::Out[inner];
-        for (int i = 0; i < 20; ++i) text("way." + std::to_string(i), Reader::Stripes::Over(next, i));
+        rested = next == ready ? rested + 1 : 0; ready = next;
+        // Only once the cursor rests: twenty pictures for every entry it passes held up the game.
+        for (int i = 0; rested > 12 && i < 20; ++i) text("way." + std::to_string(i), Reader::Stripes::Over(next, i));
         const auto front = art.Ahead(Reader::Stripes::In[inner], stripes.Entry() >= 0 ? stripes.at : 0);
         const bool flying = front.arrow && stripes.Entry() >= 0 && !over.empty();
         live("arrow.x", std::lround(front.way < 0 ? front.x - p4g_art::Moves::ArrowWide : front.x));
@@ -338,32 +339,25 @@ struct Module {
     void ShowTunnel() {
         const auto part = [&](const std::string& p, const Tunnel::Part& v) {
             host.publish_i64(host.userdata, p.c_str(), v.on);
-            host.publish_i64(host.userdata, (p + ".size").c_str(), std::lround(v.size * 1132)); // 4.528 pixels here to a unit, four in the picture
+            host.publish_i64(host.userdata, (p + ".size").c_str(), std::lround(v.size * 1165)); // 4.66 pixels here to a unit, four in the picture
             host.publish_f64(host.userdata, (p + ".angle").c_str(), v.angle);
         };
         host.publish_i64(host.userdata, "fall.ground", stage.tunnel.Ground());
         part("fall.light", stage.tunnel.Light());
         for (int i = 0; i < Tunnel::Frames; ++i) part("fall." + std::to_string(i), stage.tunnel.Frame(i));
     }
-    static std::string Panel(size_t slot, size_t n, int id, bool summer) {
-        return "module:p4g:rush/" + std::to_string(slot) + "of" + std::to_string(n) + "/" + std::to_string(id) + (summer ? "S" : "W");
-    }
-    /// The All-Out Attack: a panel for everyone in it shoots in, from above and below in turn, and shakes while they strike.
+    static std::string Panel(size_t slot, size_t n) { return "module:p4g:rush/" + std::to_string(slot) + "of" + std::to_string(n); }
+    /// The All-Out Attack: what lies behind the top screen's portraits comes and goes through this screen too.
     void ShowRush() {
         const auto live = [&](const std::string& key, int64_t v) { host.publish_i64(host.userdata, key.c_str(), v); };
-        const int in = int(clock - entered);
-        const size_t n = size_t(rush);
-        live("rush.n" + std::to_string(n), 1);
-        for (size_t i = 0; i < n; ++i) {
-            const auto p = "rush." + std::to_string(i);
-            const float left = 1 - std::clamp(float(in - 4 * int(i)) / 9, 0.0f, 1.0f), away = left * left * left; // of the way still to go
-            const bool there = in > 4 * int(n) + 9;
-            host.publish_text(host.userdata, p.c_str(), Panel(i, n, fighters[i], summer).c_str());
-            live(p + ".x", there ? std::lround(7 * std::sin(clock * 1.9 + double(i) * 2.1)) : 0);
-            live(p + ".y", std::lround((i % 2 ? 1100 : -1100) * away) + (there ? std::lround(9 * std::sin(clock * 2.3 + double(i) * 1.3)) : 0));
+        for (int i = 0; i < 4; ++i) {
+            const auto p = "rush." + std::to_string(i); const bool on = rush.On() && i < rush.count;
+            live(p + ".on", on);
+            if (!on) continue;
+            host.publish_text(host.userdata, p.c_str(), Panel(size_t(i), size_t(rush.count)).c_str());
+            live(p + ".y", std::lround(rush.Away(i) * 1080));
         }
     }
-    bool summer{};
     /// The month around the change of day: the mark moves from the day that ends to the one that begins.
     void ShowCalendar() {
         const auto I = [&](const std::string& key, int64_t v) { host.publish_i64(host.userdata, key.c_str(), v); };
@@ -521,11 +515,11 @@ struct Module {
              (Told() ? HideTalk : 0) | (!unread ? HideChoice : 0) | (inside.strange ? 0 : HideSystem) | HideCamp); // the last three and the battle's menu armed beforehand, or they would flash while they open
         const auto live = [&](const std::string& key, int64_t v) { host.publish_i64(host.userdata, key.c_str(), v); };
         // From the cut-in until the blow lands and nobody is down any more.
-        try { if (const int n = view == Fight ? reader.Rush() : 0) { rush = std::max(rush, n); charged = clock; } } catch (const std::exception&) {}
-        if (view != Fight || menu.mode != Mode::None || clock - charged > 900 || std::ranges::none_of(foes, [](const Enemy& e) { return e.state.down; })) rush = 0;
+        { int panels = 0; try { if (view == Fight) panels = reader.Rush(); } catch (const std::exception&) {} rush.Next(panels); }
+        if (view != Fight) rush = {};
         // The owner's words come first; the shop's own question about a purchase stays on the top screen, its answers belong to the goods.
         const bool trading = shop.kind >= 0 && !Said() && !(scene == Talking && quiet < 10) && scene != Loading && scene != Falling && (asked.options.empty() || shop.step == Shop::Confirm);
-        int now = (slotted >= 0 || (stage.panel > 0 && stage.panel < 5)) && !Said() ? int(Saves) : trading ? int(Trading) + shop.kind : learn.open && asked.options.empty() && !Said() && scene != Talking && scene != Loading && scene != Falling ? int(Learn) : study.open && asked.options.empty() && !Said() && scene != Talking && scene != Loading && scene != Falling ? int(Velvet) : !asked.options.empty() ? int(Choose) : menu.mode == Mode::Town && !Said() && scene != Loading && scene != Falling ? int(Town) : inside.up && scene != Talking && scene != Loading && scene != Falling && view != Fight ? int(Camping) : scene >= 0 ? scene : study.card ? int(Cards) : stripes.First(shown == Camp) ? int(Camp) : rush > 1 && rush <= int(fighters.size()) ? int(AllOut) : inside.what && view != Fight ? int(Camping) : view;
+        int now = (slotted >= 0 || (stage.panel > 0 && stage.panel < 5)) && !Said() ? int(Saves) : trading ? int(Trading) + shop.kind : learn.open && asked.options.empty() && !Said() && scene != Talking && scene != Loading && scene != Falling ? int(Learn) : study.open && asked.options.empty() && !Said() && scene != Talking && scene != Loading && scene != Falling ? int(Velvet) : !asked.options.empty() ? int(Choose) : menu.mode == Mode::Town && !Said() && scene != Loading && scene != Falling ? int(Town) : inside.up && scene != Talking && scene != Loading && scene != Falling && view != Fight ? int(Camping) : scene >= 0 ? scene : study.card ? int(Cards) : stripes.First(shown == Camp) ? int(Camp) : inside.what && view != Fight ? int(Camping) : view;
         // An answer that leads somewhere else: the page stays until the darkness that is on its way has closed.
         held = shown == Choose && now == Home && fade.amount > 0 && !fade.opening && cover < 1;
         if (held) now = Choose;
@@ -541,11 +535,11 @@ struct Module {
         for (size_t i = 0; i < Strip::Shown; ++i) live("turn." + std::to_string(i) + ".x", std::lround(strip.away[i] * 170));
         live("turn.gone.x", std::lround((strip.left - 1) * 200));
         live("flash", std::lround(stage.flash * 32));
-        live("spill.on", spill.Flooding()); live("spill.size", std::lround(spill.Radius() * 2.264f / 600 * 1000)); live("spill.glow", spill.Glow());
-        live("cut.on", spill.edge > Spill::Begins); live("cut.x", std::lround((spill.edge - Spill::Begins) * 2.264f) - 2320);
+        live("spill.on", spill.Flooding()); live("spill.size", std::lround(spill.Radius() * 2.33f / 600 * 1000)); live("spill.glow", spill.Glow());
+        live("cut.on", spill.edge > Spill::Begins); live("cut.x", std::lround((spill.edge - Spill::Begins) * 2.33f) - 2320);
         Static();
         if (now == Calendar) ShowCalendar();
-        if (now == AllOut) ShowRush();
+        if (now == Fight) ShowRush();
         if (now == Falling) ShowTunnel();
         if (now == Title_ || now == Start) ShowTurn();
         if (scene >= 0 || view == Wait) {
@@ -818,8 +812,9 @@ struct Module {
             for (size_t i = 0; i < std::min<size_t>(spoils.party.size(), 4); ++i) {
                 const auto p = "won." + std::to_string(i); const auto& a = spoils.party[i];
                 growth(p, a); T(p + ".pic", "module:p4g:persona/" + std::to_string(a.persona) + "/96x96");
-                T(p + ".hp", "HP " + std::to_string(a.hp) + " / " + std::to_string(a.most)); I(p + ".hp.bar", a.hp * 1000 / std::max(a.most, 1));
-                T(p + ".sp", "SP " + std::to_string(a.sp) + " / " + std::to_string(a.most_sp)); I(p + ".sp.bar", a.sp * 1000 / std::max(a.most_sp, 1));
+                const auto of = [](int most) { return most ? " / " + std::to_string(most) : std::string(); }; // not known: a boss fight before any HP panel was up
+                T(p + ".hp", "HP " + std::to_string(a.hp) + of(a.most)); I(p + ".hp.bar", a.hp * 1000 / std::max(a.most, 1));
+                T(p + ".sp", "SP " + std::to_string(a.sp) + of(a.most_sp)); I(p + ".sp.bar", a.sp * 1000 / std::max(a.most_sp, 1));
             }
             I("grew.y", (int64_t(std::min<size_t>(spoils.party.size(), 4)) - 4) * 102);
             for (size_t i = 0; i < spoils.stock.size(); ++i) growth("grew." + std::to_string(i), spoils.stock[i]);
@@ -828,14 +823,10 @@ struct Module {
         foes = b.enemies; friends = b.allies;
         if (b.active) {
             view = Fight;
-            fighters.clear();
-            for (const auto& a : b.allies) if (a.hp && !a.down) fighters.push_back(a.id);
-            if (fighters.size() > 4) fighters.resize(4);
-            const int month = ToDate(s.day).month;
-            summer = month >= 6 && month <= 9;
-            // The panels are fetched as soon as someone is down: the attack itself leaves no time for that.
-            if (fighters.size() > 1 && std::ranges::any_of(b.enemies, [](const Enemy& e) { return e.state.down; }))
-                for (size_t i = 0; i < fighters.size(); ++i) { I("rush." + std::to_string(i) + ".near", 1); T("rush." + std::to_string(i), Panel(i, fighters.size(), fighters[i], summer)); }
+            // The planes are fetched as soon as someone is down: the attack itself leaves no time for that.
+            const size_t able = std::min<size_t>(4, size_t(std::ranges::count_if(b.allies, [](const Ally& a) { return a.hp && !a.down; })));
+            if (able > 1 && std::ranges::any_of(b.enemies, [](const Enemy& e) { return e.state.down; }))
+                for (size_t i = 0; i < able; ++i) { I("rush." + std::to_string(i) + ".near", 1); T("rush." + std::to_string(i), Panel(i, able)); }
             const bool foe = menu.mode != Mode::Personas && !b.enemies.empty(); // nobody's turn once the last one has fallen
             I("foe.on", foe);
             strip.Next(foe ? b.order : std::vector<struct Turn>{});

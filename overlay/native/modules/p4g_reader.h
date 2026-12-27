@@ -323,10 +323,26 @@ struct Tunnel {
     Part Frame(int i) const {
         static constexpr float Size[Frames]{1.4286f, 0.75f, 0.55f, 0.315f, 0.1386f, 0.0983f, 0.0639f, 0.0415f, 0.0249f, 0.0249f, 0.0149f, 0.0063f, 0.0038f, 0.0024f, 0.0015f, 0.001f, 0.0006f, 0.0003f};
         const float size = Size[i] * grow;
-        return {state == 1 && turn <= 140 && size > 1.2f && size < 7, size, turn - 116 + (i == 0 ? -40.0f : i == 1 ? -55.0f : i < 9 ? -40.0f : 0.0f)};
+        return {state == 1 && turn <= 140 && size > 1.2f && size < 7.4f, size, turn - 116 + (i == 0 ? -40.0f : i == 1 ? -55.0f : i < 9 ? -40.0f : 0.0f)};
     }
     /// 0 black, then 24 steps from grey to white; white again once it is over, for as long as the page stays.
     int Ground() const { return state == 2 || state < 0 ? 24 : state != 1 || at <= 40 ? 0 : 1 + int(23 * std::clamp((at - 40) / 93, 0.0f, 1.0f)); }
+};
+/// The All-Out Attack's cut-in: every member's plane of colour runs through both screens, up and down in turn; `in` and `out` in steps of 1/60 s.
+struct Charge {
+    int count{}, in{}, out{};
+    static constexpr int Comes = 10, Rests = 20, Over = 12; // measured from the end of the question: they come 7 to 14 steps after it
+    void Next(int panels) {
+        if (!panels && (!count || out > Over)) { *this = {}; return; }
+        count = std::max(count, panels); ++in;
+        if (out || panels < count) ++out; // shortcut: the game frees the panels some 7 steps after they start to leave; find its own counter if that shows
+    }
+    bool On() const { return count > 1 && in > Comes && out <= Over; }
+    /// How far member i's plane is from its place, in heights of this screen, down is positive.
+    float Away(int i) const {
+        const float left = 1 - std::clamp(float(in - Comes) / (Rests - Comes), 0.0f, 1.0f), gone = float(out) / Over;
+        return (i % 2 ? -1.0f : 1.0f) * (out ? -gone * gone : left * left);
+    }
 };
 /// A flat shape of triangles, in the game's 1/4096 units.
 struct Mesh { std::vector<int16_t> points; std::vector<u16> corners; };
@@ -359,14 +375,14 @@ struct Dash {
     bool On() const { return state == 2 || (veiled && open < Past); }
     /// How dark it is, 0 to 8.
     int Veil() const { return veiled ? 8 : std::clamp(blur / 4, 0, 8); }
-    /// Where the window's lower edge is, in thousandths of its way to the upper edge of this screen: 560 of the game's 544 lines from the
+    /// Where the window's lower edge is, in thousandths of 784 px from the top screen's middle, 927 px above this screen: 560 of the game's 544 lines from the
     /// middle at the 30th step. Before that the black picture rests a little higher, with the edge out of sight.
-    int Size() const { return std::max(950, int(std::lround(open / 30 * 560 * 2.264f / 784 * 1000))); }
+    int Size() const { return std::max(1100, int(std::lround(open / 30 * 560 * 2.33f / 784 * 1000))); }
 };
 /// The battle's results: two yellow circles run over the top screen (`in`, half a step a frame), a black edge at 45 degrees cuts them off (`out`).
 struct Spill {
     float in{}, out{}, edge{}; // `edge`: x + y of the black edge in the game's 960 by 544, which runs on down here
-    static constexpr float Covered = 11, Begins = 825, Ends = 1850; // where the edge comes into this screen and leaves it
+    static constexpr float Covered = 11, Begins = 888, Ends = 1885; // where the edge comes into this screen and leaves it
     void Next(float inward, float outward) {
         in = inward; out = outward;
         edge = out > 0 ? 141.4f * (out + 0.5f) : edge > 0 && edge < Ends ? edge + 70.7f : 0;
@@ -389,9 +405,9 @@ struct Scene {
     std::array<float, 4> bands{}; // its rolling bands, in the game's 544 lines
 };
 /// The list of saved games opens with a yellow disc on black: its radius on this screen `n` samples after the start.
-/// Measured on the top screen, 1.65 n^2 at 640 px across. Its middle stays up there, 632 px above this screen: it comes in with the 11th
+/// Measured on the top screen, 1.65 n^2 at 640 px across. Its middle stays up there, 770 px above this screen: it comes in with the 12th
 /// and has covered everything, 2089 px away, by the 20th.
-inline int DiscAt(int n) { return n <= 0 ? 0 : int(std::lround(5.6 * n * n)); }
+inline int DiscAt(int n) { return n <= 0 ? 0 : int(std::lround(5.767 * n * n)); }
 /// How dark that list is `n` samples after it starts to close; measured too.
 inline float ShutAt(int n) { const float left = std::clamp(1 - float(n) / 30, 0.0f, 1.0f); return 1 - left * std::sin(left * 1.5707963f); }
 /// How far the game has blacked out the top screen, and in which of its three shapes.
@@ -567,7 +583,7 @@ public:
     Battle ReadBattle(const Snapshot& hero) const {
         Battle b;
         const u64 work = Get<u64>(Pointer(Main(0x880528)));
-        if (!work) return b;
+        if (!work) { Crew(); return b; }
         b.active = true;
         if (!Get<u64>(work + 0x1C0) && Task("battle_result")) { b.over = true; return b; }
         // The unit list: every action holds its unit, and the unit its status record.
@@ -590,11 +606,11 @@ public:
             b.enemies.push_back(std::move(e));
         }
         // The unit list has the newest first; the HP panel has the party's order, but is not there in every fight.
-        const auto party = Party();
-        const auto place = [&](int id) { size_t i = 0; while (i < party.size() && party[i].first != id) ++i; return i; };
+        const auto party = Crew();
+        const auto place = [&](int id) { size_t i = 0; while (i < party.size() && party[i].id != id) ++i; return i; };
         std::ranges::reverse(b.allies);
         std::stable_sort(b.allies.begin(), b.allies.end(), [&](const Ally& x, const Ally& y) { return place(x.id) < place(y.id); });
-        for (auto& a : b.allies) if (place(a.id) < party.size()) a.most = party[place(a.id)].second;
+        for (auto& a : b.allies) if (place(a.id) < party.size()) a.most = party[place(a.id)].most;
         // Extra turns (+0x3F8) come before the round order (+0x398); each holds 12 actions.
         std::vector<Unit> order; std::vector<u64> acts; size_t round{}; u64 lead{};
         for (const u64 list : {u64(0x3F8), u64(0x398)}) {
@@ -632,14 +648,12 @@ public:
         const auto w = Memory(work, 0x740);
         const auto grown = [&](Spoil s, u64 exp, int gain, auto needs) { s.gain = gain; s.now = Grow(s.level, int64_t(exp) + gain, needs); return s; };
         Spoils all;
-        const u64 panel = Task("cmpPartyPanelDraw");
-        if (!panel) return {};
-        const auto rows = Memory(panel, 4 * 0x48), stock = Memory(Main(Stock), 4 + 12 * 0x30);
-        for (size_t at = 0; at < rows.size(); at += 0x48) {
-            const int id = At<u16>(rows, at + 0x3A);
-            if (!At<u16>(rows, at + 0x30) || id < 1 || id > 8) continue;
+        std::vector<int> paid{1};
+        for (size_t k = 0; k < 4; ++k) if (const int id = At<u16>(w, 0x70E + k * 2); id > 1 && id <= 8) paid.push_back(id);
+        const auto stock = Memory(Main(Stock), 4 + 12 * 0x30);
+        for (const auto& [id, hp, most, sp, most_sp] : Crew(paid)) {
             const auto m = Memory(Main(Members) + u64(id - 1) * 0x84, 0x84);
-            Spoil s{Name(Unit{false, id}), 0, 0, At<u16>(rows, at + 0x32), At<u16>(rows, at + 0x34), At<u16>(rows, at + 0x36), At<u16>(rows, at + 0x38)};
+            Spoil s{Name(Unit{false, id}), 0, 0, hp, most, sp, most_sp};
             if (id == 1) {
                 s.persona = At<u16>(stock, 4 + std::min<size_t>(At<u16>(stock, 0), 11) * 0x30 + 2); s.level = At<u16>(m, 6);
                 all.party.push_back(grown(s, At<u32>(m, 0x40), At<int>(w, 0x78), [&](int level) { return Get<int>(Pointer(Main(0x880988)) + u64(level - 1) * 4); }));
@@ -1124,33 +1138,43 @@ public:
         return {};
     }
     /// The party as its panel has it, top to bottom; the player alone where the panel is not up.
-    std::vector<Spoil> Fellows() const {
-        std::vector<Spoil> all;
-        if (const u64 panel = Task("cmpPartyPanelDraw")) {
-            const auto rows = Memory(panel, 4 * 0x48);
-            for (size_t at = 0; at < rows.size(); at += 0x48)
-                if (const int id = At<u16>(rows, at + 0x3A); At<u16>(rows, at + 0x30) && id >= 1 && id <= 8)
-                    all.push_back({People[id], 0, 0, At<u16>(rows, at + 0x32), At<u16>(rows, at + 0x34), At<u16>(rows, at + 0x36), At<u16>(rows, at + 0x38)});
+    /// A member's row in the HP panel.
+    struct Fellow { int id{}, hp{}, most{}, sp{}, most_sp{}; };
+    static std::vector<Fellow> Rows(const std::vector<u8>& panel) {
+        std::vector<Fellow> all;
+        for (size_t at = 0; at + 0x48 <= panel.size(); at += 0x48)
+            if (const int id = At<u16>(panel, at + 0x3A); At<u16>(panel, at + 0x30) && id >= 1 && id <= 8)
+                all.push_back({id, At<u16>(panel, at + 0x32), At<u16>(panel, at + 0x34), At<u16>(panel, at + 0x36), At<u16>(panel, at + 0x38)});
+        return all;
+    }
+    /// A member while there is no panel: the most is what the panel last said (0: it never did), a level gained since may have raised it.
+    static Fellow Without(const std::vector<Fellow>& last, int id, int hp, int sp) {
+        Fellow f{id, hp, 0, sp, 0};
+        for (const auto& l : last) if (l.id == id) { f.most = l.most ? std::max(l.most, hp) : 0; f.most_sp = l.most_sp ? std::max(l.most_sp, sp) : 0; }
+        return f;
+    }
+    /// The party in its order. Boss fights have no panel: then as it was last, with the members' own HP and SP; `else_` if it never was.
+    std::vector<Fellow> Crew(const std::vector<int>& else_ = {}) const {
+        if (const u64 panel = Task("cmpPartyPanelDraw"))
+            if (auto rows = Rows(Memory(panel, 4 * 0x48)); !rows.empty()) return crew_ = rows;
+        std::vector<int> ids; for (const auto& f : crew_) ids.push_back(f.id);
+        std::vector<Fellow> all;
+        for (const int id : ids.empty() ? else_ : ids) {
+            const auto m = Memory(Main(Members) + u64(id - 1) * 0x84, 0x84);
+            all.push_back(Without(crew_, id, At<u16>(m, 8), At<u16>(m, 10)));
         }
         return all;
     }
-    /// The party and everyone's maximum HP as the game's own HP panel has them, top to bottom; empty if it is not up.
-    std::vector<std::pair<int, int>> Party() const {
-        std::vector<std::pair<int, int>> out;
-        const u64 panel = Task("cmpPartyPanelDraw");
-        if (!panel) return out;
-        const auto rows = Memory(panel, 4 * 0x48);
-        for (size_t at = 0; at < rows.size(); at += 0x48) if (At<u16>(rows, at + 0x30)) out.push_back({At<u16>(rows, at + 0x3A), At<u16>(rows, at + 0x34)});
-        return out;
+    std::vector<Spoil> Fellows() const {
+        std::vector<Spoil> all;
+        if (Task("cmpPartyPanelDraw")) for (const auto& f : Crew()) all.push_back({People[f.id], 0, 0, f.hp, f.most, f.sp, f.most_sp});
+        return all;
     }
+    /// The party and everyone's maximum HP as the game's own HP panel has them, top to bottom; empty if it is not up.
     /// A member's maximum HP: from the game's HP panel, or as it was there last; never less than `hp`, what they have now.
-    int MaxHp(int id, int hp) {
-        if (const u64 panel = Task("cmpPartyPanelDraw")) {
-            const auto rows = Memory(panel, 4 * 0x48);
-            for (size_t at = 0; at < rows.size(); at += 0x48)
-                if (const u16 who = At<u16>(rows, at + 0x3A), most = At<u16>(rows, at + 0x34); who >= 1 && who < most_.size() && most && most <= 999) most_[who] = most;
-        }
-        return id >= 1 && size_t(id) < most_.size() ? std::max(most_[size_t(id)], hp) : hp;
+    int MaxHp(int id, int hp) const {
+        for (const auto& f : Crew()) if (f.id == id) return std::max(f.most, hp);
+        return hp;
     }
     /// Whose orders are being changed: the row of the list under the orders, 0 = everyone.
     int OrdersFor() const { return Get<u16>(Task("battle_panel") + 0x684); }
@@ -1408,7 +1432,7 @@ private:
         if (end == raw.end() || std::any_of(raw.begin(), end, [](u8 c) { return c < 32 || c > 126; })) return {};
         return {raw.begin(), end};
     }
-    std::array<int, 9> most_{};
+    mutable std::vector<Fellow> crew_; // the HP panel's rows when it was last up
     static constexpr u64 Members = 0x4A1C6AC, Stock = 0x4A1C468;
     struct Unit { bool enemy{}; int id{}, hp{}, sp{}, orders{}; bool mute{}; };
     u64 Main(u64 offset) const { return host.main_base + offset; }

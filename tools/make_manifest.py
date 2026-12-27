@@ -221,7 +221,7 @@ choose=[*zemin(None,[1080],430),YUZ,GOZ,*SOZ,
 talk=[*zemin(None,[1080],430),YUZ,GOZ,*SOZ,pic(1136,239,62,62,'say.ring',need_bind='say.ringing'),tus(0,0,1240,1080,'a')]
 # pause menu: the game's own lettering, the chosen entry large
 # the top screen's wide stripe (its pixels 285 to 659) goes on in line; the wave runs up in it
-kamp=[*zemin(None,[1080]),*[{'type':'image','rect':[12+x,0,w,h],'src':'module:p4g:stripe/'+n,'tint':B,'need_bind':'camp.still',**k} for n,x,w,h,k in(('base',0,642,1080,{}),('wave',151,266,1697,dict(y_bind='wave')),('shade',151,266,1080,{}))],
+kamp=[*zemin(None,[1080]),*[{'type':'image','rect':[x-11,0,w,h],'src':'module:p4g:stripe/'+n,'tint':B,'need_bind':'camp.still',**k} for n,x,w,h,k in(('base',0,655,1080,{}),('wave',154,271,1709,dict(y_bind='wave')),('shade',154,271,1080,{}))],
  {'type':'image','rect':[0,0,1240,1080],'src_bind':'camp.sweep','tint':B,'need_bind':'camp.moving'}] # on their way in and out: in step with the game's own
 for i in range(8):
     y=46+i*124; n=f'camp.{i}'
@@ -229,13 +229,13 @@ for i in range(8):
 kamp+=[{'type':'image','rect':[0,0,1,1],'src_bind':f'camp.{i}.{n}','tint':'#01FFFFFF','need_bind':'camp.moving'} for i in range(8) for n in('small','large')] # loaded before the entries take their places
 idle=[*zemin('idle',[1080],70),star(0,1080,200,220),star(1,1090,900,170),star(2,450,150,100),pic(300,200,640,640,'static')] # settings, saves, name entry: the menu stays on the top screen
 start=[*idle,tus(0,0,1240,1080,'a')]
-# between the title's two pages the ground above turns from yellow to blue, and the six outlines of the logo grow down into this screen (the logo's middle is 920 px above it)
+# between the title's two pages the ground above turns from yellow to blue, and the six outlines of the logo grow down into this screen (the logo's middle is 1066 px above it)
 def donus(sayfa,ters):
     c=[f'#{255*min(10,20-i if ters else i)//10:02X}{255-175*i//20:02X}{238-238*i//20:02X}{42+213*i//20:02X}' for i in range(21)]
     sayfa+=[box(0,0,1240,1080,'#00000000',need_bind='turn.on',tint_bind='turn.at',tint_colors=c)]
     for i in range(5,-1,-1):
         halka=dict(type='image',src=f'module:p4g:ring/{i}')
-        sayfa+=[{**halka,'rect':[0,0,1,1],'tint':'#01FFFFFF'},{**halka,'rect':[-329,-745,1820,580],'pivot':[910,-175],'tint':'#00FFFFFF','need_bind':f'ring.{i}.on','scale_bind':f'ring.{i}.size','tint_bind':f'ring.{i}.hue',
+        sayfa+=[{**halka,'rect':[0,0,1,1],'tint':'#01FFFFFF'},{**halka,'rect':[-340,-891,1820,580],'pivot':[910,-175],'tint':'#00FFFFFF','need_bind':f'ring.{i}.on','scale_bind':f'ring.{i}.size','tint_bind':f'ring.{i}.hue',
             'tint_colors':[f'#{a}{r}' for r in('007FFF','4AFF00','FF9607','50FFF2','FF0000','FFFFFF') for a in('40','80','C0','FF')]}]
 donus(title,True); donus(start,False)
 start.append(box(0,0,1240,1080,'#00000000',need_bind='flash',tint_bind='flash',tint_colors=[f'#{i*255//32:02X}FFFFFF' for i in range(33)]))
@@ -245,15 +245,10 @@ for c in range(7):
     renk={0:'#FFB45A5A',6:'#FF5A7D96'}.get(c,'#FF8C8C8C'); x=350+c*124; ry=dict(repeat=6,repeat_dy=155); p=f'cal.{c}.{{i}}'
     cal+=[spr(x+17,70,90,34,str(170+c),renk,'c'),{**pic(x+4,146,116,36,p+'.num',renk,need_bind=p+'.on',hide_bind=p+'.now',hide_eq=1),**ry},{**pic(x+4,146,116,36,p+'.num',K,need_bind=p+'.now'),**ry},
           {**pic(x+22,196,80,80,p+'.sky',need_bind=p+'.on'),**ry}]
-# All-Out Attack: a slanted panel each
-hucum=[box(0,0,1240,1080,'#FF0C0C0C')]
-for n in(2,3,4):
-    w=1240//n
-    hucum+=[pic(i*w-60,-12,w+120,1104,f'rush.{i}',need_bind=f'rush.n{n}',x_bind=f'rush.{i}.x',y_bind=f'rush.{i}.y') for i in range(n)]
-# the tilted frames on the way into a dungeon, in the game's order; their centre is on the top screen, 789 px above this one
+# the tilted frames on the way into a dungeon, in the game's order; their centre is on the top screen, 931 px above this one
 # each frame's bounds and empty middle in its 1152x816 picture: four strips, so that the middle costs nothing
 CERCEVE=(((239, 42, 985, 736), (393, 228, 790, 613)), ((240, 43, 960, 734), (414, 252, 688, 517)), ((246, 46, 989, 745), (453, 288, 715, 541)), ((239, 42, 982, 727), (387, 228, 781, 607)), ((234, 40, 1100, 742), (396, 231, 886, 604)), ((232, 38, 1010, 730), (375, 219, 805, 622)), ((240, 37, 1048, 761), (426, 258, 916, 670)), ((243, 40, 1030, 760), (345, 189, 862, 646)), ((243, 42, 1104, 737), (354, 147, 847, 613)))
-def halka(n,b,r=(0,0,1152,816),**k): return {'type':'image','rect':[-26+r[0],-1197+r[1],r[2]-r[0],r[3]-r[1]],'pivot':[576-r[0],408-r[1]],'src_rect':[(v+.25)/t for v,t in zip(r,(1152,816)*2)] if r[2]<1152 else [0,0,1,1],
+def halka(n,b,r=(0,0,1152,816),**k): return {'type':'image','rect':[-38+r[0],-1339+r[1],r[2]-r[0],r[3]-r[1]],'pivot':[576-r[0],408-r[1]],'src_rect':[(v+.25)/t for v,t in zip(r,(1152,816)*2)] if r[2]<1152 else [0,0,1,1],
  'src':f'module:p4g:tunnel/{n}','need_bind':b,'scale_bind':b+'.size','rotate_bind':b+'.angle',**k}
 def seritler(n): (x0,y0,x1,y1),(a,b,c,d)=CERCEVE[n]; return (x0,y0,x1,b),(x0,b,a,d),(c,b,x1,d),(x0,d,x1,y1)
 tunel=[box(0,0,1240,1080,'#FF000000',tint_bind='fall.ground',tint_colors=['#FF000000',*('#FF'+f'{163+i*4:02X}'*3 for i in range(24))]),
@@ -328,8 +323,8 @@ kayitlar=[bg('menu'),{**box(0,114,1240,142,'#F0141414',need_bind='slot.{i}.sel')
  {**lab(190,184,60,7,B,640,bind_text='slot.{i}.place',**g),**r},{**lab(1204,184,60,6,B,360,bind_text='slot.{i}.who',align='right',**g),**r},
  {**box(0,110,1240,150,'#00000000',on_tap='slot',payload='{i}'),**r},card(-14,18,760,78,'#FF2A2A2E'),lab(40,18,78,8,Y,680,text='Saved data'),card(940,18,280,78,'#FF2A2A2E'),lab(1080,18,78,7,B,align='center',text='Back'),box(920,0,320,108,'#00000000',on_tap='back')]
 kayitlar[1:]=[{**w,'anim':{'group':'save.list','bind':'save.list','from':'fade','ms':130,'easing':'linear','box':[0,0,1240,1080]}} for w in kayitlar[1:]]
-# the game's way in: on black a yellow disc grows out of its place on the top screen, 632 px above this one, then the plain yellow turns into the page's ground
-kayitlar+=[box(0,0,1240,1080,'#FF000000',need_bind='save.open'),{'type':'image','rect':[-556,-1232,1200,1200],'pivot':[600,600],'src':'module:p4g:disc','tint':'#FFFFED11','need_bind':'save.open','scale_bind':'save.disc'},
+# the game's way in: on black a yellow disc grows out of its place on the top screen, 770 px above this one, then the plain yellow turns into the page's ground
+kayitlar+=[box(0,0,1240,1080,'#FF000000',need_bind='save.open'),{'type':'image','rect':[-583,-1370,1200,1200],'pivot':[600,600],'src':'module:p4g:disc','tint':'#FFFFED11','need_bind':'save.open','scale_bind':'save.disc'},
  *[{'type':'rect','rect':[0,0,1240,1080],'color':'#00000000','bg':f'#{i*255//32:02X}FFED11','need_bind':f'save.glow.{i}'} for i in range(1,33)]]
 # the page of the Persona chosen in the list, or on the card, on the top screen
 def kisi(vurgu,plaka,cizgi,bar):
@@ -414,30 +409,34 @@ for r in range(8):
     y=48+r*123; x=kenar(y+61); n=f'town.{r}'
     sehir+=[box(x+26,y+16,1240-x-26,92,'#FFFFFF81',need_bind=n+'.on'),pic(x+66,y+31,600,64,n+'.name','#FFB84800',need_bind=n+'.on'),
      box(x-46,y,1240-x+46,123,'#FF2D2D2D',need_bind=n+'.sel'),pic(x+66,y+31,600,64,n+'.name',need_bind=n+'.sel'),box(0,y,1240,123,'#00000000',on_tap=n)]
-pages=[('wait',wait),('home',home),('forecast',fc),('persona',per),('battle',fight),('choice',choose),('map',harita),('title',title),('start',start),('film',film),('loading',load),('camp',kamp),('talk',talk),('idle',idle),('calendar',cal),('rush',hucum),('tunnel',tunel),('result',sonuc),('saves',kayitlar),('velvet',velvet),('cards',kartlar),('inside',ic),('town',sehir),('learn',ogren),('armory',silah),('pharmacy',eczane),('books',kitap),('market',manav),('trade',takas),('costume',kiyafet)]
+pages=[('wait',wait),('home',home),('forecast',fc),('persona',per),('battle',fight),('choice',choose),('map',harita),('title',title),('start',start),('film',film),('loading',load),('camp',kamp),('talk',talk),('idle',idle),('calendar',cal),('tunnel',tunel),('result',sonuc),('saves',kayitlar),('velvet',velvet),('cards',kartlar),('inside',ic),('town',sehir),('learn',ogren),('armory',silah),('pharmacy',eczane),('books',kitap),('market',manav),('trade',takas),('costume',kiyafet)]
 # 60 Hz: the runtime draws every sample only while a group slides, so an invisible 1 px group never arrives
 for n,W in pages: x={'home':700,'talk':550,'choice':550,'camp':300}.get(n,0); W.append(box(x,0,1,1,'#01000000',anim={'group':'hz','bind':'hz','from':'fade','ms':5000,'easing':'linear','box':[x,0,1,1]})) # inside the moving stripes: an area of its own takes one of the four
 # the closing circle stands on every page as an invisible dot: Eden Duo drops pictures not drawn for long, and it cannot wait for its
-for _,W in pages: W+=[{'type':'image','rect':[0,0,1,1],'src':f'module:p4g:{k}','tint':'#01FFFFFF'} for k in('iris','dash','disc','cut',*(f'say/{i}' for i in(*range(10),*range(11,18))),*(f'next/{i}' for i in range(9)),*(f'lines/{i}' for i in range(4)),*(f'sweep/i{i}' for i in range(3,18)),*(f'sweep/o{i}' for i in range(8)),*(f'stripe/{i}' for i in('base','wave','shade')))]
+hazir=(*(f'say/{i}' for i in(*range(10),*range(11,18))),*(f'next/{i}' for i in range(9)),*(f'lines/{i}' for i in range(4)),*(f'sweep/i{i}' for i in range(3,18)),*(f'sweep/o{i}' for i in range(8)),*(f'stripe/{i}' for i in('base','wave','shade')))
+# Eden Duo keeps 64 MB of pictures, the font's own among them: once that is dropped its built-in pixel font shows. The tunnel's ten large ones need the room
+for ad,W in pages: W+=[{'type':'image','rect':[0,0,1,1],'src':k,'tint':'#01FFFFFF'} for k in('module:p4g_font',*('module:p4g:'+k for k in('iris','dash','disc','cut',*(hazir if ad!='tunnel' else ())))) ]
 # the game's fade, over everything: flat, a sliding curtain, a closing circle
 KB=dict(tint_bind='fade.white',tint_colors=['#FF000000','#FFFFFFFF'])
 # while pages of the pause menu come and go: the backdrop above, the stripes and the arrow ahead of them (the game's own movements)
 YOL=[{'type':'image','rect':[0,0,1240,1080],'src_bind':'way','tint':B,'need_bind':'way.on'},
- *[{'type':'image','rect':[0,0,1017,1080],'src_bind':f'arrow.{i}','tint':B,'need_bind':f'arrow.{i}.on','x_bind':'arrow.x'} for i in range(1,5)]]
+ *[{'type':'image','rect':[0,0,1038,1080],'src_bind':f'arrow.{i}','tint':B,'need_bind':f'arrow.{i}.on','x_bind':'arrow.x'} for i in range(1,5)]]
 YAKIN=[{'type':'image','rect':[0,0,1,1],'src_bind':k,'tint':'#01FFFFFF','need_bind':'way.near'} for k in(*[f'way.{i}' for i in range(20)],*[f'arrow.{i}' for i in range(1,5)])]
 # the way into a battle: the map goes dark; the lower edge of the game's growing window comes down here and leaves the battle's page behind it
 SARI2='#FFFFCD00'
-KAR=[{'type':'image','rect':[-80,-20,1400,1220],'pivot':[700,-764],'src':'module:p4g:dash','tint':'#00FFFFFF','need_bind':'dash.on','scale_bind':'dash.size','tint_bind':'dash.veil','tint_colors':[f'#{i*255//8:02X}FFFFFF' for i in range(9)]},
+# All-Out Attack: the top screen's planes of colour run through here, up and down
+fight+=[*({'type':'image','rect':[0,0,1240,1080],'src_bind':f'rush.{i}','tint':B,'need_bind':f'rush.{i}.on','y_bind':f'rush.{i}.y'} for i in range(4))]
+KAR=[{'type':'image','rect':[-91,-163,1400,1220],'pivot':[700,-764],'src':'module:p4g:dash','tint':'#00FFFFFF','need_bind':'dash.on','scale_bind':'dash.size','tint_bind':'dash.veil','tint_colors':[f'#{i*255//8:02X}FFFFFF' for i in range(9)]},
  # the results: the top screen's two circles run on down here, then the colour leaves the page; on the way out the diagonal black edge
- *[{'type':'image','rect':[x-600,y-600,1200,1200],'pivot':[600,600],'src':'module:p4g:disc','tint':SARI2,'need_bind':'spill.on','scale_bind':'spill.size'} for x,y in((76,-1219),(1118,-789))],
+ *[{'type':'image','rect':[x-600,y-600,1200,1200],'pivot':[600,600],'src':'module:p4g:disc','tint':SARI2,'need_bind':'spill.on','scale_bind':'spill.size'} for x,y in((50,-1374),(1122,-931))],
  box(0,0,1240,1080,'#00000000',need_bind='spill.glow',tint_bind='spill.glow',tint_colors=[f'#{i*255//32:02X}'+SARI2[3:] for i in range(33)]),
  {'type':'image','rect':[0,0,2320,1080],'src':'module:p4g:cut','tint':'#FF000000','need_bind':'cut.on','x_bind':'cut.x'},
  *[{'type':'rect','rect':[0,0,1240,1080],'color':'#00000000','bg':f'#{i*255//32:02X}000000','need_bind':f'fade.step.{i}'} for i in range(1,32)],
  box(0,0,1240,1080,'#00000000',need_bind='fade.flat',tint_bind='fade.level',tint_colors=[f'#{i*255//32:02X}{c}' for c in('000000','FFFFFF') for i in range(33)]),
  box(0,0,1240,1080,'#FF000000',need_bind='fade.wipe',x_bind='fade.at',**KB),
- # the circle is centred on the top screen, 784 px above this one: the picture is its lower part, boxes fill the rest
- {'type':'image','rect':[-330,-52,1900,468],'pivot':[950,-732],'src':'module:p4g:iris','tint':'#FF000000','need_bind':'fade.iris','scale_bind':'fade.size',**KB},
- box(0,-785,1240,1900,'#FF000000',need_bind='fade.iris',y_bind='fade.edge',**KB)]
+ # the circle is centred on the top screen, 927 px above this one: the picture is its lower part, boxes fill the rest
+ {'type':'image','rect':[-341,-195,1900,468],'pivot':[950,-732],'src':'module:p4g:iris','tint':'#FF000000','need_bind':'fade.iris','scale_bind':'fade.size',**KB},
+ box(0,-928,1240,2100,'#FF000000',need_bind='fade.iris',y_bind='fade.edge',**KB)]
 # the static of a skipped scene: grain, two fixed and four rolling bands (the game's 544 lines are 1080 here)
 def kar(src,r,a,**k): return {'type':'image','rect':r,'src':'module:p4g:static/'+src,'tint':'#00FFFFFF','need_bind':'skip.on','tint_bind':'skip.level','tint_colors':[f'#{int(a*i/10):02X}FFFFFF' for i in range(11)],**k}
 KASET=[kar('grain',[-256,-256,1752,1592],255,fill='tile',x_bind='skip.x',y_bind='skip.y'),*[kar('band',[-256,y,1752,117],255,x_bind='skip.x') for y in(-30,995)],
@@ -467,10 +466,10 @@ M={'format':1,'title_id':'010062B01525C000','name':'Persona 4 Golden Dual','min_
  'enforce':[{'action':'press.'+b,'every_ms':1} for b in BTN],'enforce_gate':{'point':'drv.pending','max':1},
  'haptics':{'enabled':True,'respect_system':True,'tap':'click'},
  'pages':[{'id':n,'title':n.upper(),'widgets':W,**({'scrolls':[{'id':SCROLL[n][0],'rect':SCROLL[n][1],'count_bind':SCROLL[n][2],**({'follow_bind':SCROLL[n][4]} if len(SCROLL[n])>4 else {}),'row_h':SCROLL[n][3],'bar':Y if n!='saves' else '#00000000','bar_track':'#33FFFFFF' if n!='saves' else '#00000000','bar_w':8}]} if n in SCROLL else {})} for n,W in pages],
- 'page_binds':[{'point':'ui.page','equals':i+plain,'when_equal':{'page':n,**({'transition':'fade','duration_ms':300 if n in('title','start') else 130} if not plain and n not in('battle','choice','rush','tunnel') else {})}} for plain in(0,32) for i,(n,_) in enumerate(pages)]}
+ 'page_binds':[{'point':'ui.page','equals':i+plain,'when_equal':{'page':n,**({'transition':'fade','duration_ms':300 if n in('title','start') else 130} if not plain and n not in('battle','choice','tunnel') else {})}} for plain in(0,32) for i,(n,_) in enumerate(pages)]}
 # so that the first way into a page never waits for its pictures; the shops and the tunnel load theirs when they come up
 def resimler(o):
     if isinstance(o,dict): return [o.get('src')]*str(o.get('src','')).startswith('module:')+[r for v in o.values() for r in resimler(v)]
     return [r for v in o for r in resimler(v)] if isinstance(o,list) else []
-M['preload']=list(dict.fromkeys(r for n in('title','start','film','saves','home','persona','battle','choice','map','calendar') for r in resimler(M['pages'][n] if isinstance(M['pages'],dict) else next(p for p in M['pages'] if n in(p.get('id'),p.get('name'))))))
+M['preload']=list(dict.fromkeys(r for n in('title','start','home','battle') for r in resimler(M['pages'][n] if isinstance(M['pages'],dict) else next(p for p in M['pages'] if n in(p.get('id'),p.get('name'))))))
 json.dump(M,open(G+'manifest.json','w'),indent=1); open(G+'p4g_font.txt','w').write('P4GFONT\n')

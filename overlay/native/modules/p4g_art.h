@@ -10,7 +10,7 @@
 //   module:p4g:stripe/<base|wave|shade>  the pause menu's wide stripe where it leaves the top screen: what stands still, the
 //                                        wave that runs up in it, and the dark that comes and goes over the wave
 //   module:p4g:persona/<id>/<w>x<h>      a Persona's picture (data.cpk -> card/persona)
-//   module:p4g:rush/<slot>of<n>/<id><S|W>  one member's panel of the All-Out Attack (data.cpk -> battle/cutin), summer or winter clothes
+//   module:p4g:rush/<slot>of<n>          one member's plane behind the All-Out Attack
 //   module:p4g:fg/<home|page|battle|orders|load|idle>  the dark areas over that background
 //   module:p4g:bg/calendar, sky/<a>.<b>.<lit>, month/<n>  the change of day: its sheet, one day's weather
 //   module:p4g:run/<n>, tv/<n>           loading screen: the running Teddie, the television with noise
@@ -43,7 +43,9 @@ struct MapFit {
 };
 
 /// Px here for one of the top screen's, 1280 wide, on the Thor.
-constexpr float Zoom = 1.713f;
+// The Thor's two screens, measured by eye on the device: one of the game's 960 by 544 is 2.33 px down here, its x 0 lies at -509, and the
+// hinge between them hides 293 px. So x -> 2.33 x - 509, y -> 2.33 (y - 544) - 293, and the top screen's middle is at (609, -927).
+constexpr float Zoom = 1.7475f; // to one of 1280 by 725
 
 inline int GlyphIndex(uint32_t cp) { return cp >= 0x20 && cp <= 0x7E ? int(cp - 0x20) : -1; }
 
@@ -150,8 +152,8 @@ inline std::array<uint8_t, 3> Yellow(float x, float y) {
 /// The moves of the game's stripes, from its own table (linex2.dat: 43 of 0x650 bytes from 0x65C on, 24 stripes of 0x40 and then the move's settings).
 struct Moves {
     std::vector<uint8_t> table;
-    static constexpr int ArrowWide = 1017;
-    static float Across(float x) { return (x * 4 / 3 - 285) * Zoom + 12; } // from one of the 960 of the top screen to this one, straight below
+    static constexpr int ArrowWide = 1038;
+    static float Across(float x) { return (x * 4 / 3 - 285) * Zoom - 11; } // from one of the 960 of the top screen to this one, straight below
     /// Where the page's edge stands `at` into a move, on this screen, and which way it goes with which of the four arrows; no arrow: 0.
     struct Front { int arrow{}, way{}; float x{}; };
     Front Ahead(int move, float at) const {
@@ -178,11 +180,11 @@ struct Moves {
         else if (ground == 14) there = std::max(0.0f, 2 * part - 1); // the top screen is still covered before, by a fade of its own
         else if (ground == 16 || ground == 17) { const float g = ground == 16 ? grown : 1 - grown; middle(g, g); }
         else if (ground == 12 || ground == 13) { there = ground == 12 ? grown : 1 - grown; middle(1, there); }
-        const int W = strokes.empty() ? 310 : 620, H = 270, step = 1240 / W; // 64 MiB of pictures is all the runtime keeps
+        const int W = strokes.empty() || flat ? 310 : 620, H = flat && !strokes.empty() ? 270 : 135, step = 1240 / W, down = 1080 / H; // fine only across the stripes
         out = {uint32_t(W), uint32_t(H), std::vector<uint8_t>(size_t(W) * size_t(H) * 4)};
         for (int y = 0; y < H; ++y) {
-            const float row = (float(y) + 0.5f) * 4, tip = arrow ? Tip * Zoom * 4 / 3 * (1 - std::abs(row / 540 - 1)) : 0;
-            const float left = box[0] - (ground == 2 ? tip : 0), right = box[2] + (ground == 3 ? tip : 0), tall = std::clamp(std::min(row - box[1], box[3] - row) / 4 + 0.5f, 0.0f, 1.0f);
+            const float row = (float(y) + 0.5f) * float(down), tip = arrow ? Tip * Zoom * 4 / 3 * (1 - std::abs(row / 540 - 1)) : 0;
+            const float left = box[0] - (ground == 2 ? tip : 0), right = box[2] + (ground == 3 ? tip : 0), tall = std::clamp(std::min(row - box[1], box[3] - row) / float(down) + 0.5f, 0.0f, 1.0f);
             for (int x = 0; x < W; ++x) {
                 const float at = (float(x) + 0.5f) * float(step), wide = std::clamp(std::min(left <= 0 ? 1.0f : (at - left) / float(step) + 0.5f, right >= 1240 ? 1.0f : (right - at) / float(step) + 0.5f), 0.0f, 1.0f);
                 uint8_t* o = &out.rgba[(size_t(y) * size_t(W) + size_t(x)) * 4];
@@ -216,7 +218,7 @@ struct Moves {
         float from = 30 + length(0);
         for (uint32_t k = 1; k < band; ++k) from += length(k);
         const uint8_t* rgb = &table[0x5E8 + size_t(Read<uint32_t>(p + 4 + band * 8) % 25) * 4];
-        constexpr int W = ArrowWide / 3, H = 360;
+        constexpr int W = ArrowWide / 3, H = 180;
         constexpr float Px = Zoom * 4 / 9;
         out = {W, H, std::vector<uint8_t>(size_t(W) * H * 4)};
         for (int y = 0; y < H; ++y) {
@@ -327,7 +329,7 @@ public:
         if (uint32_t n{}; (key.starts_with("fan/0/") || key.starts_with("fan/1/")) && p3p_art::Number(key.substr(6), 10, 11, n)) return Fan(n, key[4] == '1', out);
         if (key.starts_with("stripe/")) return Stripe(key.substr(7), out);
         if (key.starts_with("persona/")) return Persona(host, key.substr(8), out);
-        if (key.starts_with("rush/")) return Rush(host, key.substr(5), out);
+        if (key.starts_with("rush/")) return Rush(key.substr(5), out);
         if (key == "bg/armory" || key == "bg/pharmacy" || key == "bg/books" || key == "bg/market" || key == "bg/trade" || key == "bg/costume" || key == "bg/velvet") { Shopfront(key.substr(3), out); return true; }
         if (key == "bg/title" || key == "fg/load" || key == "bg/film" || key == "fg/idle") {
             Scenery(key.substr(3), out);
@@ -481,9 +483,9 @@ public:
         size_t points = u4(0xC), corners = u4(0x10);
         const size_t shape = u4(8) + n * 0x30;
         for (size_t at = u4(8); at < shape; at += 0x30) { points += size_t(u(at + 8)) * 16; corners += size_t(u(at + 10)) * 2; }
-        constexpr uint32_t W = 1820, H = 580; constexpr float Px = 10; // drawn at twice the size for smooth edges
+        constexpr uint32_t W = 910, H = 290; constexpr float Px = 5; // drawn at twice the size for smooth edges
         Image big{W * 2, H * 2, std::vector<uint8_t>(size_t(W) * H * 16)};
-        const auto at = [&](uint32_t i) -> Corner { return {W + Px * std::bit_cast<float>(u4(points + i * 16 + 4)), Px * std::bit_cast<float>(u4(points + i * 16 + 8)) - 350}; };
+        const auto at = [&](uint32_t i) -> Corner { return {W + Px * std::bit_cast<float>(u4(points + i * 16 + 4)), Px * std::bit_cast<float>(u4(points + i * 16 + 8)) - 175}; };
         for (uint32_t i = 0; i + 2 < u(shape + 10); i += 3) Triangle(big, at(u(corners + i * 2)), at(u(corners + i * 2 + 2)), at(u(corners + i * 2 + 4)), {255, 255, 255});
         out = {W, H, std::vector<uint8_t>(size_t(W) * H * 4, 255)};
         for (size_t y = 0; y < H; ++y)
@@ -530,7 +532,7 @@ private:
             }
     }
     static void Disc(Image& out) {
-        constexpr int R = 600;
+        constexpr int R = 300; // half its size on the page, like all that only ever moves: see Budget in the test
         out = {2 * R, 2 * R, std::vector<uint8_t>(size_t(4) * R * R * 4, 255)};
         for (int y = 0; y < 2 * R; ++y)
             for (int x = 0; x < 2 * R; ++x)
@@ -538,24 +540,24 @@ private:
     }
     /// The black below the bulging lower edge of the game's window, whose middle is 784 px above this screen.
     static void Dash(Image& out) {
-        constexpr int W = 1400, H = 1220, Above = 764;
+        constexpr int W = 700, H = 610, Above = 764;
         out.w = W; out.h = H; out.rgba.assign(size_t(W) * H * 4, 0);
         for (int y = 0; y < H; ++y)
             for (int x = 0; x < W; ++x) {
-                const float dx = float(x) + 0.5f - W / 2, dy = float(y) + 0.5f + Above;
+                const float dx = (float(x) + 0.5f) * 2 - W, dy = (float(y) + 0.5f) * 2 + Above;
                 const float edge = 784 - 56 * (dx / 1089) * (dx / 1089); // the game's outline, 14 of 273 by 197 units
                 out.rgba[(size_t(y) * W + size_t(x)) * 4 + 3] = uint8_t(std::lround(255 * std::clamp((dy - edge) / 3, 0.0f, 1.0f)));
             }
     }
     /// The upper left of a diagonal, at half size: the results' black edge.
     static void Cut(Image& out) {
-        constexpr int W = 1160, H = 540;
+        constexpr int W = 580, H = 270;
         out.w = W; out.h = H; out.rgba.assign(size_t(W) * H * 4, 255);
         for (int y = 0; y < H; ++y)
             for (int x = 0; x < W; ++x) out.rgba[(size_t(y) * W + size_t(x)) * 4 + 3] = uint8_t(std::clamp(W - x - y, 0, 2) * 127.5f);
     }
     static void Iris(Image& out) {
-        constexpr int W = 1900, H = 468, Above = 732;
+        constexpr int W = 950, H = 234, Above = 366;
         out.w = W; out.h = H; out.rgba.assign(size_t(W) * H * 4, 255);
         for (int y = 0; y < H; ++y)
             for (int x = 0; x < W; ++x)
@@ -673,14 +675,14 @@ public:
             {643, 0x007607, 0x007607}, {651, 0xFFFFFF, 0xFFFFFF}, {659, 0, 0}};
         const bool base = part == "base", wave = part == "wave";
         if (!base && !wave && part != "shade") return false;
-        const int from = base ? 0 : 151, W = base ? 642 : 266, H = wave ? 1080 + 617 : 1080; // the wave lies between 373 and 528
+        const int from = base ? 0 : 154, W = base ? 655 : 271, H = wave ? 427 : 270; // the wave lies between 373 and 528; a quarter as high, nothing on it changes faster
         out = {uint32_t(W), uint32_t(H), std::vector<uint8_t>(size_t(W) * size_t(H) * 4)};
         const auto put = [&](int x, int y, uint32_t c, float a) {
             const uint8_t rgb[3]{uint8_t(c >> 16), uint8_t(c >> 8), uint8_t(c)};
             if (a > 0) Blend(&out.rgba[(size_t(y) * size_t(W) + size_t(x)) * 4], rgb, std::min(a, 1.0f));
         };
         for (int y = 0; y < H; ++y) {
-            const float row = (float(y) + 0.5f) / Zoom; // rows on from the top screen's lower edge, where it is at its darkest
+            const float row = (float(y) + 0.5f) * (wave ? 1709.0f / 427 : 4) / Zoom; // rows on from the top screen's lower edge, where it is at its darkest
             const float light = std::pow(std::abs(std::sin(row / 720 * 3.14159265f)), 1.15f), turn = std::sin(row / 360 * 6.2831853f);
             for (int x = 0; x < W; ++x) {
                 const float at = float(from + x);
@@ -697,7 +699,7 @@ public:
         }
         return true;
     }
-    /// The stripes on their way, half as wide and a quarter as high (the runtime keeps 64 MiB of pictures): `out` as they leave, `half` in frames of the game (half a unit of its clock each).
+    /// The stripes on their way, half as wide and an eighth as high (the runtime keeps 64 MiB of pictures): `out` as they leave, `half` in frames of the game (half a unit of its clock each).
     /// Places, widths and times are the ones the game moves its own by; the bend goes on where the top screen's lower edge has it.
     static bool Sweep(bool leave, uint32_t half, Image& out) {
         struct Line { float x, far, width, wide, in, off; uint32_t dark, bright; }; // at rest and out of sight, 960 px across the top screen
@@ -710,16 +712,16 @@ public:
             {450, 1057, 4, 10, 2, 0.7f, 0xFFFFFF, 0xFFFFFF}, {454, 1060, 14, 24, 2.25f, 0.525f, 0x00AEE8, 0x6DFFFF}, {468, 1075, 14, 32, 2.5f, 0.35f, 0x939C00, 0xC8F600},
             {482, 1090, 6, 12, 2.75f, 0.175f, 0x007607, 0x007607}, {488, 1095, 6, 16, 3, 0, 0xFFFFFF, 0xFFFFFF}};
         static constexpr float bends[]{0, 0.19f, 0.36f, 0.51f, 0.64f, 0.75f, 0.84f, 0.91f, 0.96f, 0.99f, 1, 0.593f, 0.307f, 0.09f, -0.054f, -0.155f, -0.195f, -0.117f, -0.044f, -0.011f, 0};
-        constexpr int W = 620, H = 270;
+        constexpr int W = 620, H = 135;
         constexpr float Px = Zoom * 4 / 3 / 2; // of this picture to one of those 960
         out = {W, H, std::vector<uint8_t>(size_t(W) * H * 4)};
         const float now = float(half) / 2, span = leave ? 4.725f : 5.75f;
         // The panel between them opens from its middle.
-        const float open = std::clamp(leave ? 1 - now / 3 : now / 6, 0.0f, 1.0f), middle = 6 + (420.0f - 285) * Zoom / 2, reach = 47 * Zoom / 2 * open;
+        const float open = std::clamp(leave ? 1 - now / 3 : now / 6, 0.0f, 1.0f), middle = -5.5f + (420.0f - 285) * Zoom / 2, reach = 47 * Zoom / 2 * open;
         for (const Line& l : lines) {
             const float t = now - (leave ? l.off : l.in), way = std::clamp(t / (span * 0.8f), 0.0f, 1.0f), phase = std::clamp(t / span, 0.0f, 1.0f);
             const float gone = leave ? 1 - (1 - way) * (1 - way) : (1 - way) * (1 - way), fast = phase < 0.5f ? 1 - (1 - 2 * phase) * (1 - 2 * phase) : (2 - 2 * phase) * (2 - 2 * phase);
-            const float left = 6 + (l.x + (l.far - l.x) * gone) * Px - 285 * Zoom / 2, width = (l.width + (l.wide - l.width) * fast) * Px;
+            const float left = -5.5f + (l.x + (l.far - l.x) * gone) * Px - 285 * Zoom / 2, width = (l.width + (l.wide - l.width) * fast) * Px;
             const float slot = phase * float(std::size(bends) - 1); const size_t s = std::min(size_t(slot), std::size(bends) - 2);
             const float bend = 60 * Px * (bends[s] + (bends[s + 1] - bends[s]) * (slot - float(s))) * (l.far < l.x ? -1.0f : 1.0f);
             for (int y = 0; y < H; ++y) {
@@ -767,56 +769,30 @@ private:
         Paste(out, picture, (int(w) - int(picture.w)) / 2, (int(h) - int(picture.h)) / 2);
         return true;
     }
-    /// One member's strip of the All-Out Attack, leaning to the right, between lines in the member's two colours.
-    bool Rush(const EdenDsmodHostApi& host, std::string_view spec, Image& out) {
-        uint32_t slot{}, n{}, id{};
-        if (spec.size() != 7 || spec.substr(1, 2) != "of" || spec[4] != '/' || !p3p_art::Number(spec.substr(0, 1), 10, 3, slot) || !p3p_art::Number(spec.substr(3, 1), 10, 4, n) ||
-            !p3p_art::Number(spec.substr(5, 1), 10, 8, id) || n < 2 || slot >= n || !id) return false;
-        const std::string name = "battle/cutin/boko/koma2/2KOMA_" + std::string(id == 1 ? "A_" : "B_") + std::to_string(id) + "_";
-        auto file = Loose(host, name + spec[6] + ".EPL");
-        if (file.empty()) return false;
-        Image who;
-        std::vector<std::array<uint8_t, 3>> colours;
-        static constexpr std::string_view magic = "TIM2";
-        for (auto at = file.begin(); (at = std::search(at, file.end(), magic.begin(), magic.end())) != file.end(); ++at) {
-            Image t;
-            if (!DecodeTim2(std::span<const uint8_t>(file).subspan(size_t(at - file.begin())), t)) continue;
-            if (t.w >= 256 && !who.w) who = std::move(t);
-            else if (const uint8_t* c = &t.rgba[(size_t(t.h / 2) * t.w + t.w / 2) * 4]; !who.w && t.w <= 32 && std::max({c[0], c[1], c[2]}) > 40) colours.push_back({c[0], c[1], c[2]});
-        }
-        if (!who.w) return false;
-        while (colours.size() < 2) colours.push_back({255, 244, 36});
-        constexpr int H = 1080, Lean = 120;
-        const int wide = 1240 / int(n), W = wide + Lean;
-        out = {uint32_t(W), H, std::vector<uint8_t>(size_t(W) * H * 4)};
-        const float size = n == 2 ? 940 : n == 3 ? 820 : 760, left = (float(W) - size) / 2, top = float(H) - size;
+    /// One member's plane of the All-Out Attack, a quarter of its size here.
+    static bool Rush(std::string_view spec, Image& out) {
+        uint32_t slot{}, n{};
+        if (spec.size() != 4 || spec.substr(1, 2) != "of" || !p3p_art::Number(spec.substr(0, 1), 10, 3, slot) || !p3p_art::Number(spec.substr(3, 1), 10, 4, n) || n < 2 || slot >= n) return false;
+        // What the top screen has behind the portraits, carried on: black checks on amber that grow towards the viewer, and the white
+        // line between two members, x 600 to 337 of 960 over the top screen's height. No portraits: they end up there.
+        constexpr int W = 310, H = 270, Step = 4;
+        static constexpr uint8_t white[3]{255, 255, 255}, amber[3]{225, 165, 0};
+        out = {uint32_t(W), uint32_t(H), std::vector<uint8_t>(size_t(W) * H * 4)};
+        const float wide = 960 / float(n), middle = (float(slot) + 0.5f) * wide;
         for (int y = 0; y < H; ++y)
             for (int x = 0; x < W; ++x) {
-                const float edge = Lean * (1 - (float(y) + 0.5f) / H), l = float(x) + 0.5f - edge, r = float(wide) - l, in = std::min(slot ? l : 1e6f, slot + 1 < n ? r : 1e6f);
-                if (in < -0.5f) continue;
+                const float gx = ((float(x) + 0.5f) * Step + 509) / 2.33f, gy = ((float(y) + 0.5f) * Step + 293) / 2.33f + 272; // from the top screen's middle
+                const float across = gx - 468.5f + 0.4835f * gy, px = Step / 2.33f; // along the line's slope, from where it stands in the middle
+                const float l = across + 480 - float(slot) * wide, r = float(slot + 1) * wide - 480 - across, in = std::min(slot ? l : 1e6f, slot + 1 < n ? r : 1e6f);
+                if (in < -px) continue;
                 uint8_t* o = &out.rgba[(size_t(y) * size_t(W) + size_t(x)) * 4];
-                const auto& c = colours[in < 9 ? 1 : 0];
-                static constexpr uint8_t ink[3]{12, 12, 12};
-                Blend(o, ink, 1);
-                // light in the member's colour behind them, from the top
-                Blend(o, colours[0].data(), 0.55f * std::clamp(1 - float(y) / 620, 0.0f, 1.0f));
-                const float u = (float(x) + 0.5f - left) / size * float(who.w) - 0.5f, v = (float(y) + 0.5f - top) / size * float(who.h) - 0.5f;
-                if (u >= 0 && v >= 0 && u < float(who.w - 1) && v < float(who.h - 1)) {
-                    const size_t ux = size_t(u), vy = size_t(v);
-                    const float fx = u - float(ux), fy = v - float(vy);
-                    float sum[4]{};
-                    for (const auto& [dx, dy, k] : {std::tuple{0, 0, (1 - fx) * (1 - fy)}, {1, 0, fx * (1 - fy)}, {0, 1, (1 - fx) * fy}, {1, 1, fx * fy}}) {
-                        const uint8_t* p = &who.rgba[((vy + size_t(dy)) * who.w + ux + size_t(dx)) * 4];
-                        for (int i = 0; i < 3; ++i) sum[i] += k * float(p[i]) * float(p[3]);
-                        sum[3] += k * float(p[3]);
-                    }
-                    if (sum[3] > 0) {
-                        const uint8_t rgb[3]{uint8_t(sum[0] / sum[3]), uint8_t(sum[1] / sum[3]), uint8_t(sum[2] / sum[3])};
-                        Blend(o, rgb, sum[3] / 255);
-                    }
-                }
-                if (in < 22) Blend(o, c.data(), std::min(1.0f, 22 - in));
-                o[3] = uint8_t(std::lround(255 * std::clamp(in + 0.5f, 0.0f, 1.0f)));
+                const float deep = 1 + gy / 500, u = (gx + 0.3f * gy - middle + 40 * std::sin(gy / 130)) / (58 * deep), v = 9 * std::log(deep) + 0.25f * std::sin(gx / 90);
+                const auto soft = [&](float t) { const float d = 0.5f - std::abs(t - std::floor(t) - 0.5f); return std::min(1.0f, d * 58 * deep / px); }; // 0 on a check's edge
+                const bool black = (int(std::floor(u)) + int(std::floor(v))) & 1;
+                const float ink = 0.5f + (black ? 0.5f : -0.5f) * std::min(soft(u), soft(v));
+                for (int c = 0; c < 3; ++c) o[c] = uint8_t(std::lround(float(amber[c]) * (1 - ink)));
+                Blend(o, white, std::clamp((5 - in) / px + 0.5f, 0.0f, 1.0f));
+                o[3] = uint8_t(std::lround(255 * std::clamp(in / px + 0.5f, 0.0f, 1.0f)));
             }
         return true;
     }

@@ -68,12 +68,29 @@ int main() {
         CHECK(n == 7);
     }
     {
-        Dash d; d.Next({2, 0, 12}); CHECK(d.On() && d.Veil() == 3 && d.Size() == 950);
-        d.Next({2, 0, 32}); d.Next({1, 0, 9}); CHECK(d.On() && d.Veil() == 8 && d.Size() == 950); // still all black while the blur eases
-        d.Next({1, 30, 0}); CHECK(d.Size() == 1617);
+        Dash d; d.Next({2, 0, 12}); CHECK(d.On() && d.Veil() == 3 && d.Size() == 1100);
+        d.Next({2, 0, 32}); d.Next({1, 0, 9}); CHECK(d.On() && d.Veil() == 8 && d.Size() == 1100); // still all black while the blur eases
+        d.Next({1, 30, 0}); CHECK(d.Size() == 1664);
         int n = 0; while (d.On() && n < 99) { d.Next({0, 30, 0}); ++n; }
         CHECK(n == 30 && !Dash{}.On()); d.Next({0, 30, 0}); CHECK(!d.On());
-        d.Next({2, 0, 4}); CHECK(d.On() && d.Veil() == 1 && d.Size() == 950); // the next battle
+        d.Next({2, 0, 4}); CHECK(d.On() && d.Veil() == 1 && d.Size() == 1100); // the next battle
+    }
+    {   // two planes: in from below and from above, at rest, and on in the same direction once the game frees the first panel
+        Charge c; for (int i = 0; i < 40; ++i) c.Next(0); CHECK(!c.On() && !c.in);
+        for (int i = 0; i < 11; ++i) c.Next(2); CHECK(c.On() && c.Away(0) > 0.7f && c.Away(1) < -0.7f);
+        for (int i = 0; i < 9; ++i) c.Next(2); CHECK(c.Away(0) == 0 && c.Away(1) == 0);
+        for (int i = 0; i < 60; ++i) c.Next(2); CHECK(c.On() && c.Away(1) == 0);
+        for (int i = 0; i < 6; ++i) c.Next(1); CHECK(c.On() && c.Away(0) < -0.2f && c.Away(1) > 0.2f);
+        for (int i = 0; i < 9; ++i) c.Next(1); CHECK(!c.On() && c.count == 2); c.Next(0); CHECK(!c.count);
+        c.Next(1); for (int i = 0; i < 30; ++i) c.Next(1); CHECK(!c.On());
+    }
+    {   // the HP panel's rows, and what is known of a member without them
+        std::vector<u8> panel(4 * 0x48); const auto put = [&](size_t at, u16 v) { std::memcpy(&panel[at], &v, 2); };
+        put(0x30, 1); put(0x32, 90); put(0x34, 120); put(0x36, 7); put(0x38, 50); put(0x3A, 3); put(0x48 + 0x3A, 2); // the second is not shown
+        const auto rows = Reader::Rows(panel);
+        CHECK(rows.size() == 1 && rows[0].id == 3 && rows[0].hp == 90 && rows[0].most == 120 && rows[0].sp == 7 && rows[0].most_sp == 50);
+        const auto known = Reader::Without(rows, 3, 130, 20), new_ = Reader::Without(rows, 2, 40, 10);
+        CHECK(known.hp == 130 && known.most == 130 && known.most_sp == 50 && new_.hp == 40 && !new_.most && !new_.most_sp);
     }
     std::array<float, 96> letter; letter.fill(3); letter['W' - ' '] = 6;
     CHECK(TextSize("short", letter, 1000, 8, 4) == 8 && TextSize(std::string(50, 'a') + "\nb", letter, 1000, 8, 4) == 6);
@@ -91,7 +108,7 @@ int main() {
         const auto hero = LeftToRight({225, 550}, foes), friend_ = LeftToRight({-300, -800}, foes);
         CHECK(hero[1] < hero[2] && hero[2] < hero[0] && friend_[0] < friend_[1]);
     }
-    CHECK(DiscAt(-1) == 0 && DiscAt(0) == 0 && DiscAt(10) == 560 && DiscAt(11) > 632 && DiscAt(19) < 2089 && DiscAt(20) > 2100 && ShutAt(0) < 0.001f && std::abs(ShutAt(15) - 0.646f) < 0.01f && ShutAt(30) == 1); // 632 and 2089: from its middle to the upper edge and to the far corner
+    CHECK(DiscAt(-1) == 0 && DiscAt(0) == 0 && DiscAt(10) == 577 && DiscAt(12) > 770 && DiscAt(19) < 2218 && DiscAt(20) > 2218 && ShutAt(0) < 0.001f && std::abs(ShutAt(15) - 0.646f) < 0.01f && ShutAt(30) == 1); // 770 and 2218: from its middle to the upper edge and to the far corner
     CHECK(WhiteOut(0) == 0 && WhiteOut(57) == 0 && WhiteOut(147) == 0.5f && WhiteOut(171) == 1 && WhiteOut(900) == 1);
     // What the game wrote for a Miss Gene that was knocked down after Matarukaja and Marakukaja, for a raised shield, and for lowered stages.
     Bytes status(0x26); status[0xE] = 0x10; status[0x14] = 0x0B; status[0x1C] = 0x11; status[0x1D] = 0x10;
@@ -208,8 +225,8 @@ int main() {
     CHECK(pic(1, 1).empty() && pic(1, 1.5f) == "module:p4g:sweep/i3" && pic(1, 8.4f) == "module:p4g:sweep/i17" && pic(1, 9).empty());
     CHECK(pic(2, 0) == "module:p4g:sweep/o0" && pic(2, 3.7f) == "module:p4g:sweep/o7" && pic(2, 3.9f).empty() && pic(8, 3).empty());
     CHECK(!almost.Listed() && listed.Listed() && !listed.Still() && still.Still() && gone.Gone());
-    p4g_art::Image way, band; CHECK(p4g_art::Library::Sweep(false, 18, way) && p4g_art::Library::Stripe("base", band) && way.w == 620 && way.h == 270);
-    const auto alike = [&](int top) { const int x = int((float(top) - 285) * p4g_art::Zoom); const auto *a = &way.rgba[(135 * 620 + size_t(x + 12) / 2) * 4], *b = &band.rgba[(540 * 642 + size_t(x)) * 4]; return a[3] == 255 && std::abs(a[0] - b[0]) < 12 && std::abs(a[1] - b[1]) < 12 && std::abs(a[2] - b[2]) < 12; };
+    p4g_art::Image way, band; CHECK(p4g_art::Library::Sweep(false, 18, way) && p4g_art::Library::Stripe("base", band) && way.w == 620 && way.h == 135 && band.h == 270);
+    const auto alike = [&](int top) { const int x = int((float(top) - 285) * p4g_art::Zoom); const auto *a = &way.rgba[(67 * 620 + size_t(x - 11) / 2) * 4], *b = &band.rgba[(135 * 655 + size_t(x)) * 4]; return a[3] == 255 && std::abs(a[0] - b[0]) < 12 && std::abs(a[1] - b[1]) < 12 && std::abs(a[2] - b[2]) < 12; };
     CHECK(alike(299) && alike(332) && alike(355) && alike(542) && alike(566) && alike(614) && alike(633));
     CHECK(p4g_art::Library::Sweep(false, 0, way) && std::ranges::all_of(way.rgba, [](uint8_t v) { return v == 0; }));
     // Its pages: which moves are theirs, when this screen changes with them, and one drawn from a table with a single stripe.
@@ -230,7 +247,7 @@ int main() {
         p4g_art::Image way; const auto clear = [&](int x) { return way.rgba[(size_t(way.h) / 2 * way.w + size_t(x)) * 4 + 3]; };
         CHECK(lib.Way(11, 0, way) && clear(int(way.w) - 1) == 255 && lib.Way(11, 20, way) && clear(int(way.w) - 1) == 0);
         CHECK(lib.Way(11, 4, way) && way.w == 620 && clear(2) == 0 && clear(619) == 255); // half across: the page behind it, the menu ahead
-        CHECK(lib.Arrow(1, 1, 1, way) && way.w == 339 && !lib.Arrow(1, 5, 1, way) && !lib.Way(99, 0, way));
+        CHECK(lib.Arrow(1, 1, 1, way) && way.w == 346 && !lib.Arrow(1, 5, 1, way) && !lib.Way(99, 0, way));
     }
     // Lettering fades in evenly and ends as the plain text.
     CHECK(FadeIn(0) == 0 && FadeIn(1) == 85 && FadeIn(3) == 255 && FadeIn(30) == 255);

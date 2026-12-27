@@ -7,7 +7,7 @@ On dual-screen handhelds such as the AYN Thor it makes the game play like a DS g
 |---|---|
 | Title ID | `010062B01525C000` |
 | Game version | update v0.2.0, build `66B2B6D53549A636` (the only build it accepts) |
-| Companion | 0.12.13, `min_runtime` 22, native module (`android-arm64-v8a`, `linux-x86_64`) |
+| Companion | 0.12.14, `min_runtime` 22, native module (`android-arm64-v8a`, `linux-x86_64`) |
 | Status | early; see [Testing](#testing) |
 
 ## What the bottom screen shows
@@ -25,7 +25,7 @@ On dual-screen handhelds such as the AYN Thor it makes the game play like a DS g
 - **Level-up with eight skills:** the new skill and the old ones, with what each does; tap the one to forget
 - **After a battle:** everyone's level, HP and SP, the EXP they gain and what is left to the next level, and the same for your
   Personas, while the top screen shows the Result
-- **All-Out Attack:** a page of its own, with everyone who takes part, while it runs
+- **All-Out Attack:** what lies behind the top screen's portraits runs on through the bottom screen
 - **Conversations:** who speaks, the words and the answers to choose from; tap to go on or to answer
 - **Cards after a battle:** when the cursor is on a Persona card, that Persona's level, stats, affinities and skills
 - **Quests** (pause menu): the ones you were given, new and finished ones marked; a tap picks one
@@ -51,7 +51,7 @@ on top as usual.
 
 ## Screenshots
 
-Taken on PC with 0.11.1, the item page with 0.12.0, the battle with 0.11.2, before the lists got their present look; the conversation is from 0.7.2, the All-Out Attack from 0.8.0. In battle only the bottom screen is shown, to avoid spoilers.
+Taken on PC with 0.11.1, the item page with 0.12.0, the battle with 0.11.2, before the lists got their present look; the conversation is from 0.7.2. In battle only the bottom screen is shown, to avoid spoilers.
 
 <p align="center">
   <img src="docs/screenshots/screens-today.webp" width="49%" alt="Date, weather, level, HP, SP, money and place">
@@ -62,7 +62,6 @@ Taken on PC with 0.11.1, the item page with 0.12.0, the battle with 0.11.2, befo
   <img src="docs/screenshots/screens-pause-menu.webp" width="49%" alt="The pause menu's entries on the bottom screen, its stripes on both">
   <img src="docs/screenshots/screens-item.webp" width="49%" alt="The item list above; what the chosen item does below">
   <img src="docs/screenshots/screens-battle.webp" width="49%" alt="Turn order, enemy affinities and the command buttons">
-  <img src="docs/screenshots/screens-all-out.webp" width="49%" alt="Everyone who takes part in the All-Out Attack">
 </p>
 
 ## Install
@@ -90,7 +89,7 @@ any other play and is saved the next time you save. Keep a backup of your save.
 
 ## Testing
 
-- **PC (Eden Duo, Linux):** 0.12.13 in a battle: skills and items aimed at one enemy, all enemies, one ally and the whole party, a full round of turns and the way in, recorded at 60 fps. 0.12.12 with the transitions between screens, recorded at 60 fps: opening film, title, save list, places in town, the way into a battle and its results. 0.12.11 with the item list in battle, items added by Golden among them. 0.12.10 from the first logo to the title and into a save. 0.12.9 in battle, frame by frame while its menus open and close, and three minutes of random taps. 0.12.8 with the highest values the game allows (level 99, 999 HP and SP, 9,999,999 yen) on the day page, in the pause menu, in the medicine shop and in battle, and at the end of a battle. 0.12.7 with seven and with twelve Personas, in battle, on the day page and in the Velvet Room. 0.12.6 in three battles (your turn, a turn of Chie's, after changing Persona). 0.12.5 in all eight pages of the pause menu, opening and closing. 0.12.4 with the fusion cards by touch and in the clothes shop. 0.12.3 during a Social Link rank-up (started by a test tool, not by a story scene). 0.12.2 in the Velvet Room's menus by touch, on the Quest page, in the book and trade shops. 0.12.1 in battles with two party members: the All-Out Attack and escape questions and a level-up with eight skills, by touch. 0.12.0 on the map of the town, in the six pages behind the pause menu's entries, in the weapon
+- **PC (Eden Duo, Linux):** 0.12.14 recorded at 60 fps on the title, in the pause menu, on the way into a battle, in an All-Out Attack with two members and at the end of a battle with the HP panel hidden, as in a boss fight. 0.12.13 in a battle: skills and items aimed at one enemy, all enemies, one ally and the whole party, a full round of turns and the way in, recorded at 60 fps. 0.12.12 with the transitions between screens, recorded at 60 fps: opening film, title, save list, places in town, the way into a battle and its results. 0.12.11 with the item list in battle, items added by Golden among them. 0.12.10 from the first logo to the title and into a save. 0.12.9 in battle, frame by frame while its menus open and close, and three minutes of random taps. 0.12.8 with the highest values the game allows (level 99, 999 HP and SP, 9,999,999 yen) on the day page, in the pause menu, in the medicine shop and in battle, and at the end of a battle. 0.12.7 with seven and with twelve Personas, in battle, on the day page and in the Velvet Room. 0.12.6 in three battles (your turn, a turn of Chie's, after changing Persona). 0.12.5 in all eight pages of the pause menu, opening and closing. 0.12.4 with the fusion cards by touch and in the clothes shop. 0.12.3 during a Social Link rank-up (started by a test tool, not by a story scene). 0.12.2 in the Velvet Room's menus by touch, on the Quest page, in the book and trade shops. 0.12.1 in battles with two party members: the All-Out Attack and escape questions and a level-up with eight skills, by touch. 0.12.0 on the map of the town, in the six pages behind the pause menu's entries, in the weapon
   shop, the Velvet Room and in a battle with two party members. 0.11.4 from the title into the saved games, back, and into the game, compared with the top screen frame by
   frame, on the day pages, on a dungeon floor and by touch in a battle. 0.11.3 changing Persona in battle. 0.11.2 in battles, alone and with three party members. 0.11.1 in the medicine shop. 0.11.0 in the produce, trade and clothes shops, the Velvet Room (fusion search, two and three Persona fusion,
   compendium), the list of saved games and the card selection. 0.10.0 on dungeon floors, in battles and on the Result screen, and in the pages of the pause menu; the
