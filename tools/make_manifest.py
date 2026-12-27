@@ -96,25 +96,25 @@ for i in range(8):
     per+=[icons(x,y,n+'.icon',Y,need_bind=n+'.on'),lab(x+66,y-6,36,5,B,304,bind_text=n+'.name',need_bind=n+'.on'),lab(x+66,y+26,34,5,OR,bind_text=n+'.cost',need_bind=n+'.on')]
 per+=nav(2)
 YAKIN=[{'type':'image','rect':[0,0,1,1],'src_bind':f'rush.{i}','tint':'#01FFFFFF','need_bind':f'rush.{i}.near'} for i in range(4)] # onceden yuklensin
-fight=[*YAKIN,*zemin('battle',[215,1080]),*fg('orders',need_bind='mode.list'),lab(40,12,44,6,K,text='Turn order',need_bind='foe.on')]
+fight=[*YAKIN,*zemin('battle',[215,1080]),*fg('orders',need_bind='mode.list'),lab(40,5,44,6,K,text='Turn order',need_bind='foe.on')]
 sira=[]
 for i in ('gone',*range(7)):
     x=30 if i=='gone' else 30+i*170; w=158; n=f'turn.{i}'; kay=dict(x_bind=n+'.x'); ilk=i in('gone',0)
-    sira+=[box(x,60,w,126,SY if ilk else '#C0FFFFB4',need_bind=n+'.on',**kay),box(x,60,w,8,OR,need_bind=n+'.ally',**kay),box(x,60,w,8,'#FFFF3C1E',need_bind=n+'.enemy',**kay),
-     {**lab(x+w//2,70,78,4,Y if ilk else K,bind_text=n+'.name',need_bind=n+'.on',align='center',**kay),'wrap_width':w-6,'max_lines':2,'line_gap':2}]
-    if i!='gone': sira+=[lab(x+w//2,146,38,5,B if ilk else KH,text='NOW' if ilk else str(i+1),align='center',need_bind=n+'.on',**kay)]
+    sira+=[box(x,56,w,110,SY if ilk else '#C0FFFFB4',need_bind=n+'.on',**kay),box(x,56,w,8,OR,need_bind=n+'.ally',**kay),box(x,56,w,8,'#FFFF3C1E',need_bind=n+'.enemy',**kay),
+     {**lab(x+w//2,59,68,4,Y if ilk else K,bind_text=n+'.name',need_bind=n+'.on',align='center',**kay),'wrap_width':w-6,'max_lines':2,'line_gap':2}]
+    if i!='gone': sira+=[lab(x+w//2,123,34,5,B if ilk else KH,text='NOW' if ilk else str(i+1),align='center',need_bind=n+'.on',**kay)]
 fight+=sira
 COL=[545+k*97 for k in range(7)]
 # the Persona under the cursor, in place of the turn order and the enemies; a tag on what hits a weakness
-fight+=[box(0,0,1240,200,SY,need_bind='pk.on'),pic(20,10,240,186,'pk.pic',need_bind='pk.on'),*(lab(*r,bind_text='pk.'+n,need_bind='pk.on',align='right' if n=='lv' else 'left') for n,r in dict(name=(275,16,50,7,Y,325),lv=(1204,16,50,6,B),hp=(275,138,46,5,OR),sp=(480,138,46,5,GR)).items())] # an unpublished text would show as a dash
-for k,t in enumerate(STAT): fight+=[lab(690+k*106,138,46,5,Y,text=t,need_bind='pk.on'),lab(780+k*106,138,46,5,B,bind_text=f'pk.st.{k}',align='right',need_bind='pk.on')]
+fight+=[box(0,0,1240,200,SY,need_bind='pk.on'),pic(20,10,240,186,'pk.pic',need_bind='pk.on'),*(lab(*r,bind_text='pk.'+n,need_bind='pk.on',align='right' if n=='lv' else 'left') for n,r in dict(name=(275,8,54,7,Y,600),lv=(1204,8,54,6,B),hp=(275,138,46,5,OR),sp=(480,138,46,5,GR)).items())] # an unpublished text would show as a dash
+for k,t in enumerate(STAT): fight+=[lab(652+k*114,138,46,4,Y,text=t,need_bind='pk.on'),lab(748+k*114,138,46,5,B,bind_text=f'pk.st.{k}',align='right',need_bind='pk.on')]
 for i in range(8):
     x=40+(i//4)*600; y=228+(i%4)*77; n=f'sk.{i}'; g=dict(need_bind=n+'.on')
     fight+=[box(x,y,570,70,SY,**g),icons(x+10,y+6,n+'.icon',Y,**g),lab(x+80,y-5,68,6,B,290,bind_text=n+'.name',**g),lab(x+556,y-4,68,5,B,bind_text=n+'.cost',align='right',**g),
             box(x+362,y+15,46,38,OR,need_bind=n+'.best'),lab(x+385,y+11,38,4,K,text='Wk',align='center',need_bind=n+'.best')]
 for k in range(7):
     x=355+k*130; g=dict(align='center',bind_text=f'pk.a.{k}')
-    fight+=[spr(x-76,76,48,48,str(AFF[k]),Y,'c',need_bind='pk.on'),box(x-26,79,72,42,OR,need_bind=f'pk.wk.{k}'),lab(x+10,74,46,5,K,need_bind=f'pk.wk.{k}',**g),lab(x+10,74,46,5,GR,need_bind=f'pk.good.{k}',**g),lab(x+10,74,46,5,B,need_bind='pk.on',hide_bind=f'pk.any.{k}',hide_eq=1,**g)]
+    fight+=[spr(x-80,78,44,44,str(AFF[k]),Y,'c',need_bind='pk.on'),box(x-28,79,60,42,OR,need_bind=f'pk.wk.{k}'),lab(x+2,74,46,5,K,need_bind=f'pk.wk.{k}',**g),lab(x+2,74,46,5,GR,need_bind=f'pk.good.{k}',**g),lab(x+2,74,46,5,B,need_bind='pk.on',hide_bind=f'pk.any.{k}',hide_eq=1,**g)]
 fight+=[lab(58,232,44,5,Y,text='Enemies',need_bind='foe.on')]+[spr(COL[k]-24,230,48,48,str(s),Y,'c',need_bind='foe.on') for k,s in enumerate(AFF)]
 dus=[]
 for i in range(5):
@@ -129,8 +129,8 @@ for i in range(5):
                 lab(COL[k],y,50,5,B,bind_text=a,need_bind=f'en.{i}.on',hide_bind=wk,hide_eq=1,align='center',**r)]
     dus+=[box(40,y,1160,50,'#00000000',need_bind='mode.target',on_tap='target.'+str(i),**r)]
 fight+=[*fg('orders',need_bind='mode.target'),*dus]
-fight+=[lab(40,568,72,7,K,560,bind_text='act.title',need_bind='mode.on',hide_bind='mode.help',hide_eq=1),lab(40,568,72,6,K,920,bind_text='act.help',need_bind='mode.help'),lab(40,568,72,7,K,560,bind_text='act.aim',need_bind='mode.target'),
- *press(980,582,230,62,'Back','mode.back','back')]
+fight+=[lab(40,568,72,7,K,560,bind_text='act.title',need_bind='mode.on',hide_bind='mode.help',hide_eq=1),lab(30,556,72,6,K,1016,bind_text='act.help',need_bind='mode.help'),lab(40,568,72,7,K,560,bind_text='act.aim',need_bind='mode.target'),
+ *press(1068,582,148,62,'Back','mode.back','back')]
 # what the fight asks: All-Out Attack, follow-up, run; in place of pressing A or B
 fight+=[lab(40,568,72,7,K,1000,bind_text='ask',need_bind='ask.on')]
 for i,t in enumerate(('YES','NO')): fight+=[box(40+i*600,678,570,190,'#C0FFFFB4',need_bind='ask.on'),lab(325+i*600,678,190,11,K,text=t,align='center',need_bind='ask.on'),box(25+i*600,660,600,226,'#00000000',need_bind='ask.on',on_tap=f'answer.{i}')]
@@ -153,7 +153,7 @@ for i in range(8):
     yet[i//4]+=[*bant(x,y,570,88,n),
      *iki(n,lambda c,g:[icons(x+14,y+15,n+'.icon',Y if c==B else K,**g),lab(x+84,y-6,86,6,c,285,bind_text=n+'.name',**g),lab(x+556,y-5,86,5,c,bind_text=n+'.cost',align='right',**g)]),
      box(x+362,y+24,46,38,OR,need_bind=n+'.best'),lab(x+385,y+20,38,4,K,text='Wk',align='center',need_bind=n+'.best'),
-     box(x,y,570,86,'#A01A1A1A',need_bind=n+'.poor'),box(x,y,570,86,'#581A1A1A',need_bind=n+'.bad'),box(x-15,y-6,600,98,'#00000000',need_bind=n+'.on',on_tap=f'attack.{i}')]
+     box(x,y,570,86,'#A01A1A1A',need_bind=n+'.poor',hide_bind=n+'.sel',hide_eq=1),box(x,y,570,86,'#401A1A1A',need_bind=n+'.poor',hide_bind=n+'.sel',hide_eq=0),box(x,y,570,86,'#581A1A1A',need_bind=n+'.bad',hide_bind=n+'.sel',hide_eq=1),box(x-15,y-6,600,98,'#00000000',need_bind=n+'.on',on_tap=f'attack.{i}')]
 def belir(W,b,ms=150): return [{**w,'anim':{'group':b,'bind':b,'from':'fade','ms':ms,'easing':'linear','box':[24,654,1192,426]}} for w in W]
 for b,L in(('list.ring',kom),('list.stock',dgs),('list.skills',yet)): fight+=belir(L[0]+L[1],b)
 bas=len(fight); re=dict(repeat=64,repeat_dy=80,scroll='item')
@@ -376,10 +376,6 @@ for i in range(8):
     ic+=[box(160,y,1056,86,SOL,**g),icons(172,y+15,n+'.icon',KH,**g),lab(242,y,48,6,K,296,bind_text=n+'.name',**g),lab(242,y+46,36,5,KH,bind_text=n+'.cost',**g),uzun(545,y,665,36,5,K,n+'.about',orta=86,**g)]
 g=dict(need_bind='in.thing')
 ic+=[box(160,156,1056,270,SOL,**g),uzun(190,184,1000,54,8,K,'in.about',4,**g)]
-for i in range(4):
-    y=450+i*150; n=f'in.p.{i}'; g=dict(need_bind=n+'.on')
-    ic+=[box(160,y,1056,136,SOL,**g),lab(190,y,136,9,K,280,bind_text=n+'.name',**g)]
-    for k,(t,r) in enumerate((('hp','#FFFF7814'),('sp','#FF28AA50'))): ic+=[lab(500+k*360,y+16,54,6,K,340,bind_text=f'{n}.{t}',**g),{'type':'bar','rect':[500+k*360,y+86,330,22],'bind':f'{n}.{t}.bar','max':1000,'color':r,'bg':K,**g}]
 for k,t in enumerate(('Weapon','Armor','Accessory')):
     y=156+k*194; n=f'in.g.{k}'; g=dict(need_bind='in.gear')
     ic+=[box(160,y,1056,184,SOL,**g),box(160,y,230,56,OR,**g),box(160,y,230,56,K,need_bind=n+'.sel'),lab(275,y,56,6,K,210,text=t,align='center',need_bind='in.gear',hide_bind=n+'.sel',hide_eq=1),lab(275,y,56,6,Y,210,text=t,align='center',need_bind=n+'.sel'),

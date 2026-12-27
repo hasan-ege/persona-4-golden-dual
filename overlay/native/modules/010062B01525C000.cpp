@@ -968,13 +968,6 @@ struct Module {
                 if (skill) { const auto one = reader.Skills({inside.id}, 1); T("in.name", one.empty() ? "" : one[0].name); T("in.side", one.empty() ? "" : one[0].Cost(reader.MaxHp(1, s.hp))); }
                 else { T("in.name", reader.ItemName(inside.id)); T("in.side", "x " + std::to_string(inside.count)); }
                 T("in.about", skill ? reader.Help("skill_000", inside.id) : reader.About(inside.id));
-                const auto all = reader.Fellows();
-                for (size_t i = 0; i < all.size(); ++i) {
-                    const auto p = "in.p." + std::to_string(i); const auto& a = all[i];
-                    I(p + ".on", 1); T(p + ".name", a.name);
-                    T(p + ".hp", "HP " + std::to_string(a.hp) + "/" + std::to_string(a.most)); I(p + ".hp.bar", a.hp * 1000 / std::max(a.most, 1));
-                    T(p + ".sp", "SP " + std::to_string(a.sp) + "/" + std::to_string(a.most_sp)); I(p + ".sp.bar", a.sp * 1000 / std::max(a.most_sp, 1));
-                }
                 break;
             }
             case Inside::Gear: {

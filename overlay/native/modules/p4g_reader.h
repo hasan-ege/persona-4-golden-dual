@@ -1165,12 +1165,6 @@ public:
         }
         return all;
     }
-    std::vector<Spoil> Fellows() const {
-        std::vector<Spoil> all;
-        if (Task("cmpPartyPanelDraw")) for (const auto& f : Crew()) all.push_back({People[f.id], 0, 0, f.hp, f.most, f.sp, f.most_sp});
-        return all;
-    }
-    /// The party and everyone's maximum HP as the game's own HP panel has them, top to bottom; empty if it is not up.
     /// A member's maximum HP: from the game's HP panel, or as it was there last; never less than `hp`, what they have now.
     int MaxHp(int id, int hp) const {
         for (const auto& f : Crew()) if (f.id == id) return std::max(f.most, hp);
