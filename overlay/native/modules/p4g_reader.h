@@ -159,7 +159,7 @@ struct Inside {
     int member{}, category{-1};     // Gear: whose, and which kind, -1 while that is open; `id` the one to change to
     Persona who; int hp{}, sp{};    // Sheet: whose HP and SP it fights with
     int arcana{}, rank{}; bool up{}; // Link, `up`: it has just reached that rank
-    std::vector<Quest> quests; int row{}, rows{}; u64 at{}; // Quests and System: the game's cursor and how long its list is
+    std::vector<Quest> quests; int row{}, rows{}, first{}; u64 at{}; // Quests and System: the game's cursor and how long its list is; first: the row its window of six begins with
     std::vector<int> entries; bool deep{}, strange{}; // System: what its rows are; `deep` while one is open; `strange` if they are not the known ones and stay the game's
     bool operator==(const Inside&) const = default;
 };
@@ -831,7 +831,7 @@ public:
             break;
         case 6:
             if (const u64 table = Table(0x880948); step >= 2) { // 3: it slides in, 2: out
-                in.rows = std::min(int(Get<u32>(table + 4)), 128); in.at = at + 0x99C0; in.row = n(0x99C0) + n(0x99C2);
+                in.rows = std::min(int(Get<u32>(table + 4)), 128); in.at = at + 0x99C0; in.first = n(0x99C2); in.row = n(0x99C0) + in.first;
                 in.quests = Given(Memory(table, 0x10 + size_t(in.rows) * 16), Memory(Pointer(Main(0x4A89FF0)), 0x200));
                 in.what = Inside::Quests;
             }
@@ -873,7 +873,6 @@ public:
         const auto up = [&](size_t at) { const u32 flag = At<u32>(table, at); return flag / 8 < flags.size() && flags[flag / 8] >> flag % 8 & 1; };
         for (size_t at = 0x10; at + 16 <= table.size(); at += 16)
             if (const bool done = up(at + 8); done || up(at + 4)) all.push_back({int(at / 16) - 1, At<int16_t>(table, at + 12), up(at), done});
-        std::ranges::stable_partition(all, [](const Quest& q) { return !q.done; });
         return all;
     }
     /// Their names, in the order given: a file of fixed-width texts in the pause menu's archive.

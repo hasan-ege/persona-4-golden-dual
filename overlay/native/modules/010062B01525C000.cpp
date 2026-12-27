@@ -12,7 +12,7 @@ constexpr char Build[] = "66B2B6D53549A6364A43F69E282E3882F4D7028E00000000000000
 constexpr u64 Title = UINT64_C(0x010062B01525C000);
 enum Page { Wait, Home, Forecast, Personas, Fight, Choose, Map, Title_, Start, Film, Loading, Camp, Talking, Idle, Calendar, Falling, Result, Saves, Velvet, Cards, Camping, Town, Learn, Trading }; // the manifest's page order, Trading and on: the shops by kind
 constexpr int ForecastDays = 14;
-enum Hidden : u32 { HideDate = 1, HidePlace = 2, HideMap = 4, HideCommands = 8, HideChoice = 16, HideTitle = 32, HideCamp = 64, HideTalk = 128, HideShop = 256, HideSaves = 512, HideTown = 1024, HideVelvet = 2048, HideSystem = 4096 }; // bits tested by the load plan's hooks
+enum Hidden : u32 { HideDate = 1, HidePlace = 2, HideMap = 4, HideCommands = 8, HideChoice = 16, HideTitle = 32, HideCamp = 64, HideTalk = 128, HideShop = 256, HideSaves = 512, HideTown = 1024, HideVelvet = 2048, HideSystem = 4096, HideQuests = 8192 }; // bits tested by the load plan's hooks
 
 // Sprites of the game's menu sheet (c_main01x2.spr).
 int WeatherIcon(int w) { static constexpr int icon[8]{260, 262, 261, 264, 261, 263, 263, 258}; return icon[w]; }
@@ -142,7 +142,7 @@ struct Module {
         if (action == "target") return walk(Mode::Target, menu.count);
         if (action == "ally") return walk(Mode::Ally, menu.count);
         if (action == "row" && Rows(menu.mode)) return walk(menu.mode, menu.count);
-        if (action == "quest") { if (menu.mode != Mode::Quests || arg < 0 || size_t(arg) >= inside.quests.size()) return false; drive.Start(Mode::Quests, inside.quests[size_t(arg)].row, false); return true; }
+        if (action == "quest") { if (menu.mode != Mode::Quests || arg < 0 || arg > 5 || inside.first + arg >= inside.rows) return false; drive.Start(Mode::Quests, inside.first + int(arg), false); return true; }
         if (action == "forget") { if (menu.mode != Mode::Learn || arg < 0 || arg > 8) return false; drive.Start(Mode::Learn, int(arg), arg == menu.cursor); return true; } // the first tap tells what it does
         if (action == "option") return menu.mode == Mode::System && arg >= 0 && walk(Mode::System, menu.count);
         if (action == "room") return arg >= 0 && size_t(arg) < lines.size() && lines[size_t(arg)].open && menu.ready && walk(Mode::Velvet, menu.count);
@@ -512,7 +512,7 @@ struct Module {
         const bool mirrored = menu.mode == Mode::Ring || menu.mode == Mode::Skills || menu.mode == Mode::Personas || Rows(menu.mode) || menu.mode == Mode::Target || menu.mode == Mode::Ally;
         Hide((view == Home ? HideDate | HidePlace : view == Map ? HideDate | HidePlace | HideMap : view == Fight && failures < 6 && (mirrored || (menu.mode == Mode::None && !misread)) ? HideCommands : 0) |
              (shop.kind >= 0 ? HideShop : 0) | (menu.mode == Mode::Town ? HideTown : 0) | (study.open && study.words ? HideVelvet : 0) | (slotted >= 0 || stage.saves ? HideSaves : 0) | (stage.title >= 0 ? HideTitle : 0) | // from the start: both fade in and out up there
-             (Told() ? HideTalk : 0) | (!unread ? HideChoice : 0) | (inside.strange ? 0 : HideSystem) | HideCamp); // the last three and the battle's menu armed beforehand, or they would flash while they open
+             (Told() ? HideTalk : 0) | (!unread ? HideChoice : 0) | (inside.strange ? 0 : HideSystem) | HideQuests | HideCamp); // the last four and the battle's menu armed beforehand, or they would flash while they open
         const auto live = [&](const std::string& key, int64_t v) { host.publish_i64(host.userdata, key.c_str(), v); };
         // From the cut-in until the blow lands and nobody is down any more.
         { int panels = 0; try { if (view == Fight) panels = reader.Rush(); } catch (const std::exception&) {} rush.Next(panels); }
@@ -1018,12 +1018,18 @@ struct Module {
             case Inside::Quests: {
                 const auto& all = inside.quests; const auto open = size_t(std::ranges::count_if(all, [](const Quest& q) { return !q.done; }));
                 T("in.name", "Quests"); T("in.side", std::to_string(open) + " open, " + std::to_string(all.size() - open) + " done");
-                const auto names = reader.QuestNames(std::span(all).first(std::min<size_t>(all.size(), 10))); // shortcut: the first ten, no scrolling; more than ten open at once is rare
-                I("in.q.none", names.empty());
-                for (size_t i = 0; i < names.size(); ++i) {
-                    const auto p = "in.q." + std::to_string(i); const Quest& q = all[i]; const bool sel = q.row == inside.row;
-                    I(p + ".on", 1); I(p + ".sel", sel); I(p + ".done", q.done); I(p + ".new", q.fresh && !q.done); T(p + ".name", names[i]); T(p + ".no", (q.row < 9 ? "0" : "") + std::to_string(q.row + 1));
+                std::vector<Quest> seen; // the game's own window, blanks and all, so that the cursor never leaves this page
+                for (const Quest& q : all) if (q.row >= inside.first && q.row < inside.first + 6) seen.push_back(q);
+                const auto names = reader.QuestNames(seen);
+                for (int i = 0; i < 6 && inside.first + i < inside.rows; ++i) {
+                    const int at = inside.first + i; const auto p = "in.q." + std::to_string(i);
+                    I(p + ".on", 1); I(p + ".sel", at == inside.row); T(p + ".no", (at < 9 ? "0" : "") + std::to_string(at + 1));
+                    const auto q = std::ranges::find(seen, at, &Quest::row); const size_t k = size_t(q - seen.begin());
+                    if (k >= names.size()) { T(p + ".blank", "No Quest"); continue; }
+                    I(p + ".done", q->done); I(p + ".new", q->fresh && !q->done); T(p + ".name", names[k]);
+                    if (at == inside.row) { I("in.q.on", 1); T("in.q.name", names[k]); T("in.q.about", reader.Help("quest00", q->id)); }
                 }
+                if (inside.rows > 6) { I("in.q.more", 1); I("in.q.y", 152 + 452 * std::clamp(inside.first, 0, inside.rows - 6) / (inside.rows - 6)); }
                 break;
             }
             case Inside::System: {

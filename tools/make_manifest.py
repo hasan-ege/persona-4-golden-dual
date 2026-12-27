@@ -390,13 +390,15 @@ ic+=[box(160,152,1056,72,SOL,need_bind='in.link'),lab(180,156,64,7,K,1020,text='
 for i in range(4):
     x=160+i%2*534; y=236+i//2*412; n=f'in.l.{i}'; g=dict(need_bind=n+'.on')
     ic+=[box(x,y,522,398,SOL,**g),pic(x+76,y,370,370,n+'.pic',**g),box(x,y+330,522,68,'#FF1E1E1E',**g),lab(x+18,y+330,68,7,B,360,bind_text=n+'.name',**g),lab(x+506,y+330,68,6,Y,bind_text=n+'.lv',align='right',**g)]
-# quests: only those given to you, without the empty rows of the game's list; a tap takes the cursor above there
-ic+=[lab(180,170,64,8,K,1000,text='You have no quests',need_bind='in.q.none')]
-for i in range(10):
+# quests: the game's window of six rows, blanks included; below them what the one under the cursor is about
+for i in range(6):
     n=f'in.q.{i}'; y=152+i*90
-    ic+=[*bant(160,y,1056,82,n),*iki(n,lambda c,k: [lab(184,y,82,7,Y if c==B else c,bind_text=n+'.no',**k),lab(284,y,82,7,c,740,bind_text=n+'.name',**k)]),
-     box(1072,y+17,128,48,OR,need_bind=n+'.new'),lab(1136,y+17,48,6,K,text='NEW',align='center',need_bind=n+'.new'),
-     box(1052,y+17,148,48,'#FF8C8C8C',need_bind=n+'.done'),lab(1126,y+17,48,6,K,text='DONE',align='center',need_bind=n+'.done'),box(160,y-4,1056,90,'#00000000',need_bind=n+'.on',on_tap=f'quest.{i}')]
+    ic+=[*bant(160,y,1040,82,n),*iki(n,lambda c,k: [lab(184,y,82,7,Y if c==B else c,bind_text=n+'.no',**k),lab(284,y,82,7,c,740,bind_text=n+'.name',**k),lab(284,y,82,7,'#FF8C8C8C' if c==B else KH,bind_text=n+'.blank',**k)]),
+     box(1056,y+17,128,48,OR,need_bind=n+'.new'),lab(1120,y+17,48,6,K,text='NEW',align='center',need_bind=n+'.new'),
+     box(1036,y+17,148,48,'#FF8C8C8C',need_bind=n+'.done'),lab(1110,y+17,48,6,K,text='DONE',align='center',need_bind=n+'.done'),box(160,y-4,1040,90,'#00000000',need_bind=n+'.on',on_tap=f'quest.{i}')]
+g=dict(need_bind='in.q.on')
+ic+=[box(1210,152,10,532,'#50000000',need_bind='in.q.more'),box(1210,0,10,80,'#FF1E1E1E',need_bind='in.q.more',y_bind='in.q.y'),
+ box(160,712,1056,330,'#FF1E1E1E',**g),box(160,712,10,330,OR,**g),lab(200,726,70,8,Y,980,bind_text='in.q.name',**g),{**uzun(200,806,990,48,7,B,'in.q.about',4,**g),'line_gap':10}]
 for i in range(6):
     n=f'in.o.{i}'; y=160+i*148
     ic+=[*bant(160,y,1056,132,n),*iki(n,lambda c,k: [lab(204,y,132,9,c,960,bind_text=n+'.name',**k)]),box(160,y-8,1056,148,'#00000000',need_bind=n+'.on',on_tap=f'option.{i}')]
@@ -462,7 +464,7 @@ M={'format':1,'title_id':'010062B01525C000','name':'Persona 4 Golden Dual','min_
  'actions':{**{f'page.{i}':{'kind':'module','action':'page','argument':i} for i in(1,2,3)},'persona':{'kind':'module','action':'persona','argument':'$payload'},
   'choice':{'kind':'module','action':'choice','argument':'$payload'},'slot':{'kind':'module','action':'slot','argument':'$payload'},'ware':{'kind':'module','action':'ware','argument':'$payload'},'fine':{'kind':'module','action':'fine'},
   **{f'amount.{i}':{'kind':'module','action':'amount','argument':v} for i,v in enumerate((-1,1))},**{f'turn.{i}':{'kind':'module','action':'turn','argument':v} for i,v in enumerate((-1,1))},'row':{'kind':'module','action':'row','argument':'$payload'},'back':{'kind':'module','action':'back'},
-  **{f'{a}.{i}':{'kind':'module','action':a,'argument':i} for a,c in(('command',8),('attack',8),('switch',12),('target',5),('ally',4),('title',5),('key',len(KEYS)),('camp',8),('town',8),('shop',6),('room',8),('member',8),('tab',5),('answer',2),('forget',9),('quest',10),('option',6)) for i in range(c)},
+  **{f'{a}.{i}':{'kind':'module','action':a,'argument':i} for a,c in(('command',8),('attack',8),('switch',12),('target',5),('ally',4),('title',5),('key',len(KEYS)),('camp',8),('town',8),('shop',6),('room',8),('member',8),('tab',5),('answer',2),('forget',9),('quest',6),('option',6)) for i in range(c)},
   **{'press.'+b:{'kind':'button','button':v,'frames':5,'enabled_bind':'drv.'+b} for b,v in BTN.items()}},
  'enforce':[{'action':'press.'+b,'every_ms':1} for b in BTN],'enforce_gate':{'point':'drv.pending','max':1},
  'haptics':{'enabled':True,'respect_system':True,'tap':'click'},
