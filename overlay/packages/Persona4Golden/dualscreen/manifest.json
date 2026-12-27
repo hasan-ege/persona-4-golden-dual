@@ -3333,29 +3333,45 @@
   "turn.0.enemy",
   "turn.0.name",
   "turn.0.on",
+  "turn.0.x",
   "turn.1",
   "turn.1.ally",
   "turn.1.enemy",
   "turn.1.name",
   "turn.1.on",
+  "turn.1.x",
   "turn.2",
   "turn.2.ally",
   "turn.2.enemy",
   "turn.2.name",
   "turn.2.on",
+  "turn.2.x",
   "turn.3.ally",
   "turn.3.enemy",
   "turn.3.name",
   "turn.3.on",
+  "turn.3.x",
   "turn.4.ally",
   "turn.4.enemy",
   "turn.4.name",
   "turn.4.on",
+  "turn.4.x",
   "turn.5.ally",
   "turn.5.enemy",
   "turn.5.name",
   "turn.5.on",
+  "turn.5.x",
+  "turn.6.ally",
+  "turn.6.enemy",
+  "turn.6.name",
+  "turn.6.on",
+  "turn.6.x",
   "turn.at",
+  "turn.gone.ally",
+  "turn.gone.enemy",
+  "turn.gone.name",
+  "turn.gone.on",
+  "turn.gone.x",
   "turn.on",
   "ui.page",
   "up.0.on",
@@ -22216,60 +22232,123 @@
      "rect": [
       30,
       60,
-      187,
+      158,
       126
      ],
      "src": "module:p4g:fill",
      "tint": "#FF0F0F0E",
-     "need_bind": "turn.0.on"
+     "need_bind": "turn.gone.on",
+     "x_bind": "turn.gone.x"
     },
     {
      "type": "image",
      "rect": [
       30,
       60,
-      187,
+      158,
       8
      ],
      "src": "module:p4g:fill",
      "tint": "#FFFF9628",
-     "need_bind": "turn.0.ally"
+     "need_bind": "turn.gone.ally",
+     "x_bind": "turn.gone.x"
     },
     {
      "type": "image",
      "rect": [
       30,
       60,
-      187,
+      158,
       8
      ],
      "src": "module:p4g:fill",
      "tint": "#FFFF3C1E",
-     "need_bind": "turn.0.enemy"
+     "need_bind": "turn.gone.enemy",
+     "x_bind": "turn.gone.x"
     },
     {
      "type": "label",
      "rect": [
-      123,
+      109,
       70,
       0,
       78
      ],
-     "text_scale": 5,
+     "text_scale": 4,
+     "color": "#FFFFD800",
+     "text_center_h": 78,
+     "text": "",
+     "bind_text": "turn.gone.name",
+     "need_bind": "turn.gone.on",
+     "align": "center",
+     "x_bind": "turn.gone.x",
+     "wrap_width": 152,
+     "max_lines": 2,
+     "line_gap": 2
+    },
+    {
+     "type": "image",
+     "rect": [
+      30,
+      60,
+      158,
+      126
+     ],
+     "src": "module:p4g:fill",
+     "tint": "#FF0F0F0E",
+     "need_bind": "turn.0.on",
+     "x_bind": "turn.0.x"
+    },
+    {
+     "type": "image",
+     "rect": [
+      30,
+      60,
+      158,
+      8
+     ],
+     "src": "module:p4g:fill",
+     "tint": "#FFFF9628",
+     "need_bind": "turn.0.ally",
+     "x_bind": "turn.0.x"
+    },
+    {
+     "type": "image",
+     "rect": [
+      30,
+      60,
+      158,
+      8
+     ],
+     "src": "module:p4g:fill",
+     "tint": "#FFFF3C1E",
+     "need_bind": "turn.0.enemy",
+     "x_bind": "turn.0.x"
+    },
+    {
+     "type": "label",
+     "rect": [
+      109,
+      70,
+      0,
+      78
+     ],
+     "text_scale": 4,
      "color": "#FFFFD800",
      "text_center_h": 78,
      "text": "",
      "bind_text": "turn.0.name",
      "need_bind": "turn.0.on",
      "align": "center",
-     "wrap_width": 179,
+     "x_bind": "turn.0.x",
+     "wrap_width": 152,
      "max_lines": 2,
      "line_gap": 2
     },
     {
      "type": "label",
      "rect": [
-      123,
+      109,
       146,
       0,
       38
@@ -22279,67 +22358,72 @@
      "text_center_h": 38,
      "text": "NOW",
      "align": "center",
-     "need_bind": "turn.0.on"
+     "need_bind": "turn.0.on",
+     "x_bind": "turn.0.x"
     },
     {
      "type": "image",
      "rect": [
-      229,
+      200,
       60,
-      187,
+      158,
       126
      ],
      "src": "module:p4g:fill",
      "tint": "#C0FFFFB4",
-     "need_bind": "turn.1.on"
+     "need_bind": "turn.1.on",
+     "x_bind": "turn.1.x"
     },
     {
      "type": "image",
      "rect": [
-      229,
+      200,
       60,
-      187,
+      158,
       8
      ],
      "src": "module:p4g:fill",
      "tint": "#FFFF9628",
-     "need_bind": "turn.1.ally"
+     "need_bind": "turn.1.ally",
+     "x_bind": "turn.1.x"
     },
     {
      "type": "image",
      "rect": [
-      229,
+      200,
       60,
-      187,
+      158,
       8
      ],
      "src": "module:p4g:fill",
      "tint": "#FFFF3C1E",
-     "need_bind": "turn.1.enemy"
+     "need_bind": "turn.1.enemy",
+     "x_bind": "turn.1.x"
     },
     {
      "type": "label",
      "rect": [
-      322,
+      279,
       70,
       0,
       78
      ],
-     "text_scale": 5,
+     "text_scale": 4,
      "color": "#FF1A1A1A",
      "text_center_h": 78,
      "text": "",
      "bind_text": "turn.1.name",
      "need_bind": "turn.1.on",
      "align": "center",
-     "wrap_width": 179,
+     "x_bind": "turn.1.x",
+     "wrap_width": 152,
      "max_lines": 2,
      "line_gap": 2
     },
     {
      "type": "label",
      "rect": [
-      322,
+      279,
       146,
       0,
       38
@@ -22349,67 +22433,72 @@
      "text_center_h": 38,
      "text": "2",
      "align": "center",
-     "need_bind": "turn.1.on"
+     "need_bind": "turn.1.on",
+     "x_bind": "turn.1.x"
     },
     {
      "type": "image",
      "rect": [
-      428,
+      370,
       60,
-      187,
+      158,
       126
      ],
      "src": "module:p4g:fill",
      "tint": "#C0FFFFB4",
-     "need_bind": "turn.2.on"
+     "need_bind": "turn.2.on",
+     "x_bind": "turn.2.x"
     },
     {
      "type": "image",
      "rect": [
-      428,
+      370,
       60,
-      187,
+      158,
       8
      ],
      "src": "module:p4g:fill",
      "tint": "#FFFF9628",
-     "need_bind": "turn.2.ally"
+     "need_bind": "turn.2.ally",
+     "x_bind": "turn.2.x"
     },
     {
      "type": "image",
      "rect": [
-      428,
+      370,
       60,
-      187,
+      158,
       8
      ],
      "src": "module:p4g:fill",
      "tint": "#FFFF3C1E",
-     "need_bind": "turn.2.enemy"
+     "need_bind": "turn.2.enemy",
+     "x_bind": "turn.2.x"
     },
     {
      "type": "label",
      "rect": [
-      521,
+      449,
       70,
       0,
       78
      ],
-     "text_scale": 5,
+     "text_scale": 4,
      "color": "#FF1A1A1A",
      "text_center_h": 78,
      "text": "",
      "bind_text": "turn.2.name",
      "need_bind": "turn.2.on",
      "align": "center",
-     "wrap_width": 179,
+     "x_bind": "turn.2.x",
+     "wrap_width": 152,
      "max_lines": 2,
      "line_gap": 2
     },
     {
      "type": "label",
      "rect": [
-      521,
+      449,
       146,
       0,
       38
@@ -22419,67 +22508,72 @@
      "text_center_h": 38,
      "text": "3",
      "align": "center",
-     "need_bind": "turn.2.on"
+     "need_bind": "turn.2.on",
+     "x_bind": "turn.2.x"
     },
     {
      "type": "image",
      "rect": [
-      627,
+      540,
       60,
-      187,
+      158,
       126
      ],
      "src": "module:p4g:fill",
      "tint": "#C0FFFFB4",
-     "need_bind": "turn.3.on"
+     "need_bind": "turn.3.on",
+     "x_bind": "turn.3.x"
     },
     {
      "type": "image",
      "rect": [
-      627,
+      540,
       60,
-      187,
+      158,
       8
      ],
      "src": "module:p4g:fill",
      "tint": "#FFFF9628",
-     "need_bind": "turn.3.ally"
+     "need_bind": "turn.3.ally",
+     "x_bind": "turn.3.x"
     },
     {
      "type": "image",
      "rect": [
-      627,
+      540,
       60,
-      187,
+      158,
       8
      ],
      "src": "module:p4g:fill",
      "tint": "#FFFF3C1E",
-     "need_bind": "turn.3.enemy"
+     "need_bind": "turn.3.enemy",
+     "x_bind": "turn.3.x"
     },
     {
      "type": "label",
      "rect": [
-      720,
+      619,
       70,
       0,
       78
      ],
-     "text_scale": 5,
+     "text_scale": 4,
      "color": "#FF1A1A1A",
      "text_center_h": 78,
      "text": "",
      "bind_text": "turn.3.name",
      "need_bind": "turn.3.on",
      "align": "center",
-     "wrap_width": 179,
+     "x_bind": "turn.3.x",
+     "wrap_width": 152,
      "max_lines": 2,
      "line_gap": 2
     },
     {
      "type": "label",
      "rect": [
-      720,
+      619,
       146,
       0,
       38
@@ -22489,67 +22583,72 @@
      "text_center_h": 38,
      "text": "4",
      "align": "center",
-     "need_bind": "turn.3.on"
+     "need_bind": "turn.3.on",
+     "x_bind": "turn.3.x"
     },
     {
      "type": "image",
      "rect": [
-      826,
+      710,
       60,
-      187,
+      158,
       126
      ],
      "src": "module:p4g:fill",
      "tint": "#C0FFFFB4",
-     "need_bind": "turn.4.on"
+     "need_bind": "turn.4.on",
+     "x_bind": "turn.4.x"
     },
     {
      "type": "image",
      "rect": [
-      826,
+      710,
       60,
-      187,
+      158,
       8
      ],
      "src": "module:p4g:fill",
      "tint": "#FFFF9628",
-     "need_bind": "turn.4.ally"
+     "need_bind": "turn.4.ally",
+     "x_bind": "turn.4.x"
     },
     {
      "type": "image",
      "rect": [
-      826,
+      710,
       60,
-      187,
+      158,
       8
      ],
      "src": "module:p4g:fill",
      "tint": "#FFFF3C1E",
-     "need_bind": "turn.4.enemy"
+     "need_bind": "turn.4.enemy",
+     "x_bind": "turn.4.x"
     },
     {
      "type": "label",
      "rect": [
-      919,
+      789,
       70,
       0,
       78
      ],
-     "text_scale": 5,
+     "text_scale": 4,
      "color": "#FF1A1A1A",
      "text_center_h": 78,
      "text": "",
      "bind_text": "turn.4.name",
      "need_bind": "turn.4.on",
      "align": "center",
-     "wrap_width": 179,
+     "x_bind": "turn.4.x",
+     "wrap_width": 152,
      "max_lines": 2,
      "line_gap": 2
     },
     {
      "type": "label",
      "rect": [
-      919,
+      789,
       146,
       0,
       38
@@ -22559,67 +22658,72 @@
      "text_center_h": 38,
      "text": "5",
      "align": "center",
-     "need_bind": "turn.4.on"
+     "need_bind": "turn.4.on",
+     "x_bind": "turn.4.x"
     },
     {
      "type": "image",
      "rect": [
-      1025,
+      880,
       60,
-      187,
+      158,
       126
      ],
      "src": "module:p4g:fill",
      "tint": "#C0FFFFB4",
-     "need_bind": "turn.5.on"
+     "need_bind": "turn.5.on",
+     "x_bind": "turn.5.x"
     },
     {
      "type": "image",
      "rect": [
-      1025,
+      880,
       60,
-      187,
+      158,
       8
      ],
      "src": "module:p4g:fill",
      "tint": "#FFFF9628",
-     "need_bind": "turn.5.ally"
+     "need_bind": "turn.5.ally",
+     "x_bind": "turn.5.x"
     },
     {
      "type": "image",
      "rect": [
-      1025,
+      880,
       60,
-      187,
+      158,
       8
      ],
      "src": "module:p4g:fill",
      "tint": "#FFFF3C1E",
-     "need_bind": "turn.5.enemy"
+     "need_bind": "turn.5.enemy",
+     "x_bind": "turn.5.x"
     },
     {
      "type": "label",
      "rect": [
-      1118,
+      959,
       70,
       0,
       78
      ],
-     "text_scale": 5,
+     "text_scale": 4,
      "color": "#FF1A1A1A",
      "text_center_h": 78,
      "text": "",
      "bind_text": "turn.5.name",
      "need_bind": "turn.5.on",
      "align": "center",
-     "wrap_width": 179,
+     "x_bind": "turn.5.x",
+     "wrap_width": 152,
      "max_lines": 2,
      "line_gap": 2
     },
     {
      "type": "label",
      "rect": [
-      1118,
+      959,
       146,
       0,
       38
@@ -22629,7 +22733,83 @@
      "text_center_h": 38,
      "text": "6",
      "align": "center",
-     "need_bind": "turn.5.on"
+     "need_bind": "turn.5.on",
+     "x_bind": "turn.5.x"
+    },
+    {
+     "type": "image",
+     "rect": [
+      1050,
+      60,
+      158,
+      126
+     ],
+     "src": "module:p4g:fill",
+     "tint": "#C0FFFFB4",
+     "need_bind": "turn.6.on",
+     "x_bind": "turn.6.x"
+    },
+    {
+     "type": "image",
+     "rect": [
+      1050,
+      60,
+      158,
+      8
+     ],
+     "src": "module:p4g:fill",
+     "tint": "#FFFF9628",
+     "need_bind": "turn.6.ally",
+     "x_bind": "turn.6.x"
+    },
+    {
+     "type": "image",
+     "rect": [
+      1050,
+      60,
+      158,
+      8
+     ],
+     "src": "module:p4g:fill",
+     "tint": "#FFFF3C1E",
+     "need_bind": "turn.6.enemy",
+     "x_bind": "turn.6.x"
+    },
+    {
+     "type": "label",
+     "rect": [
+      1129,
+      70,
+      0,
+      78
+     ],
+     "text_scale": 4,
+     "color": "#FF1A1A1A",
+     "text_center_h": 78,
+     "text": "",
+     "bind_text": "turn.6.name",
+     "need_bind": "turn.6.on",
+     "align": "center",
+     "x_bind": "turn.6.x",
+     "wrap_width": 152,
+     "max_lines": 2,
+     "line_gap": 2
+    },
+    {
+     "type": "label",
+     "rect": [
+      1129,
+      146,
+      0,
+      38
+     ],
+     "text_scale": 5,
+     "color": "#FF6E3C00",
+     "text_center_h": 38,
+     "text": "7",
+     "align": "center",
+     "need_bind": "turn.6.on",
+     "x_bind": "turn.6.x"
     },
     {
      "type": "image",

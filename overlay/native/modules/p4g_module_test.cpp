@@ -52,6 +52,16 @@ int main() {
     CHECK(Outline(0, 0) == 1 && Outline(5, 0.7f) < 1.01f && std::abs(Outline(0, 0.4f) - 3) < 0.01f && std::abs(Outline(0, 0.6f) - 5) < 0.01f && std::abs(Outline(5, 1) - 4) < 0.01f);
     CHECK(Whiteness(3, 0, 0) == 1 && Whiteness(7, 2, 13) == 0.5f && Whiteness(9, 2, 45) == 0 && Whiteness(29, 3, 0) == 0);
     {
+        CHECK(Whole(2, 1) && Whole(3, 2) && !Whole(2, 0) && !Whole(4, 1)); // the last: a look at one enemy
+        const auto t = [](u64 k) { return Turn{"", false, k}; };
+        const auto keys = [](const std::vector<Turn>& v) { std::string s; for (const auto& x : v) s += char('0' + x.key); return s; };
+        CHECK(keys(Ahead({t(1), t(2), t(3)}, 0, 7)) == "1231231" && keys(Ahead({t(3), t(1), t(2)}, 1, 7)) == "3121212" && Ahead({}, 0, 7).empty());
+        Strip s; s.Next(Ahead({t(1), t(2), t(3)}, 0, 7)); CHECK(s.away[0] == 0 && s.left == 0); // the first one stands at once
+        s.Next(Ahead({t(2), t(3), t(1)}, 0, 7)); CHECK(s.left == 1 && s.gone.key == 1 && std::ranges::all_of(s.away, [](float a) { return a == 1; }));
+        for (int i = 0; i < 25; ++i) s.Step(); CHECK(s.away[0] == 0 && s.left == 0);
+        s.Next({}); CHECK(s.now.empty() && s.left == 0);
+    }
+    {
         Spill s; s.Next(2.5f, 0); CHECK(s.Radius() == 0 && !s.Flooding() && !s.Glow());
         s.Next(4, 0); CHECK(s.Radius() == 261 && s.Flooding()); s.Next(11, 0); CHECK(!s.Flooding() && s.Glow() == 32); s.Next(40, 0); CHECK(!s.Glow());
         s.Next(40, 9.98f); int n = 0; while (s.edge > 0 && n < 99) { s.Next(0, 0); ++n; } // up there it is gone, down here it runs on
@@ -59,7 +69,7 @@ int main() {
     }
     {
         Dash d; d.Next({2, 0, 12}); CHECK(d.On() && d.Veil() == 3 && d.Size() == 950);
-        d.Next({2, 0, 32}); d.Next({1, 0, 9}); CHECK(d.On() && d.Veil() == 8 && d.Size() == 950); // still all lines while the blur eases
+        d.Next({2, 0, 32}); d.Next({1, 0, 9}); CHECK(d.On() && d.Veil() == 8 && d.Size() == 950); // still all black while the blur eases
         d.Next({1, 30, 0}); CHECK(d.Size() == 1617);
         int n = 0; while (d.On() && n < 99) { d.Next({0, 30, 0}); ++n; }
         CHECK(n == 30 && !Dash{}.On()); d.Next({0, 30, 0}); CHECK(!d.On());

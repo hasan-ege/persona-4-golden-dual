@@ -116,7 +116,38 @@ inline std::string Stages(const Condition& c) {
         if (v) out += std::string(out.empty() ? "" : " ") + (v > 0 ? "{c:#FFFFA83C}" : "{c:#FF6EC8FF}") + name + (v > 0 ? "+" : "-") + "{/c}";
     return out;
 }
-struct Turn { std::string name; bool ally{}; };
+struct Turn { std::string name; bool ally{}; u64 key{}; };
+/// What comes after `order`, up to `n` turns: whoever has acted goes to the end of the round, which starts at `round` behind the extra turns.
+/// shortcut: as if nobody's speed changed; the game sorts the round anew when it does, and the list follows then.
+inline std::vector<Turn> Ahead(std::vector<Turn> order, size_t round, size_t n) {
+    const size_t all = order.size();
+    for (size_t i = round; round < all && order.size() < n; i = i + 1 < all ? i + 1 : round) order.push_back(Turn(order[i]));
+    if (order.size() > n) order.resize(n);
+    return order;
+}
+/// Whether a command is aimed at the whole side at once, as 0xC448 has it: `reach` is byte 0xC of the skill's record. Command 4 only looks at someone.
+inline bool Whole(int command, int reach) { return command != 4 && (reach == 1 || reach == 2); }
+/// The strip of turns on its way from one order to the next: how many places each still has to go.
+struct Strip {
+    static constexpr size_t Shown = 7;
+    std::vector<Turn> now; Turn gone;                 // `gone` slides out on the left
+    std::array<float, Shown> away{}; float left{};    // left: 1 where it stood, 0 out
+    void Next(std::vector<Turn> next) {
+        if (next.size() == now.size() && std::ranges::equal(next, now, {}, &Turn::key, &Turn::key)) return;
+        std::array<float, Shown> from{}; std::array<bool, Shown> used{};
+        if (!now.empty()) for (size_t i = 0; i < next.size(); ++i) {
+            size_t j = i;
+            while (j < now.size() && (used[j] || now[j].key != next[i].key)) ++j;
+            if (j == now.size()) { j = i; while (j-- > 0) if (!used[j] && now[j].key == next[i].key) break; }
+            if (j < now.size()) { used[j] = true; from[i] = float(j) + away[j] - float(i); }
+            else from[i] = float(Shown - i);          // new: from beyond the right edge
+        }
+        left = !now.empty() && !next.empty() && !used[0] ? 1.0f : 0.0f;
+        if (left > 0) gone = now[0];
+        now = std::move(next); away = from;
+    }
+    void Step() { for (auto& a : away) a = std::abs(a) < 0.01f ? 0 : a * 0.8f; left = left < 0.01f ? 0 : left * 0.8f; }
+};
 struct Ally { int id{}; std::string name; int hp{}, most{}, sp{}, orders{}; u64 action{}; bool down{}; };
 struct Item { int id{}, count{}; std::string name; };
 /// A quest you have been given: its row in the game's list, which also has those you have not, and what its name goes by.
@@ -316,7 +347,7 @@ inline float Whiteness(int title, int stage, float step) { return title < 7 ? 1 
 struct Dash {
     int state{}; float at{}; int blur{}; // 2 blurring, 1 opening, 3 done; `at` 0 to 30, half a step a frame; the blur's strength 0 to 32
     float open{};                         // the window's steps, which go on down here after the 30th
-    bool veiled{};                        // the blur has been at its strongest: this screen is all lines and may change its page
+    bool veiled{};                        // the blur has been at its strongest: this screen is all black and may change its page
     static constexpr float Past = 45;     // the window has left this screen
     void Next(const Dash& now) {
         const float was = open; const bool full = veiled && state == 2;
@@ -326,10 +357,10 @@ struct Dash {
         else if (was > 0 && was < Past) { open = std::max(was, 30.0f) + 0.5f; veiled = true; }
     }
     bool On() const { return state == 2 || (veiled && open < Past); }
-    /// How thick the lines lie, 0 to 8.
+    /// How dark it is, 0 to 8.
     int Veil() const { return veiled ? 8 : std::clamp(blur / 4, 0, 8); }
     /// Where the window's lower edge is, in thousandths of its way to the upper edge of this screen: 560 of the game's 544 lines from the
-    /// middle at the 30th step. Before that the picture of the lines rests a little higher, with the edge out of sight.
+    /// middle at the 30th step. Before that the black picture rests a little higher, with the edge out of sight.
     int Size() const { return std::max(950, int(std::lround(open / 30 * 560 * 2.264f / 784 * 1000))); }
 };
 /// The battle's results: two yellow circles run over the top screen (`in`, half a step a frame), a black edge at 45 degrees cuts them off (`out`).
@@ -558,17 +589,19 @@ public:
             for (size_t k = 0; k < Shown.size(); ++k) e.affinity[k] = Affinity(e.affinity[k], Shown[k], e.state);
             b.enemies.push_back(std::move(e));
         }
-        // The unit list has them in no useful order; the HP panel has the party's.
+        // The unit list has the newest first; the HP panel has the party's order, but is not there in every fight.
         const auto party = Party();
         const auto place = [&](int id) { size_t i = 0; while (i < party.size() && party[i].first != id) ++i; return i; };
-        std::sort(b.allies.begin(), b.allies.end(), [&](const Ally& x, const Ally& y) { return place(x.id) < place(y.id); });
+        std::ranges::reverse(b.allies);
+        std::stable_sort(b.allies.begin(), b.allies.end(), [&](const Ally& x, const Ally& y) { return place(x.id) < place(y.id); });
         for (auto& a : b.allies) if (place(a.id) < party.size()) a.most = party[place(a.id)].second;
         // Extra turns (+0x3F8) come before the round order (+0x398); each holds 12 actions.
-        std::vector<Unit> order; u64 lead{};
+        std::vector<Unit> order; std::vector<u64> acts; size_t round{}; u64 lead{};
         for (const u64 list : {u64(0x3F8), u64(0x398)}) {
             const auto raw = Memory(work + list, 12 * 8);
+            round = order.size();
             for (size_t i = 0; i < 12; ++i)
-                if (const u64 a = At<u64>(raw, i * 8)) { order.push_back(ReadUnit(a)); if (!lead && !order.back().enemy) lead = a; }
+                if (const u64 a = At<u64>(raw, i * 8)) { order.push_back(ReadUnit(a)); acts.push_back(a); if (!lead && !order.back().enemy) lead = a; }
                 else break;
         }
         // The game looks over the shoulder of whoever is next: the party stands around the enemies, not on one side.
@@ -578,7 +611,8 @@ public:
             const auto sides = LeftToRight(floor(lead), at);
             for (size_t i = 0; i < sides.size(); ++i) b.enemies[i].side = sides[i];
         }
-        for (const auto& u : order) b.order.push_back({Name(u), !u.enemy});
+        for (size_t i = 0; i < order.size(); ++i) b.order.push_back({Name(order[i]), !order[i].enemy, acts[i]});
+        b.order = Ahead(std::move(b.order), round, Strip::Shown);
         const auto ally = std::find_if(order.begin(), order.end(), [](const Unit& u) { return !u.enemy; });
         if (ally != order.end()) {
             b.actor = ally->id; b.actor_name = Name(*ally); b.sp = ally->sp; b.hp = ally->hp; b.mute = ally->mute; b.now = ally == order.begin();
@@ -638,13 +672,17 @@ public:
             // Who acts holds everyone that can be aimed at (+0x100, count +0x168) and the one aimed at (+0x16A).
             u64 actor = Get<u64>(work + 0x3F8);
             if (!actor) actor = Pointer(work + 0x398);
-            m.at = actor + 0x16A; const bool all = Get<u16>(work + 0x15A) == 1; // the whole side is aimed at
+            m.at = actor + 0x16A;
+            const u16 skill = Get<u16>(actor + 0xAE);
+            const bool all = Whole(Get<u16>(actor + 0xAC), skill < 472 ? Get<u8>(Table(0x8805A0) + u64(skill) * 0x2C + 0xC) : 0);
             const auto can = Memory(actor + 0x100, 12 * 8);
             const size_t n = std::min<size_t>(Get<u16>(actor + 0x168), 12);
-            const u64 target = Get<u64>(work + 0x150);
+            // Not the fight's own target (+0x150) or its flag for a whole side (+0x15A): those are the camera's, which stands still in some fights.
+            const size_t index = Get<u16>(actor + 0x16A);
+            const u64 target = index < n ? At<u64>(can, index * 8) : 0;
             const auto aim = [&](Mode mode, const auto& units) {
                 for (size_t i = 0; i < units.size(); ++i)
-                    if (units[i].action == target) {
+                    if (target && units[i].action == target) {
                         m.mode = mode; m.cursor = int(i); m.count = int(units.size()); m.all = all;
                         for (const auto& u : units) {
                             int at = -1;

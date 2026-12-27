@@ -97,11 +97,11 @@ per+=nav(2)
 YAKIN=[{'type':'image','rect':[0,0,1,1],'src_bind':f'rush.{i}','tint':'#01FFFFFF','need_bind':f'rush.{i}.near'} for i in range(4)] # onceden yuklensin
 fight=[*YAKIN,*zemin('battle',[215,1080]),*fg('orders',need_bind='mode.list'),lab(40,12,44,6,K,text='Turn order',need_bind='foe.on')]
 sira=[]
-for i in range(6):
-    x=30+i*199; w=187; n=f'turn.{i}'
-    sira+=[box(x,60,w,126,'#C0FFFFB4' if i else SY,need_bind=n+'.on'),box(x,60,w,8,OR,need_bind=n+'.ally'),box(x,60,w,8,'#FFFF3C1E',need_bind=n+'.enemy'),
-     {**lab(x+w//2,70,78,5,K if i else Y,bind_text=n+'.name',need_bind=n+'.on',align='center'),'wrap_width':w-8,'max_lines':2,'line_gap':2},
-     lab(x+w//2,146,38,5,KH if i else B,text='NOW' if i==0 else str(i+1),align='center',need_bind=n+'.on')]
+for i in ('gone',*range(7)):
+    x=30 if i=='gone' else 30+i*170; w=158; n=f'turn.{i}'; kay=dict(x_bind=n+'.x'); ilk=i in('gone',0)
+    sira+=[box(x,60,w,126,SY if ilk else '#C0FFFFB4',need_bind=n+'.on',**kay),box(x,60,w,8,OR,need_bind=n+'.ally',**kay),box(x,60,w,8,'#FFFF3C1E',need_bind=n+'.enemy',**kay),
+     {**lab(x+w//2,70,78,4,Y if ilk else K,bind_text=n+'.name',need_bind=n+'.on',align='center',**kay),'wrap_width':w-6,'max_lines':2,'line_gap':2}]
+    if i!='gone': sira+=[lab(x+w//2,146,38,5,B if ilk else KH,text='NOW' if ilk else str(i+1),align='center',need_bind=n+'.on',**kay)]
 fight+=sira
 COL=[545+k*97 for k in range(7)]
 # the Persona under the cursor, in place of the turn order and the enemies; a tag on what hits a weakness
@@ -425,7 +425,7 @@ KB=dict(tint_bind='fade.white',tint_colors=['#FF000000','#FFFFFFFF'])
 YOL=[{'type':'image','rect':[0,0,1240,1080],'src_bind':'way','tint':B,'need_bind':'way.on'},
  *[{'type':'image','rect':[0,0,1017,1080],'src_bind':f'arrow.{i}','tint':B,'need_bind':f'arrow.{i}.on','x_bind':'arrow.x'} for i in range(1,5)]]
 YAKIN=[{'type':'image','rect':[0,0,1,1],'src_bind':k,'tint':'#01FFFFFF','need_bind':'way.near'} for k in(*[f'way.{i}' for i in range(20)],*[f'arrow.{i}' for i in range(1,5)])]
-# the way into a battle: lines rushing out of the middle of the top screen; the lower edge of the game's growing window comes down here and leaves the battle's page behind it
+# the way into a battle: the map goes dark; the lower edge of the game's growing window comes down here and leaves the battle's page behind it
 SARI2='#FFFFCD00'
 KAR=[{'type':'image','rect':[-80,-20,1400,1220],'pivot':[700,-764],'src':'module:p4g:dash','tint':'#00FFFFFF','need_bind':'dash.on','scale_bind':'dash.size','tint_bind':'dash.veil','tint_colors':[f'#{i*255//8:02X}FFFFFF' for i in range(9)]},
  # the results: the top screen's two circles run on down here, then the colour leaves the page; on the way out the diagonal black edge

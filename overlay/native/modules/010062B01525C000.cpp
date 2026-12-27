@@ -73,6 +73,7 @@ struct Module {
     float cover{};             // how much of this screen is blacked out along with the top one
     bool soft{};               // the calendar is on, or this screen still darkens behind it
     int aged{};                // samples the list of saved games has been in its present state
+    Strip strip;               // the order of turns
     Dash dash;                 // the way into a battle
     Spill spill;               // and the results after it
     float past{1};             // how far the title's outlines have run on after the top screen's have gone
@@ -505,7 +506,7 @@ struct Module {
         const bool flooding = spill.Flooding();
         try { const auto [in, out] = reader.ReadSpill(); spill.Next(in, out); } catch (const std::exception&) {}
         if (flooding && !spill.Flooding()) ticks = 0;
-        // While the lines of the way into a battle thicken, or the results' circles grow, what lies under them stays as it is.
+        // While it goes dark on the way into a battle, or the results' circles grow, what lies under them stays as it is.
         if ((dash.state != 2 || dash.veiled) && !spill.Flooding() && ticks++ % (view == Map ? 3 : 6) == 0) {
             try { last = Build(); failures = 0; }
             catch (const std::exception&) {
@@ -536,6 +537,9 @@ struct Module {
         Curtain(now);
         if (now == Saves) ShowSaves();
         live("dash.on", dash.On()); live("dash.veil", dash.Veil()); live("dash.size", dash.Size());
+        if (view != Fight) strip = {}; else strip.Step();
+        for (size_t i = 0; i < Strip::Shown; ++i) live("turn." + std::to_string(i) + ".x", std::lround(strip.away[i] * 170));
+        live("turn.gone.x", std::lround((strip.left - 1) * 200));
         live("flash", std::lround(stage.flash * 32));
         live("spill.on", spill.Flooding()); live("spill.size", std::lround(spill.Radius() * 2.264f / 600 * 1000)); live("spill.glow", spill.Glow());
         live("cut.on", spill.edge > Spill::Begins); live("cut.x", std::lround((spill.edge - Spill::Begins) * 2.264f) - 2320);
@@ -834,10 +838,10 @@ struct Module {
                 for (size_t i = 0; i < fighters.size(); ++i) { I("rush." + std::to_string(i) + ".near", 1); T("rush." + std::to_string(i), Panel(i, fighters.size(), fighters[i], summer)); }
             const bool foe = menu.mode != Mode::Personas && !b.enemies.empty(); // nobody's turn once the last one has fallen
             I("foe.on", foe);
-            for (size_t i = 0; foe && i < std::min<size_t>(b.order.size(), 6); ++i) {
-                const auto p = "turn." + std::to_string(i);
-                I(p + ".on", 1); T(p + ".name", b.order[i].name); I(p + ".ally", b.order[i].ally); I(p + ".enemy", !b.order[i].ally);
-            }
+            strip.Next(foe ? b.order : std::vector<struct Turn>{});
+            const auto turn = [&](const std::string& p, const struct Turn& t) { I(p + ".on", 1); T(p + ".name", t.name); I(p + ".ally", t.ally); I(p + ".enemy", !t.ally); };
+            for (size_t i = 0; i < strip.now.size(); ++i) turn("turn." + std::to_string(i), strip.now[i]);
+            if (strip.left > 0) turn("turn.gone", strip.gone);
             const bool room = b.enemies.size() < 4; // for a line under every name
             for (size_t i = 0; menu.mode != Mode::Personas && i < std::min<size_t>(b.enemies.size(), 5); ++i) { // their place is the chosen Persona's then
                 const auto p = "en." + std::to_string(i);

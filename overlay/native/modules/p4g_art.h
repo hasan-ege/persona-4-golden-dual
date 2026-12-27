@@ -536,20 +536,15 @@ private:
             for (int x = 0; x < 2 * R; ++x)
                 out.rgba[(size_t(y) * 2 * R + x) * 4 + 3] = uint8_t(std::lround(255 * std::clamp(R - std::hypot(x + 0.5 - R, y + 0.5 - R), 0.0, 1.0)));
     }
-    /// Lines rushing out of the middle of the top screen, 784 px above this one, below the bulging lower edge of the game's window.
-    /// shortcut: grey, whatever the dungeon's colours are; read the top picture back if they should match.
+    /// The black below the bulging lower edge of the game's window, whose middle is 784 px above this screen.
     static void Dash(Image& out) {
         constexpr int W = 1400, H = 1220, Above = 764;
-        out.w = W; out.h = H; out.rgba.resize(size_t(W) * H * 4);
+        out.w = W; out.h = H; out.rgba.assign(size_t(W) * H * 4, 0);
         for (int y = 0; y < H; ++y)
             for (int x = 0; x < W; ++x) {
-                const float dx = float(x) + 0.5f - W / 2, dy = float(y) + 0.5f + Above, angle = std::atan2(dx, dy), far = std::hypot(dx, dy) / 400;
-                float light = 0;
-                for (int i = 1; i <= 7; ++i) light += std::sin(angle * float(i * i * 5 + 4) + float(i * i) * 2.4f + far * std::sin(float(i) * 1.7f)) / float(i + 1);
-                const auto grey = uint8_t(std::lround(std::clamp(46 + 34 * light, 8.0f, 130.0f)));
+                const float dx = float(x) + 0.5f - W / 2, dy = float(y) + 0.5f + Above;
                 const float edge = 784 - 56 * (dx / 1089) * (dx / 1089); // the game's outline, 14 of 273 by 197 units
-                auto* to = &out.rgba[(size_t(y) * W + size_t(x)) * 4];
-                to[0] = to[1] = to[2] = grey; to[3] = uint8_t(std::lround(255 * std::clamp((dy - edge) / 3, 0.0f, 1.0f)));
+                out.rgba[(size_t(y) * W + size_t(x)) * 4 + 3] = uint8_t(std::lround(255 * std::clamp((dy - edge) / 3, 0.0f, 1.0f)));
             }
     }
     /// The upper left of a diagonal, at half size: the results' black edge.
