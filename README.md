@@ -7,7 +7,7 @@ On dual-screen handhelds such as the AYN Thor it makes the game play like a DS g
 |---|---|
 | Title ID | `010062B01525C000` |
 | Game version | update v0.2.0, build `66B2B6D53549A636` (the only build it accepts) |
-| Companion | 0.12.2, `min_runtime` 22, native module (`android-arm64-v8a`, `linux-x86_64`) |
+| Companion | 0.12.3, `min_runtime` 22, native module (`android-arm64-v8a`, `linux-x86_64`) |
 | Status | early; see [Testing](#testing) |
 
 ## What the bottom screen shows
@@ -37,6 +37,7 @@ On dual-screen handhelds such as the AYN Thor it makes the game play like a DS g
   it, tap it again to take it; the game still asks before it buys or sells
 - **Quick travel:** its places, by touch, and the map of the town with every place you can go to
 - **Pause menu:** its entries, by touch, and its coloured stripes, which sweep in and out in step with the top screen
+- **Social Link rank-up:** the Arcana, its new rank and your Personas of it, with the same white flash as the top screen
 - **Skill, Item, Equip, Persona, Status and Social Link pages:** more about what the cursor is on: what a skill or item does
   and, in a dungeon, the party's HP and SP, everything someone wears and what a change would bring, a Persona's stats, affinities and
   skills, or your Personas of a Social Link's Arcana. The lists themselves stay on the top screen
@@ -88,7 +89,7 @@ any other play and is saved the next time you save. Keep a backup of your save.
 
 ## Testing
 
-- **PC (Eden Duo, Linux):** 0.12.2 in the Velvet Room's menus by touch, on the Quest page, in the book and trade shops. 0.12.1 in battles with two party members: the All-Out Attack and escape questions and a level-up with eight skills, by touch. 0.12.0 on the map of the town, in the six pages behind the pause menu's entries, in the weapon
+- **PC (Eden Duo, Linux):** 0.12.3 during a Social Link rank-up (started by a test tool, not by a story scene). 0.12.2 in the Velvet Room's menus by touch, on the Quest page, in the book and trade shops. 0.12.1 in battles with two party members: the All-Out Attack and escape questions and a level-up with eight skills, by touch. 0.12.0 on the map of the town, in the six pages behind the pause menu's entries, in the weapon
   shop, the Velvet Room and in a battle with two party members. 0.11.4 from the title into the saved games, back, and into the game, compared with the top screen frame by
   frame, on the day pages, on a dungeon floor and by touch in a battle. 0.11.3 changing Persona in battle. 0.11.2 in battles, alone and with three party members. 0.11.1 in the medicine shop. 0.11.0 in the produce, trade and clothes shops, the Velvet Room (fusion search, two and three Persona fusion,
   compendium), the list of saved games and the card selection. 0.10.0 on dungeon floors, in battles and on the Result screen, and in the pages of the pause menu; the
@@ -102,7 +103,7 @@ any other play and is saved the next time you save. Keep a backup of your save.
 
 ## Known limits
 
-- The settings, the System page of the pause menu, Social Link rank-ups, fishing and other minigames
+- The settings, the System page of the pause menu, fishing and other minigames
   are on the top screen only.
 - In the Velvet Room the lists of skill cards and the fusion cards stay on the top screen; the bottom one shows your Personas meanwhile.
 - Of the commands you cannot use right now only Tactics is greyed out.

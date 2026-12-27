@@ -127,7 +127,7 @@ struct Inside {
     int id{}, count{};              // Skill and Item: which, and how many there are of it
     int member{}, category{-1};     // Gear: whose, and which kind, -1 while that is open; `id` the one to change to
     Persona who; int hp{}, sp{};    // Sheet: whose HP and SP it fights with
-    int arcana{}, rank{};           // Link
+    int arcana{}, rank{}; bool up{}; // Link, `up`: it has just reached that rank
     std::vector<Quest> quests; int row{}, rows{}; u64 at{}; // Quests: the game's cursor and how long its list is
     bool operator==(const Inside&) const = default;
 };
@@ -666,7 +666,16 @@ public:
     /// The page of the pause menu that is open (0x1B0000 and on keep all of theirs in one record).
     Inside ReadInside() const {
         const u64 at = Task("cmpMain");
-        if (!at) return {};
+        if (!at) { // "Rank up!!" over a scene; the table of all links tells the Arcana
+            const u64 up = Task("cmmRankUpSequence"), links = up ? Get<u64>(Main(0x9FAC00)) : 0;
+            const u32 link = up ? Get<u32>(up + 0x1C) : 0, step = up ? Get<u32>(up + 4) : 0;
+            if (step < 7 || step > 9 || (step == 7 && Get<float>(up + 8) < 3.5f)) return {}; // from under the white to the last word on it
+            if (!links || link >= Get<u32>(links + 4)) return {};
+            Inside in;
+            in.arcana = Get<u8>(links + u64(link) * 100 + 0x10); in.rank = int(Get<u32>(up + 0x20)); in.up = true;
+            if (in.arcana > 0 && in.arcana < 23 && in.rank > 0 && in.rank < 11) in.what = Inside::Link;
+            return in.what ? in : Inside{};
+        }
         const auto w = Memory(at, 0x10);
         const u32 step = At<u32>(w, 4);
         if (At<u32>(w, 0) != 5) return {};
@@ -1088,10 +1097,17 @@ public:
         for (size_t i = 0; i < 86; ++i) out[i] = At<float>(raw, i * 4);
         return out;
     }
+    /// The white before "Rank up!!", `at` thirtieths of a second into it: there at once, held, then slowly gone. Measured on the top screen.
+    static float Flash(float at) {
+        if (at < 0 || at >= 53) return 0;
+        if (at < 13) return std::min(at / 3.5f, 1.0f);
+        return std::asin(1 - std::pow((at - 13) / 40, 1.4f)) / 1.5707963f; // the curtain takes the sine of it
+    }
     Fade ReadFade() const {
         const auto w = Memory(Get<u64>(Main(0x4A72770)), 20), hue = Memory(Main(0x4A72760), 12);
         Fade f = FadeAt(At<u32>(w, 4), At<u32>(w, 8), At<u32>(w, 12), At<float>(w, 16));
         f.white = At<u8>(hue, 0) + At<u8>(hue, 4) + At<u8>(hue, 8) > 382; // shortcut: only black and white, add colours if the game turns out to use one
+        if (f.amount <= 0) if (const u64 up = Task("cmmRankUpSequence"); up && Get<u32>(up + 4) == 7) f = {Fade::Flat, Flash(Get<float>(up + 8)), Get<float>(up + 8) > 13, true};
         return f;
     }
     Face ReadFace() const {

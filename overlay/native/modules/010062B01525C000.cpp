@@ -494,7 +494,7 @@ struct Module {
         if (view != Fight || menu.mode != Mode::None || clock - charged > 900 || std::ranges::none_of(foes, [](const Enemy& e) { return e.state.down; })) rush = 0;
         // The owner's words come first; the shop's own question about a purchase stays on the top screen, its answers belong to the goods.
         const bool trading = shop.kind >= 0 && !Said() && !(scene == Talking && quiet < 10) && scene != Loading && scene != Falling && (asked.options.empty() || shop.step == Shop::Confirm);
-        const int now = (slotted >= 0 || (stage.panel > 0 && stage.panel < 5)) && !Said() ? int(Saves) : trading ? int(Trading) + shop.kind : learn.open && asked.options.empty() && !Said() && scene != Talking && scene != Loading && scene != Falling ? int(Learn) : study.open && asked.options.empty() && !Said() && scene != Talking && scene != Loading && scene != Falling ? int(Velvet) : !asked.options.empty() ? int(Choose) : menu.mode == Mode::Town && !Said() && scene != Loading && scene != Falling ? int(Town) : scene >= 0 ? scene : study.card ? int(Cards) : stripes.First(shown == Camp) ? int(Camp) : rush > 1 && rush <= int(fighters.size()) ? int(AllOut) : inside.what && view != Fight ? int(Camping) : view;
+        const int now = (slotted >= 0 || (stage.panel > 0 && stage.panel < 5)) && !Said() ? int(Saves) : trading ? int(Trading) + shop.kind : learn.open && asked.options.empty() && !Said() && scene != Talking && scene != Loading && scene != Falling ? int(Learn) : study.open && asked.options.empty() && !Said() && scene != Talking && scene != Loading && scene != Falling ? int(Velvet) : !asked.options.empty() ? int(Choose) : menu.mode == Mode::Town && !Said() && scene != Loading && scene != Falling ? int(Town) : inside.up && scene != Talking && scene != Loading && scene != Falling && view != Fight ? int(Camping) : scene >= 0 ? scene : study.card ? int(Cards) : stripes.First(shown == Camp) ? int(Camp) : rush > 1 && rush <= int(fighters.size()) ? int(AllOut) : inside.what && view != Fight ? int(Camping) : view;
         if (now != shown) plain = (stage.panel && stage.panel < 5) || shown == Falling || now == Camp || stripes.Between() || !stripes.Over().empty() || (fade.white && cover > 0); // a page fades in from black: not under a white screen
         live("ui.page", now + (plain ? 32 : 0));
         Animate(now);
@@ -718,7 +718,7 @@ struct Module {
                 T(p + ".who", s.used ? ink("PLV " + std::to_string(s.level) + "   " + s.name) : "");
                 T(p + ".time", s.used ? ink(std::string(hard[std::clamp(s.difficulty, 0, 5)]) + "   " + std::to_string(s.hours) + " hr " + std::to_string(s.minutes) + " m") : "");
             }
-            if (scene >= Title_) return out;
+            if (scene >= Title_ && !inside.up) return out;
         }
         const Snapshot s = reader.Read();
         I("study.idle", !study.who.id);

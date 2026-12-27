@@ -83,15 +83,15 @@ per+=[{**card(40,190,390,58,Y,need_bind='per.{i}.picked'),**rp},
 # the chosen one: picture, stats, affinities, skills
 per+=[pic(842,176,370,370,'pk.pic',need_bind='pk.on'),lab(470,186,50,6,OR,bind_text='pk.hp'),lab(690,186,50,6,GR,bind_text='pk.sp')]
 for k,t in enumerate(STAT):
-    y=250+k*56
+    y=246+k*54
     per+=[lab(470,y,46,6,Y,text=t),lab(600,y,46,6,B,bind_text=f'pk.st.{k}',align='right'),{'type':'bar','rect':[620,y+15,210,16],'bind':f'pk.bar.{k}','max':99,'color':GR,'bg':'#40FFFFFF'},{'type':'bar','rect':[620,y+15,210,16],'bind':f'pk.own.{k}','max':99,'color':Y,'bg':'#00000000'}] # green: the part that comes from equipment, as in the game
-per+=[box(470,548,740,2,'#40FFFFFF'),box(470,672,740,2,'#40FFFFFF')]
+per+=[box(470,530,740,2,'#40FFFFFF'),box(470,654,740,2,'#40FFFFFF')]
 for k,s_ in enumerate(AFF):
     x=525+k*105; g=dict(align='center',bind_text=f'pk.a.{k}')
-    per+=[spr(x-26,560,52,52,str(s_),Y,'c'),box(x-42,618,84,46,OR,need_bind=f'pk.wk.{k}'),lab(x,616,50,6,K,need_bind=f'pk.wk.{k}',**g),
-     lab(x,616,50,6,GR,need_bind=f'pk.good.{k}',**g),lab(x,616,50,6,B,need_bind='pk.on',hide_bind=f'pk.any.{k}',hide_eq=1,**g)]
+    per+=[spr(x-26,542,52,52,str(s_),Y,'c'),box(x-42,600,84,46,OR,need_bind=f'pk.wk.{k}'),lab(x,598,50,6,K,need_bind=f'pk.wk.{k}',**g),
+     lab(x,598,50,6,GR,need_bind=f'pk.good.{k}',**g),lab(x,598,50,6,B,need_bind='pk.on',hide_bind=f'pk.any.{k}',hide_eq=1,**g)]
 for i in range(8):
-    x=460+(i//4)*385; y=686+(i%4)*68; n=f'sk.{i}'
+    x=460+(i//4)*385; y=668+(i%4)*66; n=f'sk.{i}'
     per+=[icons(x,y,n+'.icon',Y,need_bind=n+'.on'),lab(x+66,y-6,36,5,B,304,bind_text=n+'.name',need_bind=n+'.on'),lab(x+66,y+26,34,5,OR,bind_text=n+'.cost',need_bind=n+'.on')]
 per+=nav(2)
 YAKIN=[{'type':'image','rect':[0,0,1,1],'src_bind':f'rush.{i}','tint':'#01FFFFFF','need_bind':f'rush.{i}.near'} for i in range(4)] # onceden yuklensin

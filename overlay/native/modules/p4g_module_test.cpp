@@ -127,6 +127,7 @@ int main() {
     ram.assign(0x40, 0);
     for (int i = 0; i < 3; ++i) { put(0x10 + i * 16, uint32_t(i * 3 + 1)); put(0x14 + i * 16, uint32_t(i * 3 + 2)); put(0x18 + i * 16, uint32_t(i * 3 + 3)); put(0x1C + i * 16, int16_t(i + 7)); }
     CHECK((Reader::Given(ram, {0b00001100, 0b00000001}) == std::vector<Quest>{{2, 9, false, false}, {0, 7, false, true}}));
+    CHECK(Reader::Flash(0) == 0 && Reader::Flash(5) == 1 && Reader::Flash(13) > 0.99f && Reader::Flash(33) > 0.3f && Reader::Flash(33) < 0.6f && Reader::Flash(52.9f) < 0.01f && Reader::Flash(53) == 0);
     // A question in battle is up while its picture is: a friend's, or the navigator's for running away.
     ram.assign(0x20, 0); put(0, uint16_t(1)); CHECK(!Reader::Question(ram)); put(8, uint64_t(0x40)); CHECK(Reader::Question(ram) == 1);
     put(0, uint16_t(5)); CHECK(!Reader::Question(ram)); put(0x18, uint64_t(0x40)); CHECK(Reader::Question(ram) == 5);
